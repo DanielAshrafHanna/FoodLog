@@ -1,0 +1,151 @@
+import { test, expect } from '@playwright/test';
+
+// Invented device-only collection; every external request is blocked.
+const fixture = [
+  { id: 'menu-a', name: 'Fixture Noodle Bar', location: 'Maadi', cuisine: 'Chinese', price: '$$', playlists: ['Asian'], visited: ['Fixture author'], ratings: [{ email: 'a', name: 'A', rating: 4.5, updatedAt: 3 }], photos: [], dishes: [], updatedAt: 30 },
+  { id: 'menu-b', name: 'Fixture Grill', location: 'Zamalek', cuisine: 'Lebanese', price: '$$$', playlists: [], visited: [], ratings: [], photos: [], dishes: [], updatedAt: 20 },
+  { id: 'menu-c', name: 'Fixture Dumplings', location: 'Maadi', cuisine: 'Chinese', price: '$', playlists: ['Asian'], visited: ['Fixture author'], ratings: [{ email: 'a', name: 'A', rating: 3, updatedAt: 2 }], photos: [], dishes: [], updatedAt: 10 }
+];
+
+async function boot(page, { theme } = {}) {
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.goto('/');
+  await page.evaluate(({ data, theme }) => {
+    localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem('plate-log-data-v1', JSON.stringify(data));
+    localStorage.setItem('foodlog-detail-swipe-hint-seen-v1', '1');
+    if (theme) localStorage.setItem('plate-log-theme', theme);
+  }, { data: fixture, theme });
+  await page.reload();
+  await expect(page.locator('.restaurant-row')).toHaveCount(3);
+}
+
+async function axeViolations(page, selector) {
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  return page.evaluate(async selector => (await window.axe.run(document.querySelector(selector), {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
+  })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), selector);
+}
+
+test('inline filter chips drive the existing filters, URL-safe prefs and removable chips', async ({ page }) => {
+  await boot(page);
+  const area = page.locator('[data-filter-chip="location"]');
+  await expect(area).toHaveAttribute('aria-label', 'Area: All locations');
+  await area.click();
+  const menu = page.locator('#filterChoiceMenu');
+  await expect(menu).toBeVisible();
+  await expect(area).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu.getByRole('menuitemradio', { name: 'All locations' })).toHaveAttribute('aria-checked', 'true');
+  expect(await axeViolations(page, '#filterChoiceMenu')).toEqual([]);
+  await menu.getByRole('menuitemradio', { name: 'Maadi' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('.restaurant-row')).toHaveCount(2);
+  await expect(area).toHaveText('Maadi');
+  await expect(area).toHaveClass(/is-set/);
+  await expect(page.locator('#locationFilter')).toHaveValue('Maadi');
+  await expect(page.getByRole('button', { name: 'Remove location filter Maadi', exact: true })).toBeVisible();
+
+  const sort = page.locator('[data-filter-chip="sort"]');
+  await sort.click();
+  await menu.getByRole('menuitemradio', { name: 'Top rated' }).click();
+  await expect(sort).toHaveText('Top rated');
+  await expect(page.locator('.restaurant-row').first()).toHaveAttribute('data-id', 'menu-a');
+
+  await page.reload();
+  await expect(page.locator('[data-filter-chip="location"]')).toHaveText('Maadi');
+  await expect(page.locator('[data-filter-chip="sort"]')).toHaveText('Top rated');
+
+  await page.getByRole('button', { name: 'Remove location filter Maadi', exact: true }).click();
+  await expect(page.locator('[data-filter-chip="location"]')).toHaveText('Area');
+  await expect(page.locator('.restaurant-row')).toHaveCount(3);
+  // The full Filters sheet stays available and shares the same values.
+  await page.locator('#filterButton').click();
+  await expect(page.locator('#sortFilter')).toHaveValue('rating');
+});
+
+test('filter menus support keyboard open, arrows, Escape focus return and search for long lists', async ({ page }) => {
+  await boot(page);
+  const cuisine = page.locator('[data-filter-chip="cuisine"]');
+  await cuisine.focus();
+  await page.keyboard.press('ArrowDown');
+  const menu = page.locator('#filterChoiceMenu');
+  await expect(menu.getByRole('menuitemradio', { name: 'All cuisines' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio').nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(cuisine).toBeFocused();
+  await expect(page.locator('[data-choice-search-field]')).toBeHidden();
+  for (const box of [await cuisine.boundingBox()]) expect(box.height).toBeGreaterThanOrEqual(40);
+});
+
+test('theme is a Light / Dark / Auto choice that keeps the existing storage key', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await boot(page, { theme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/dark-theme/);
+  await page.getByRole('button', { name: 'Open account menu', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Account and app settings' });
+  await expect(menu.getByRole('menuitemradio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await menu.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveClass(/dark-theme/);
+  expect(await page.evaluate(() => localStorage.getItem('plate-log-theme'))).toBe('dark');
+  await menu.getByRole('menuitemradio', { name: 'Auto (match device)', exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem('plate-log-theme'))).toBeNull();
+  await expect(page.locator('html')).toHaveClass(/dark-theme/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/dark-theme/);
+  expect(await axeViolations(page, '#accountMenu')).toEqual([]);
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveClass(/dark-theme/);
+});
+
+test('place menus open beside their trigger at every width and keep their actions', async ({ page }, testInfo) => {
+  await boot(page);
+  await page.locator('.restaurant-row').first().click();
+  const more = page.locator('#detailPanel').getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  const menu = page.getByRole('dialog', { name: 'Place actions' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Share place' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Edit restaurant details' })).toBeVisible();
+  const trigger = await more.boundingBox();
+  const box = await menu.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box.x).toBeGreaterThanOrEqual(11);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - 11);
+  expect(box.y >= trigger.y + trigger.height - 1 || box.y + box.height <= trigger.y + 1).toBe(true);
+  expect(box.width).toBeLessThanOrEqual(301);
+  expect(await axeViolations(page, '#placeActionSheet')).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+
+  if (!testInfo.project.name.includes('mobile')) return;
+  await page.getByRole('button', { name: 'Back to places', exact: true }).click();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await page.waitForTimeout(400);
+  await page.locator('[data-visit="want"]').click();
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  const row = page.locator('.restaurant-row').first();
+  const rowBox = await row.boundingBox();
+  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + 120);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Add to Bookmarks', exact: true })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Mark as visited', exact: true })).toBeVisible();
+  const rowMenu = await menu.boundingBox();
+  expect(Number.isFinite(rowMenu.x)).toBe(true);
+  expect(rowMenu.y).toBeGreaterThanOrEqual(11);
+  expect(rowMenu.y + rowMenu.height).toBeLessThanOrEqual(page.viewportSize().height - 11);
+});
+
+test('prices and scores use proportional numerals and guests never see editor to-dos', async ({ page }) => {
+  await boot(page);
+  const price = page.locator('.restaurant-row .pill.price .pill-label').first();
+  await expect(price).toContainText('450–1,200');
+  expect(await price.evaluate(el => getComputedStyle(el).fontVariantNumeric)).not.toContain('tabular');
+  await expect(page.locator('html')).toHaveClass(/can-edit-journal/);
+  await expect(page.locator('.restaurant-row .rating-badge--none')).toHaveCount(1);
+  await expect(page.locator('.restaurant-row .rating-badge--none')).toBeHidden();
+});

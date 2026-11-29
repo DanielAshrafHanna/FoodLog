@@ -119,25 +119,43 @@ __MODULE_PRELOADS__
             <div class="account-menu-panel" id="accountMenu" popover role="menu" aria-label="Account and app settings">
               <div class="account-menu-heading">
                 <span class="account-avatar account-avatar--large" id="accountMenuAvatar" aria-hidden="true">F</span>
-                <span><strong id="accountMenuIdentity">FoodLog journal</strong><small>Preferences and recovery</small></span>
+                <span><strong id="accountMenuIdentity">FoodLog journal</strong><small id="accountMenuStatus">Browsing</small></span>
               </div>
               <div class="account-menu-items">
                 <button id="settingsButton" class="account-menu-item" type="button" role="menuitem" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsModal">
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"></path></svg>
-                  <span><strong>Settings</strong><small>Sync, access, and data</small></span>
+                  <span><strong>Settings &amp; sync</strong></span>
                 </button>
+                <button id="trashButton" class="account-menu-item" type="button" hidden role="menuitem" aria-label="Open Trash" aria-haspopup="dialog" aria-controls="trashModal">
+                  <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M7 7l1 13h8l1-13"></path></svg>
+                  <span><strong>Trash</strong></span>
+                </button>
+              </div>
+              <div class="account-menu-theme" role="group" aria-labelledby="accountThemeLabel">
+                <span class="account-menu-label" id="accountThemeLabel">Appearance</span>
+                <div class="theme-choice-group">
+                  <button class="theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="light">
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+                    <span>Light</span>
+                  </button>
+                  <button class="theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="dark">
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                    <span>Dark</span>
+                  </button>
+                  <button class="theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="system" aria-label="Auto (match device)">
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"></path></svg>
+                    <span>Auto</span>
+                  </button>
+                </div>
+              </div>
+              <div class="account-menu-items account-menu-items--secondary">
                 <button id="refreshLogButton" class="account-menu-item" type="button" role="menuitem" aria-label="Refresh log">
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"></path><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"></path></svg>
-                  <span><strong>Refresh log</strong><small id="refreshLogStatus">Check for new places and access</small></span>
+                  <span><strong>Refresh journal</strong><small id="refreshLogStatus"></small></span>
                 </button>
-                <button id="themeToggleBtn" class="account-menu-item theme-toggle" type="button" role="menuitem" aria-label="Toggle theme">
-                  <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
-                  <svg class="moon-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                  <span><strong id="themeMenuLabel">Dark mode</strong><small>Use the charcoal theme</small></span>
-                </button>
-                <button id="trashButton" class="account-menu-item account-menu-item--danger" type="button" hidden role="menuitem" aria-label="Open Trash" aria-haspopup="dialog" aria-controls="trashModal">
-                  <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M7 7l1 13h8l1-13"></path></svg>
-                  <span><strong>Trash</strong><small>Restore removed items</small></span>
+                <button id="accountSignOutButton" class="account-menu-item" type="button" hidden role="menuitem" aria-label="Sign out">
+                  <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+                  <span><strong>Sign out</strong></span>
                 </button>
               </div>
             </div>
@@ -171,11 +189,21 @@ __MODULE_PRELOADS__
 
         <div class="list-header">
           <div class="browse-heading">
-            <h2>Your shared places</h2>
-            <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
-              <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
-              <span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">–</span>
-            </button>
+            <h2 class="visually-hidden">Your shared places</h2>
+            <div class="filter-bar" id="filterBar" role="group" aria-label="Quick filters">
+              <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
+                <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
+                <span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">–</span>
+              </button>
+              <button class="filter-chip" type="button" data-filter-chip="sort" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu">
+                <svg class="filter-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+                <span data-chip-label>Recent</span>
+              </button>
+              <button class="filter-chip" type="button" data-filter-chip="location" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Area</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="filter-chip" type="button" data-filter-chip="cuisine" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Cuisine</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="filter-chip" type="button" data-filter-chip="price" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Price</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="filter-chip" type="button" data-filter-chip="rating" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Rating</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+            </div>
           </div>
           <div class="list-header-chips">
             <div class="visit-filter" id="visitFilter" role="group" aria-label="Visit status">
@@ -1132,23 +1160,33 @@ __MODULE_PRELOADS__
       </form>
     </dialog>
 
+    <div class="choice-menu" id="filterChoiceMenu" popover="auto">
+      <div class="choice-menu-search" data-choice-search-field hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" data-choice-search autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="choice-menu-list" role="menu" data-choice-list></div>
+    </div>
+
     <dialog class="sheet place-action-sheet" id="placeActionSheet" aria-label="Place actions">
       <div class="sheet-card place-action-card">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header"><p class="place-action-title" id="placeActionTitle"></p><button class="icon-button ghost" id="closePlaceActionSheet" type="button" aria-label="Close place actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
+        <div class="place-action-quick">
+          <button class="place-action-item place-action-tile" id="placeActionWantToGo" type="button" aria-label="Add to Bookmarks">
+            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+            <span id="placeActionWantToGoLabel">Bookmark</span>
+          </button>
+          <button class="place-action-item place-action-tile" id="placeActionMarkBeen" type="button" aria-label="Mark as visited">
+            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg>
+            <span>Visited</span>
+          </button>
+          <button class="place-action-item place-action-tile" id="placeActionShare" type="button" aria-label="Share place">
+            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>
+            <span>Share</span>
+          </button>
+        </div>
         <div class="place-action-list">
-          <button class="place-action-item" id="placeActionWantToGo" type="button">
-            <svg class="place-action-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
-            <span id="placeActionWantToGoLabel">Add to Bookmarks</span>
-          </button>
-          <button class="place-action-item" id="placeActionMarkBeen" type="button">
-            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg>
-            <span>Mark as visited</span>
-          </button>
-          <button class="place-action-item" id="placeActionShare" type="button">
-            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
-            <span>Share place</span>
-          </button>
           <button class="place-action-item" id="placeActionEdit" type="button">
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
             <span>Edit restaurant details</span>

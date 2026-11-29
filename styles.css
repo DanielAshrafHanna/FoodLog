@@ -11746,3 +11746,347 @@ dialog.place-action-sheet .place-action-item:active {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   2026-11-29 — Inline filters, anchored glass menus and quieter browse chrome.
+   Menus open beside the control that opened them at every width; inline
+   filter chips write through the same selects as the Filters sheet.
+   ========================================================================== */
+:root {
+  --menu-glass: rgb(255 255 255 / 82%);
+  --menu-glass-solid: var(--panel);
+  --menu-glass-line: rgb(20 47 56 / 9%);
+  --menu-tile: rgb(20 47 56 / 5%);
+  --menu-tile-hover: rgb(20 47 56 / 9%);
+  --menu-shadow: 0 1px 2px rgb(20 47 56 / 8%), 0 18px 44px -12px rgb(20 47 56 / 32%);
+  --menu-backdrop: rgb(20 47 56 / 10%);
+  --chip-line: color-mix(in oklab, var(--line-strong) 45%, transparent);
+}
+.dark-theme {
+  --menu-glass: rgb(40 37 34 / 78%);
+  --menu-glass-solid: #262421;
+  --menu-glass-line: rgb(255 255 255 / 9%);
+  --menu-tile: rgb(255 255 255 / 6%);
+  --menu-tile-hover: rgb(255 255 255 / 10%);
+  --menu-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 22px 56px -12px rgb(0 0 0 / 72%);
+  --menu-backdrop: rgb(0 0 0 / 28%);
+}
+
+/* Schibsted Grotesk's tabular figures give commas, points and "1" a full digit
+   width ("1 , 200", "4 . 3"); inline numbers use its proportional default. */
+html :is(.pill-label, .pill.price .pill-label, .rating-badge, .rating-badge *, .restaurant-score-link strong, .dish-review-score,
+  .gallery-dish-score strong, .dish-card .dish-review-summary-heading strong, .price-segments small,
+  .applied-filter-chip[data-clear-filter="price"] [data-filter-label], .visit-chip-count, .playlist-chip-count,
+  .star-input .rating-stepper .star-input-readout, .photo-viewer-footer [data-gallery-caption], .dish-photo-pagination, .choice-menu-item) {
+  font-variant-numeric: normal;
+}
+
+/* Brand and account trigger: the avatar is the account control. */
+html .brand-text { display: none; }
+html .account-menu-trigger { min-width: 44px; min-height: 44px; padding: 4px; gap: 0; border: 0; border-radius: 999px; background: transparent; box-shadow: none; }
+html .account-menu-trigger .account-trigger-copy,
+html .account-menu-trigger .account-trigger-chevron { display: none; }
+html .account-menu-trigger[aria-expanded="true"] .account-avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+/* Account menu: one line per item, theme as a visible three-way choice. */
+html .account-menu-panel {
+  width: min(288px, calc(100vw - 24px));
+  padding: 6px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--menu-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--menu-shadow), inset 0 0 0 1px var(--menu-glass-line);
+}
+html .account-menu-panel .account-menu-heading { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 10px 12px; border-bottom: 1px solid var(--separator); }
+html .account-menu-panel .account-menu-heading strong { font-family: var(--font-display); font-size: 16px; line-height: 1.2; }
+html .account-menu-panel .account-menu-heading small { display: block; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+html .account-menu-panel .account-menu-items { display: grid; gap: 0; padding: 6px 0; }
+html .account-menu-panel .account-menu-items--secondary { padding-bottom: 0; border-top: 1px solid var(--separator); }
+html .account-menu-panel .account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-size: 16px;
+  font-weight: 500;
+}
+html .account-menu-panel .account-menu-item svg { width: 20px; height: 20px; padding: 0; border-radius: 0; background: transparent; color: var(--muted); flex: none; }
+html .account-menu-panel .account-menu-item > span:last-child { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+html .account-menu-panel .account-menu-item strong { font-size: 16px; font-weight: 500; line-height: 1.25; }
+html .account-menu-panel .account-menu-item small { color: var(--muted); font-size: 13px; }
+html .account-menu-panel .account-menu-item small:empty { display: none; }
+html .account-menu-panel .account-menu-item:is(:hover, :focus-visible) { background: var(--menu-tile-hover); }
+html .account-menu-panel .account-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+html .account-menu-panel .account-menu-item::before { content: none; }
+.account-menu-theme { display: grid; gap: 6px; padding: 8px 6px 10px; border-top: 1px solid var(--separator); }
+.account-menu-label { padding: 0 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.theme-choice-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 12px; background: var(--menu-tile); }
+html .theme-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: none;
+}
+html .theme-choice[aria-checked="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 14%); }
+html.dark-theme .theme-choice[aria-checked="true"] { background: var(--surface-pressed); box-shadow: 0 1px 2px rgb(0 0 0 / 35%); }
+html .theme-choice:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* Inline filter bar: Bookmarks + sort + four filters in one scrolling row. */
+html .list-header .browse-heading { min-width: 0; min-height: 44px; overflow: hidden; }
+.filter-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+html .filter-bar :is(.filter-chip, .visit-chip--want-to-go) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--chip-line);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+html .filter-bar .visit-chip--want-to-go .visit-chip-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+html .filter-bar .visit-chip--want-to-go .visit-chip-count { color: inherit; opacity: .65; font-size: 12px; }
+html .filter-bar .visit-chip--want-to-go .visit-chip-icon { width: 16px; height: 16px; }
+html .filter-bar :is(.filter-chip.is-set, .visit-chip--want-to-go[aria-pressed="true"]) { background: var(--action-bg); box-shadow: none; color: var(--action-ink); }
+html .filter-bar .visit-chip--want-to-go[aria-pressed="true"] .visit-chip-icon { fill: currentColor; }
+html .filter-bar .filter-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+html .filter-bar .filter-chip.is-set[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+html .filter-bar :is(.filter-chip, .visit-chip--want-to-go):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html .filter-bar :is(.filter-chip, .visit-chip--want-to-go):disabled { cursor: default; opacity: .55; }
+.filter-chip-icon { width: 16px; height: 16px; opacity: .8; }
+.filter-chip-chevron { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .65; }
+@media (hover: hover) and (pointer: fine) {
+  html .filter-bar :is(.filter-chip, .visit-chip--want-to-go):not(.is-set):not([aria-pressed="true"]):hover { background: var(--menu-tile-hover); }
+}
+/* The filter bar replaces the visible heading; the label stays for screen readers. */
+html .list-header .playlist-bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html .list-header .playlist-bar { grid-template-rows: 44px; }
+html .list-header :is(.playlist-manage-btn, .playlist-create-button) { grid-row: 1; }
+html .list-header .playlist-bar-scroll { grid-row: 1; }
+
+/* Single-choice filter menu (popover). */
+.choice-menu {
+  position: fixed;
+  inset: auto;
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(440px, calc(100dvh - 24px));
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 18px;
+  background: var(--menu-glass);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--menu-shadow), inset 0 0 0 1px var(--menu-glass-line);
+}
+.choice-menu-search { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; gap: 8px; margin: -6px -6px 6px; padding: 10px 12px; border-bottom: 1px solid var(--separator); background: var(--menu-glass-solid); color: var(--muted); }
+.choice-menu-search input { flex: 1; min-width: 0; min-height: 32px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
+.choice-menu-list { display: grid; gap: 0; }
+.choice-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.choice-menu-item::before { content: ""; flex: none; width: 20px; height: 20px; }
+.choice-menu-item[aria-checked="true"] { font-weight: 700; }
+.choice-menu-item[aria-checked="true"]::before {
+  background: var(--accent-text);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+.choice-menu-item:is(:hover, :focus-visible) { background: var(--menu-tile-hover); outline: 0; }
+.choice-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+
+/* Place, dish and review menus: anchored glass cards at every width. */
+html dialog.place-action-sheet {
+  position: fixed;
+  inset: var(--place-menu-top, 30vh) auto auto var(--place-menu-left, 12px);
+  width: var(--place-menu-width, 300px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  transform: translateY(-4px) scale(.98);
+  transform-origin: top right;
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), overlay 140ms allow-discrete, display 140ms allow-discrete;
+}
+html dialog.place-action-sheet[data-placement="above"] { transform-origin: bottom right; }
+html dialog.place-action-sheet[open] { opacity: 1; transform: none; }
+@starting-style { html dialog.place-action-sheet[open] { opacity: 0; transform: translateY(-4px) scale(.98); } }
+html dialog.place-action-sheet::backdrop { background: var(--menu-backdrop); }
+html dialog.place-action-sheet > .sheet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: calc(100dvh - 24px);
+  padding: 6px;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--menu-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--menu-shadow), inset 0 0 0 1px var(--menu-glass-line);
+}
+html dialog.place-action-sheet .sheet-handle { display: none; }
+html dialog.place-action-sheet .sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 0 0 4px 10px; border: 0; touch-action: auto; cursor: auto; }
+html dialog.place-action-sheet .place-action-title { overflow: hidden; margin: 0; padding: 0; border: 0; color: var(--muted); font-family: var(--font-body); font-size: 13px; font-weight: 650; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+html dialog.place-action-sheet .sheet-header .icon-button { width: 44px; height: 44px; min-width: 44px; margin: 0; border: 0; border-radius: 12px; background: transparent; color: var(--muted); }
+html dialog.place-action-sheet .sheet-header .icon-button:hover { background: var(--menu-tile-hover); }
+.place-action-quick { display: flex; gap: 6px; padding: 0 0 6px; }
+.place-action-quick:not(:has(> :not([hidden]))) { display: none; }
+html dialog.place-action-sheet .place-action-tile {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--menu-tile);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+  box-shadow: none;
+}
+html dialog.place-action-sheet .place-action-tile .place-action-item-icon { width: 22px; height: 22px; padding: 0; border-radius: 0; background: transparent; color: currentColor; }
+html dialog.place-action-sheet .place-action-tile:is(:hover, :focus-visible) { background: var(--menu-tile-hover); }
+html dialog.place-action-sheet .place-action-tile.is-active { background: var(--accent-soft); color: var(--accent-text); }
+html dialog.place-action-sheet .place-action-tile.is-active svg { fill: currentColor; }
+/* A lone quick action (e.g. only Share) reads as an ordinary row, not a giant tile. */
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) { padding: 0; }
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) .place-action-tile {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+}
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) .place-action-tile .place-action-item-icon { width: 20px; height: 20px; color: var(--muted); }
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) .place-action-tile:is(:hover, :focus-visible) { background: var(--menu-tile-hover); }
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) + .place-action-list { padding-top: 0; border-top: 0; }
+html dialog.place-action-sheet .place-action-list { display: grid; gap: 0; }
+.place-action-quick:has(> :not([hidden])) + .place-action-list:has(> :not([hidden])) { padding-top: 6px; border-top: 1px solid var(--separator); }
+html dialog.place-action-sheet .place-action-list .place-action-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  box-shadow: none;
+}
+html dialog.place-action-sheet .place-action-list .place-action-item-icon { width: 20px; height: 20px; padding: 0; border-radius: 0; background: transparent; color: var(--muted); }
+html dialog.place-action-sheet .place-action-list .place-action-item:is(:hover, :focus-visible) { background: var(--menu-tile-hover); }
+html dialog.place-action-sheet :is(.place-action-item, .place-action-tile):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+html dialog.place-action-sheet .place-action-list .place-action-item:is(.danger-action, .review-trash-action) { color: var(--danger); }
+html dialog.place-action-sheet .place-action-list .place-action-item:is(.danger-action, .review-trash-action) .place-action-item-icon { background: transparent; color: var(--danger); }
+html dialog.place-action-sheet .place-action-list .place-action-item:is(.danger-action, .review-trash-action):not(:first-child) { margin-top: 9px; position: relative; }
+html dialog.place-action-sheet .place-action-list .place-action-item:is(.danger-action, .review-trash-action):not(:first-child)::before { content: ""; position: absolute; top: -5px; left: 10px; right: 10px; height: 1px; background: var(--separator); }
+html dialog.place-action-sheet .field-help { margin: 0; padding: 2px 12px 8px 44px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html :is(.account-menu-panel, .choice-menu, dialog.place-action-sheet > .sheet-card) { background: var(--menu-glass-solid); }
+}
+
+/* Guest access: one compact strip with a single primary action. */
+html .guest-access { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 4px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--panel-soft); }
+html .guest-access > div:first-child { flex: 1 1 220px; min-width: 0; }
+html .guest-access strong { font-size: 15px; }
+html .guest-access p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.4; }
+html .guest-access-actions { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; flex: none; }
+html .guest-access-actions button { flex: none; min-height: 44px; }
+html .guest-access .google-action { width: auto; padding-inline: 14px; border-radius: 12px; font-size: 15px; white-space: nowrap; }
+html .guest-access #guestEmailSignInButton { padding-inline: 12px; border: 0; background: transparent; box-shadow: none; color: var(--accent-text); font-weight: 650; }
+html .guest-access #guestRefreshAccessButton { padding-inline: 14px; }
+
+/* Browse cards: editor to-dos only for editors, no empty rating placeholder. */
+html:not(.can-edit-journal) .needs-details-badge { display: none; }
+html .needs-details-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+html .needs-details-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rating-color); }
+html .restaurant-row .rating-badge--none { display: none; }
+
+/* Detail title reads as a title, not a link. */
+html .detail-name-row h2 { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  html dialog.place-action-sheet,
+  html .filter-bar :is(.filter-chip, .visit-chip--want-to-go) { transition: none; }
+  html dialog.place-action-sheet { transform: none; }
+}
+html[data-overlay-input="keyboard"] dialog.place-action-sheet { transition-duration: 0s; }

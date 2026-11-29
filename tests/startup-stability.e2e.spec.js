@@ -54,7 +54,7 @@ for(const approved of [true,false])test(`startup waits for real access and colle
  await page.evaluate(()=>window.__releaseAccess());await expect.poll(()=>page.evaluate(()=>window.__readingData)).toBe(true);
  if(approved){await expect(page.locator('#wantToGoFilterButton')).toBeEnabled();await expect(page.locator('#quickAddButton')).toBeEnabled();}
  else await expect(page.locator('#wantToGoFilterButton')).toBeHidden();
- if(approved)await expect(page.locator('#guestAccess')).toBeHidden();else await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for editing approval');
+ if(approved)await expect(page.locator('#guestAccess')).toBeHidden();else await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
  await expect(page.locator('.hero-panel')).toBeHidden();await page.evaluate(()=>window.__releaseData());await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(2);await expect(page.locator('.hero-panel')).toBeHidden();
 });
 test('a real matching service-worker installation does not reload the new document',async({browser})=>{
@@ -70,7 +70,7 @@ test('a real matching service-worker installation does not reload the new docume
 });
 test('genuine guest access and an empty collection remain available after startup',async({page})=>{
  await startup(page,{guest:true,empty:true});await expect(page.locator('#guestAccess')).toBeHidden();await expect(page.locator('.hero-panel')).toBeHidden();
- await page.evaluate(()=>window.__releaseSession());await expect(page.locator('#guestAccessTitle')).toHaveText('Make this your food journal');
+ await page.evaluate(()=>window.__releaseSession());await expect(page.locator('#guestAccessTitle')).toHaveText('Browsing as a guest');
  await expect(page.locator('.hero-panel')).toBeHidden();await expect.poll(()=>page.evaluate(()=>window.__readingData)).toBe(true);
  await page.evaluate(()=>window.__releaseData());await expect(page.locator('.hero-panel')).toBeVisible();await expect(page.locator('#guestGoogleSignInButton')).toBeVisible();
 });

@@ -29,6 +29,16 @@ async function clickDetailAction(page, name) {
   await page.getByRole("dialog", { name: "Place actions" }).getByRole("button", { name, exact: true }).click();
 }
 
+async function chooseTheme(page, name) {
+  const back = page.getByRole("button", { name: "Back to places", exact: true });
+  if (await back.isVisible()) await back.click();
+  await page.getByRole("button", { name: "Open account menu", exact: true }).click();
+  const choice = page.getByRole("menuitemradio", { name, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+}
+
 async function openAccountAction(page, name) {
   const back = page.getByRole("button", { name: "Back to places", exact: true });
   if (await back.isVisible()) await back.click();
@@ -909,7 +919,9 @@ test("account menu supports keyboard navigation and focus restoration", async ({
   await expect(menu).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Open settings", exact: true })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByRole("menuitem", { name: "Open Trash", exact: true })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Refresh log", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitemradio", { name: "Auto (match device)", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -917,7 +929,7 @@ test("account menu supports keyboard navigation and focus restoration", async ({
 
 test("navigation and theme changes leave restaurant records unchanged", async ({ page }, testInfo) => {
   const before = await page.evaluate(() => localStorage.getItem("plate-log-data-v1"));
-  await openAccountAction(page, "Switch to dark theme");
+  await chooseTheme(page, "Dark");
   await page.locator(".restaurant-row").first().click();
   if (testInfo.project.name === "mobile-chromium") {
     await page.getByRole("button", { name: "Back to places", exact: true }).click();
@@ -1445,7 +1457,7 @@ test("uses a focused mobile detail view with visible and swipe back navigation",
 
 test("renders stable ticket media and supports dark and reduced-motion modes", async ({ page }) => {
   await expect(page.locator(".restaurant-ticket-media").first()).toBeVisible();
-  await openAccountAction(page, "Switch to dark theme");
+  await chooseTheme(page, "Dark");
   await expect(page.locator("html")).toHaveClass(/dark-theme/);
   const darkPalette = await page.locator("html").evaluate((element) => {
     const style = getComputedStyle(element);

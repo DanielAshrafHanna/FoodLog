@@ -24,7 +24,7 @@ for (const theme of ['light','dark']) test(`${theme} palette, long content and s
   const isDark=await page.locator('html').evaluate(el=>el.classList.contains('dark-theme'));
   if(isDark !== (theme==='dark')) {
     await page.getByRole('button',{name:'Open account menu',exact:true}).click();
-    await page.getByRole('menuitem',{name:`Switch to ${theme} theme`,exact:true}).click();
+    await page.getByRole('menuitemradio',{name:theme==='dark'?'Dark':'Light',exact:true}).click();
   }
   const palette=await page.locator('html').evaluate(el=>{const c=getComputedStyle(el);return {bg:c.getPropertyValue('--bg').trim(),panel:c.getPropertyValue('--panel').trim()};});
   expect(palette.bg).toBe(theme==='dark'?'#121110':'#f7f8f8');

@@ -26,7 +26,7 @@ for(const theme of ['light','dark']) test(`${theme} compact editing and menu ali
     await page.getByRole('button',{name:'Open account menu',exact:true}).click();await settle(page);
     const alignment=await page.locator('#accountMenu').evaluate(menu=>{
       const trigger=document.querySelector('#accountMenuButton').getBoundingClientRect(),r=menu.getBoundingClientRect();
-      const starts=[...menu.querySelectorAll('.account-menu-item > span:last-child')].map(el=>el.getBoundingClientRect().left);
+      const starts=[...menu.querySelectorAll('.account-menu-item:not([hidden]) > span:last-child')].map(el=>el.getBoundingClientRect().left);
       return {gap:r.top-trigger.bottom,right:r.right,left:r.left,spread:Math.max(...starts)-Math.min(...starts),overflow:menu.scrollWidth>menu.clientWidth};
     });
     expect(alignment.gap).toBeCloseTo(8,0);expect(alignment.left).toBeGreaterThanOrEqual(0);expect(alignment.right).toBeLessThanOrEqual(width);expect(alignment.spread).toBeLessThan(1);expect(alignment.overflow).toBe(false);

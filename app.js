@@ -82,6 +82,7 @@ import { additionalLocations, restaurantLocations, safeMapsLink } from "./lib/re
 import { createCaptureChoiceSheet, phoneChoiceLayout } from "./lib/capture-choice-sheet.js";
 import { createIndexedDbPhotoStore, createMemoryPhotoStore, createPhotoWriteCoordinator, retainPhotoFile, queuedPhotoRecord } from "./lib/photo-queue.js";
 import { mergeRefreshOptions } from "./lib/remote-refresh.js";
+import { anchorPosition, createFilterBar } from "./lib/filter-bar.js";
 
 bindPageZoomLock();
 bindOverlayMotion();
@@ -180,21 +181,42 @@ function resolveUpdatedByLabel(value) {
   return emailLocalPart(raw);
 }
 
-function toggleTheme() {
-  const isDark = document.documentElement.classList.toggle("dark-theme");
-  localStorage.setItem("plate-log-theme", isDark ? "dark" : "light");
+// No saved key means "Auto": the inline boot script in index.html follows the device.
+const THEME_STORAGE_KEY = "plate-log-theme";
+const systemDarkQuery = window.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+
+function themePreference() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_STORAGE_KEY); } catch { /* storage unavailable */ }
+  return saved === "dark" || saved === "light" ? saved : "system";
+}
+
+function applyThemePreference(preference = themePreference()) {
+  const isDark = preference === "system" ? Boolean(systemDarkQuery?.matches) : preference === "dark";
+  document.documentElement.classList.toggle("dark-theme", isDark);
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", isDark ? "#121110" : "#F7F8F8");
   updateThemeControl();
 }
 
+function setThemePreference(preference) {
+  try {
+    if (preference === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch { /* the choice still applies for this session */ }
+  applyThemePreference(preference);
+}
+
+systemDarkQuery?.addEventListener?.("change", () => {
+  if (themePreference() === "system") applyThemePreference("system");
+});
+
 function updateThemeControl() {
-  if (!els?.themeToggleBtn) return;
-  const isDark = document.documentElement.classList.contains("dark-theme");
-  els.themeToggleBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
-  if (els.themeMenuLabel) els.themeMenuLabel.textContent = isDark ? "Light mode" : "Dark mode";
-  const themeHint = els.themeToggleBtn.querySelector('small');
-  if (themeHint) themeHint.textContent = isDark ? "Use the warm white theme" : "Use the charcoal theme";
+  const preference = themePreference();
+  document.querySelectorAll("[data-theme-choice]").forEach((choice) => {
+    const checked = String(choice.dataset.themeChoice === preference);
+    if (choice.getAttribute("aria-checked") !== checked) choice.setAttribute("aria-checked", checked);
+  });
 }
 
 function closeAccountMenu() {
@@ -497,6 +519,7 @@ let applyingHistory = false;
 let pendingPopstateNavigation = null;
 let lastPaintFingerprint = {};
 let browseSelectionChanged = false;
+let filterBar = null;
 const browseOrder = createBrowseOrder();
 const detailViews = createDetailViewStore(() => els.detailPanel);
 const detailNavigation = createNavigationController({
@@ -763,8 +786,8 @@ const els = {
   lightboxImage: document.querySelector("#lightboxImage"),
   closePhotoLightbox: document.querySelector("#closePhotoLightbox"),
   importInput: document.querySelector("#importInput"),
-  themeToggleBtn: document.querySelector("#themeToggleBtn"),
-  themeMenuLabel: document.querySelector("#themeMenuLabel"),
+  accountSignOutButton: document.querySelector("#accountSignOutButton"),
+  accountMenuStatus: document.querySelector("#accountMenuStatus"),
   accountMenuButton: document.querySelector("#accountMenuButton"),
   accountMenu: document.querySelector("#accountMenu"),
   accountAvatar: document.querySelector("#accountAvatar"),
@@ -1854,6 +1877,11 @@ function activeFilterCount() {
   return count;
 }
 
+function syncFilterBar() {
+  if (els.sortFilter && els.sortFilter.value !== state.sort) els.sortFilter.value = state.sort;
+  filterBar?.sync();
+}
+
 function updateFilterBadge() {
   if (!els.filterBadge) return;
   const count = activeFilterCount();
@@ -2300,51 +2328,45 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
   placeActionReturnFocus = opener;
   if (els.placeActionTitle) els.placeActionTitle.textContent = restaurant.name;
   const marked = isWantToGo(restaurant);
-  if (els.placeActionWantToGoLabel) {
-    els.placeActionWantToGoLabel.textContent = marked ? "Remove from Bookmarks" : "Add to Bookmarks";
-  }
   if (els.placeActionWantToGo) {
     const headerHasBookmark = opener instanceof Element && Boolean(els.detailPanel?.contains(opener));
     els.placeActionWantToGo.hidden = !isWantToGoVisible() || headerHasBookmark;
     els.placeActionWantToGo.classList.toggle("is-active", marked);
     els.placeActionWantToGo.setAttribute("aria-pressed", String(marked));
+    els.placeActionWantToGo.setAttribute("aria-label", marked ? "Remove from Bookmarks" : "Add to Bookmarks");
   }
   const canEditPlace = canManageRestaurant(restaurant);
   if (els.placeActionMarkBeen) {
     els.placeActionMarkBeen.hidden = !canEditPlace || restaurantVisitStatus(restaurant) !== "want";
   }
   if (els.placeActionEdit) els.placeActionEdit.hidden = !canEditPlace;
-  if (window.innerWidth > 980 && opener instanceof Element && els.placeActionSheet) {
-    const openerRect = opener.getBoundingClientRect();
-    const menuWidth = Math.min(320, window.innerWidth - 24);
-    const menuHeight = 340;
-    const menuLeft = Math.max(12, Math.min(window.innerWidth - menuWidth - 12, openerRect.right - menuWidth));
-    const preferredTop = openerRect.bottom + 8;
-    const menuTop = preferredTop + menuHeight <= window.innerHeight - 12
-      ? preferredTop
-      : Math.max(12, openerRect.top - menuHeight - 8);
-    els.placeActionSheet.style.setProperty("--place-menu-left", `${Math.round(menuLeft)}px`);
-    els.placeActionSheet.style.setProperty("--place-menu-top", `${Math.round(menuTop)}px`);
-    els.placeActionSheet.style.setProperty("--place-menu-width", `${Math.round(menuWidth)}px`);
-  } else {
-    els.placeActionSheet?.style.removeProperty("--place-menu-left");
-    els.placeActionSheet?.style.removeProperty("--place-menu-top");
-    els.placeActionSheet?.style.removeProperty("--place-menu-width");
-  }
-  els.placeActionSheet?.showModal();
-  if (window.innerWidth > 980 && opener instanceof Element && els.placeActionSheet) {
-    const openerRect = opener.getBoundingClientRect();
-    const renderedHeight = els.placeActionSheet.getBoundingClientRect().height;
-    const preferredTop = openerRect.bottom + 8;
-    const menuTop = preferredTop + renderedHeight <= window.innerHeight - 12
-      ? preferredTop
-      : Math.max(12, openerRect.top - renderedHeight - 8);
-    els.placeActionSheet.style.setProperty("--place-menu-top", `${Math.round(menuTop)}px`);
-  }
+  openAnchoredMenuDialog(els.placeActionSheet, opener, 300);
   requestAnimationFrame(() => {
     els.placeActionSheet?.querySelector(".place-action-item:not([hidden])")?.focus();
   });
   navigator.vibrate?.(12);
+}
+
+// Place, dish and review menus open beside the control that opened them at every width.
+function openAnchoredMenuDialog(dialog, opener, maxWidth) {
+  if (!dialog) return;
+  const width = Math.min(maxWidth, window.innerWidth - 24);
+  const anchorElement = opener instanceof Element && opener.isConnected && opener !== document.body ? opener : null;
+  const place = () => {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const height = dialog.open ? dialog.getBoundingClientRect().height : 280;
+    const anchor = anchorElement?.getBoundingClientRect()
+      ?? { left: viewportWidth / 2, right: viewportWidth / 2 + width / 2, top: viewportHeight / 2 - height / 2, bottom: viewportHeight / 2 - height / 2 };
+    const { left, top, placement } = anchorPosition({ anchor, width, height, viewportWidth, viewportHeight });
+    dialog.style.setProperty("--place-menu-width", `${Math.round(width)}px`);
+    dialog.style.setProperty("--place-menu-left", `${left}px`);
+    dialog.style.setProperty("--place-menu-top", `${top}px`);
+    dialog.dataset.placement = placement;
+  };
+  place();
+  if (!dialog.open) dialog.showModal();
+  place();
 }
 
 function sharePlace(restaurantId) {
@@ -2423,14 +2445,7 @@ function openDishActionMenu(dishId, opener = document.activeElement) {
   dishActionDishId = dishId;
   dishActionReturnFocus = opener;
   if (els.dishActionTitle) els.dishActionTitle.textContent = dish.name;
-  if (window.innerWidth > 980) {
-    const rect = opener.getBoundingClientRect();
-    const width = Math.min(340, window.innerWidth - 24);
-    els.dishActionSheet.style.setProperty('--place-menu-width', `${width}px`);
-    els.dishActionSheet.style.setProperty('--place-menu-left', `${Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width))}px`);
-    els.dishActionSheet.style.setProperty('--place-menu-top', `${Math.max(12, Math.min(window.innerHeight - 300, rect.bottom + 8))}px`);
-  }
-  els.dishActionSheet?.showModal();
+  openAnchoredMenuDialog(els.dishActionSheet, opener, 300);
   requestAnimationFrame(() => {
     els.dishActionSheet?.querySelector(".place-action-item:not([hidden])")?.focus();
   });
@@ -2692,14 +2707,7 @@ function openOwnReviewActions(target) {
   const sheet = document.querySelector('#reviewActionSheet');
   reviewActionContext = { ...context, opener: target.closest('[data-own-review]')?.querySelector('.review-more-action') ?? target };
   document.querySelector('#reviewActionTitle').textContent = `Your review · ${found.parent.name}`;
-  if (window.innerWidth > 980) {
-    const rect = reviewActionContext.opener.getBoundingClientRect();
-    const width = Math.min(320, window.innerWidth - 24);
-    sheet.style.setProperty('--place-menu-width', `${width}px`);
-    sheet.style.setProperty('--place-menu-left', `${Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width))}px`);
-    sheet.style.setProperty('--place-menu-top', `${Math.max(12, Math.min(window.innerHeight - 260, rect.bottom + 8))}px`);
-  }
-  sheet.showModal();
+  openAnchoredMenuDialog(sheet, reviewActionContext.opener, 300);
   document.querySelector('#editOwnReview').focus();
 }
 
@@ -5263,17 +5271,13 @@ function renderAuth() {
   if (els.accountAvatar) els.accountAvatar.textContent = accountInitial;
   if (els.accountMenuAvatar) els.accountMenuAvatar.textContent = accountInitial;
   if (els.accountMenuIdentity) els.accountMenuIdentity.textContent = accountName;
-  if (els.accountTriggerStatus) {
-    els.accountTriggerStatus.textContent = state.session ? "Signed in" : canUseSupabase ? "Browsing" : "On this device";
-  }
+  const accountStatus = state.session ? "Signed in" : canUseSupabase ? "Browsing" : "On this device";
+  if (els.accountTriggerStatus) els.accountTriggerStatus.textContent = accountStatus;
+  if (els.accountMenuStatus) els.accountMenuStatus.textContent = state.session?.user?.email || accountStatus;
+  if (els.accountSignOutButton) els.accountSignOutButton.hidden = els.signOutButton.hidden;
+  document.documentElement.classList.toggle("can-edit-journal", canAddPlace);
   if (els.refreshLogButton) els.refreshLogButton.disabled = state.refreshing;
-  if (els.refreshLogStatus) {
-    els.refreshLogStatus.textContent = state.refreshing
-      ? "Checking the latest data and access…"
-      : canUseSupabase
-        ? "Check for new places and access"
-        : "Reload this device’s journal";
-  }
+  if (els.refreshLogStatus) els.refreshLogStatus.textContent = state.refreshing ? "Checking…" : "";
   if (els.quickAddButton) {
     els.quickAddButton.disabled = accessPending;
     els.quickAddButton.setAttribute('aria-busy', String(accessPending));
@@ -5298,8 +5302,8 @@ function renderAuth() {
   document.querySelector('#guestEmailSignInButton').hidden = !guest;
   document.querySelector('#guestRefreshAccessButton').hidden = !waiting;
   document.querySelector('#guestRefreshAccessButton').disabled = state.refreshing || state.checkingAccess;
-  document.querySelector('#guestAccessTitle').textContent = waiting ? state.accessError ? 'Editing access unavailable' : 'Waiting for editing approval' : 'Make this your food journal';
-  document.querySelector('#guestAccessDetail').textContent = waiting ? state.accessError ? 'We could not check your approval. Try again below.' : 'You are signed in. The owner must approve your account before you can add or edit. Keep browsing while you wait.' : 'Sign in to request editing access. You can browse without an account.';
+  document.querySelector('#guestAccessTitle').textContent = waiting ? state.accessError ? 'Editing access unavailable' : 'Waiting for approval' : 'Browsing as a guest';
+  document.querySelector('#guestAccessDetail').textContent = waiting ? state.accessError ? 'We could not check your approval. Try again.' : 'The owner will approve your account. Keep browsing meanwhile.' : 'Sign in to add places, dishes and reviews.';
   if (state.session && document.querySelector('#authModal').open) closeAuthModal();
 
   if (!canUseSupabase) {
@@ -5797,7 +5801,7 @@ function renderDetail() {
 
     <div class="detail-tab-anchor" aria-hidden="true"></div>
     <nav class="detail-section-nav" role="tablist" aria-label="Place sections">
-      ${[['dishes',`Dishes (${activeDishes.length})`],['reviews','Restaurant reviews'],['photos',`Photos (${photoEntries.length})`]].map(([section,label]) => `<button type="button" role="tab" id="detail-tab-${section}" data-action="select-detail-section" data-section="${section}" aria-controls="detail-${section}-panel" aria-selected="${section === 'dishes'}" tabindex="${section === 'dishes' ? '0' : '-1'}">${label}</button>`).join('')}
+      ${[['dishes',`Dishes (${activeDishes.length})`],['reviews','Reviews'],['photos',`Photos (${photoEntries.length})`]].map(([section,label]) => `<button type="button" role="tab" id="detail-tab-${section}" data-action="select-detail-section" data-section="${section}" aria-controls="detail-${section}-panel" aria-selected="${section === 'dishes'}" tabindex="${section === 'dishes' ? '0' : '-1'}">${label}</button>`).join('')}
     </nav>
     <section class="detail-dishes-view" id="detail-dishes-panel" role="tabpanel" aria-labelledby="detail-tab-dishes" tabindex="0">
     ${pendingSyncNotice}
@@ -6259,7 +6263,8 @@ function render() {
   const filtersChanged = fingerprints.filters !== lastPaintFingerprint.filters;
   if (filtersChanged) {
     renderFilters();
-      updateFilterBadge();
+    updateFilterBadge();
+    syncFilterBar();
   }
   if (fingerprints.auth !== lastPaintFingerprint.auth) renderAuth();
   // Map is a desktop workspace. Keep its saved preference, but always provide
@@ -9075,9 +9080,14 @@ document.querySelector("#exportButton").addEventListener("click", exportData);
 document.querySelector("#createPhotoThumbsButton")?.addEventListener("click", () => void createMissingPhotoThumbs());
 document.querySelector("#closeRestaurantModal").addEventListener("click", closeRestaurantModal);
 document.querySelector("#deleteRestaurantButton").addEventListener("click", deleteRestaurant);
-els.themeToggleBtn.addEventListener("click", () => {
-  toggleTheme();
+// Theme choices stay open so the change is visible, like a segmented control.
+els.accountMenu?.addEventListener("click", (event) => {
+  const choice = event.target.closest("[data-theme-choice]");
+  if (choice) setThemePreference(choice.dataset.themeChoice);
+});
+els.accountSignOutButton?.addEventListener("click", () => {
   closeAccountMenu();
+  els.signOutButton?.click();
 });
 document.querySelector('#applyBrowseOrder').addEventListener('click', () => {
   browseOrder.accept();
@@ -9093,7 +9103,7 @@ els.accountMenu?.addEventListener("toggle", (event) => {
   requestAnimationFrame(() => els.accountMenu?.querySelector('[role="menuitem"]:not([hidden])')?.focus());
 });
 els.accountMenu?.addEventListener("keydown", (event) => {
-  const items = Array.from(els.accountMenu.querySelectorAll('[role="menuitem"]:not([hidden])'));
+  const items = Array.from(els.accountMenu.querySelectorAll('[role^="menuitem"]:not([hidden])'));
   if (!items.length) return;
   const currentIndex = items.indexOf(document.activeElement);
   let nextIndex = currentIndex;
@@ -9544,6 +9554,24 @@ els.playlistShowAllButton?.addEventListener("click", () => {
   });
 });
 
+// Quick filter chips write through the same selects as the Filters sheet.
+filterBar = createFilterBar({
+  root: document.querySelector("#filterBar"),
+  menu: document.querySelector("#filterChoiceMenu"),
+  filters: [
+    { key: "sort", label: "Sort", defaultValue: "recent", select: els.sortFilter },
+    { key: "location", label: "Area", defaultValue: "all", select: els.locationFilter },
+    { key: "cuisine", label: "Cuisine", defaultValue: "all", select: els.cuisineFilter },
+    { key: "price", label: "Price", defaultValue: "all", select: els.priceFilter },
+    { key: "rating", label: "Rating", defaultValue: "0", select: els.ratingFilter }
+  ].filter((filter) => filter.select),
+  onSelect(filter, value) {
+    filter.select.value = value;
+    filter.select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+});
+syncFilterBar();
+
 // Debounce the free-text search so typing doesn't rebuild the whole list on every keystroke.
 els.searchInput?.addEventListener("input", () => {
   syncSearchClearButton();
@@ -9783,9 +9811,6 @@ els.clearFiltersButton?.addEventListener("click", () => {
 });
 bindBackdropDismiss(els.filterSheet, closeFilterSheet);
 bindSheetSwipe(els.filterSheet, { onDismiss: closeFilterSheet });
-bindSheetSwipe(els.placeActionSheet, { enabled: () => window.innerWidth <= 980, onDismiss: closePlaceActionSheet });
-bindSheetSwipe(els.dishActionSheet, { enabled: () => window.innerWidth <= 980, onDismiss: () => closeDishActionSheet() });
-bindSheetSwipe(reviewActionSheet, { enabled: () => window.innerWidth <= 980, onDismiss: closeOwnReviewActions });
 bindSheetSwipe(els.dishReviewsSheet, { enabled: () => window.innerWidth <= 980, onDismiss: () => closeDishReviewsSheet() });
 
 els.closePlaceActionSheet?.addEventListener("click", closePlaceActionSheet);

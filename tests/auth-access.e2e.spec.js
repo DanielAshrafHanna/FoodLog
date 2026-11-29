@@ -78,12 +78,12 @@ test('email login and immediate-session signup remain read-only until owner appr
  const modal=await emailForm(page,true);
  await modal.locator('#authSubmitButton').click();
  await expect(modal).toBeHidden();
- await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for editing approval');
+ await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
  await expect(page.locator('#dockAddButton')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.__pendingWrites.length)).toBeGreaterThan(0);
  expect(await page.evaluate(()=>window.__pendingWrites[0].email)).toBe('new@example.com');
  await page.locator('#guestRefreshAccessButton').click();
- await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for editing approval');
+ await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
  await page.evaluate(()=>{window.__authApproved=true;});
  await page.locator('#guestRefreshAccessButton').click();
  await expect(page.locator('#guestAccess')).toBeHidden();
@@ -105,7 +105,7 @@ test('errors stay beside the form, preserve retry input, and resend unconfirmed 
  expect(await page.evaluate(()=>window.__authCalls.at(-1).method)).toBe('resend');
  await modal.locator('#authSubmitButton').click();
  await expect(modal).toBeHidden();
- await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for editing approval');
+ await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
 });
 test('failed Google opens a clear retry dialog and email signup works at 320px in both themes',async({page})=>{
  await page.evaluate(()=>{window.__authError={message:'Google temporarily unavailable'};});

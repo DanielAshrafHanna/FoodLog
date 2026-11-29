@@ -742,3 +742,13 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - `#sharedGallery` and `#photoLightbox` placeholders in `index.html` must use the precached `/icons/foodlog-portrait-192.png`, not the legacy `/icons/icon-192.png`.
 - Paste a complete primary Maps URL and immediately click Add Maps link. The first click must create and focus the next URL field even as the first link's preview becomes ready. Verify in Chromium and WebKit on desktop and phone-sized viewports.
 - Run `tests/restaurant-form.e2e.spec.js`, `tests/restaurant-locations.e2e.spec.js`, and the Maps, capture choice, lookup, and scroll chaining regression suites with local fixture data.
+
+## Menus and inline filters (2026-11-29)
+
+- **Symptom fixed:** prices and scores rendered as "1 , 200" and "4 . 3". **Cause:** `font-variant-numeric: tabular-nums` on Schibsted Grotesk gives commas, points and "1" a full digit width. **Fix:** proportional numerals for price/score/count text in the 2026-11-29 layer of `styles.css`. **Do not regress:** don't put `tabular-nums` on Schibsted Grotesk inline text; `tests/menus-and-filters.e2e.spec.js` asserts it.
+- **Symptom fixed during build:** a long-pressed row opened its menu at the top-left corner. **Cause:** object spread of a `DOMRect` drops its prototype getters (`left`/`right`), so the position became `NaN`. **Fix:** `anchorPosition()` copies the edges explicitly. **Do not regress:** never spread a `DOMRect`; `tests/filter-bar.test.js` covers getter-based rects.
+- Inline filter chips must keep writing through `#locationFilter`, `#cuisineFilter`, `#priceFilter`, `#ratingFilter` and `#sortFilter` and dispatching `change`. Do not create a second filter state: saved prefs, URLs, the applied-filter strip ("Remove … filter" chips) and the Filters sheet depend on these selects.
+- Place, dish and review menus stay native modal `<dialog>`s (focus return, Escape, backdrop dismiss and existing IDs/labels such as "Close place actions", "Share place" and "Edit restaurant details"). They're positioned by `openAnchoredMenuDialog()` at every width; the old phone bottom-sheet swipe binding was removed on purpose.
+- Theme: no saved `plate-log-theme` means Auto (device). The inline boot script in `index.html` already treats a missing key that way; keep both in sync.
+- `lib/filter-bar.js` is an eager module and must stay in `sw.js` `APP_SHELL`.
+- Baseline before this change (same machine, same suite): 10 E2E runs were already failing — `foodlog.e2e.spec.js:559` and `:719` (both projects), `guided-capture.e2e.spec.js:392` (both) and `:187` (mobile), `render-stability.e2e.spec.js:5` (both) and `foodlog.e2e.spec.js:1181` (mobile). Compare against this list before attributing a failure to the menu work.
