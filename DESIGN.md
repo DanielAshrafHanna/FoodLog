@@ -14,12 +14,13 @@ colors:
   selection: "#e5f1f3"
   warm-surface: "#f4eee9"
   warm-text: "#765c48"
-  dark-canvas: "#121110"
-  dark-surface: "#1c1a18"
-  dark-surface-soft: "#262421"
-  dark-selection: "#302d2a"
-  dark-text: "#f3efe9"
-  dark-muted: "#ada599"
+  dark-canvas: "#090909"
+  dark-surface: "#282624"
+  dark-surface-soft: "#33312f"
+  dark-menu: "#30302f"
+  dark-selection: "#403c38"
+  dark-text: "#f8f5f0"
+  dark-muted: "#cbc5bd"
   dark-accent: "#7cc4d2"
   dark-accent-text: "#8fd0dc"
   dark-rating: "#d6b48f"
@@ -131,17 +132,17 @@ The product is used repeatedly on phones while people decide where to eat and ad
 - Restaurant rows pair substantial photography or a matching initials region with a strong name, unboxed metadata, and an inline rating.
 - Tonal teal surfaces identify selection and grouped controls; white and deep teal keep content quiet.
 - Food photography and friend opinions carry the detail view.
-- Dark teal anchors the light theme; dark mode uses deep teal, raised tonal surfaces, white text, and turquoise cues.
+- Dark teal anchors the light theme. Dark mode pairs a near-black canvas with raised graphite surfaces, ivory text, and lagoon teal focus cues.
 - Light and dark themes preserve the same hierarchy and component character.
 
 ## Colors
 
-The light palette keeps white reading surfaces with dark teal structure and warm taupe support. Dark mode has deep teal surfaces, white reading text, and bright turquoise action cues.
+The light palette keeps white reading surfaces with dark teal structure and warm taupe support. Dark mode separates charcoal cards and menus from a near-black canvas and uses brighter text for both labels and supporting copy.
 
 ### Primary
 
 - **Dark Teal** (`#073D4A`): primary light-theme actions, selected filters, navigation, and account identity. White text provides 11.83:1 contrast.
-- **Turquoise Surf** (`#1EA1C2`): focus and selection cues; primary actions in dark mode use deep teal text on turquoise. Avoid white normal-size text on this swatch (3.03:1 contrast). Use the deeper `#09768F` for small accent text and light-theme focus rings.
+- **Turquoise Surf** (`#1EA1C2`): light-theme accent. Use `#09768F` for small accent text and light-theme focus rings. Dark mode uses lagoon teal (`#8FD0DC`) for focus and links, and ivory (`#F3EFE9`) for primary actions.
 
 ### Secondary
 
@@ -151,7 +152,7 @@ The light palette keeps white reading surfaces with dark teal structure and warm
 
 - White (`#FFFFFF`) remains the main light-mode content surface. Cool near-white (`#F7F8F8`) subtly separates the page canvas from white cards and dialogs.
 - Light primary text is deep ink (`#142F38`); supporting text is slate teal (`#52676E`). Selection uses a pale teal wash (`#E5F1F3`).
-- Dark mode has a deep teal canvas (`#071E25`), elevated teal surfaces (`#0D2C35` / `#143943`), white text (`#F2F7F8`), and readable supporting text (`#A8C0C7`).
+- Dark mode uses a near-black canvas (`#090909`), warm graphite cards (`#282624`) and lifted controls (`#33312F`). Menus use almost-opaque charcoal (`#30302F`), with ivory text (`#F8F5F0`) and brighter secondary labels (`#CBC5BD`). Keep field borders (`#969087`) distinct from the control surface.
 - Red remains reserved for error/destructive actions. Brand colors never replace semantic labels, icons, or pressed/selected indicators.
 
 **Color dosage:** White and quiet surfaces carry reading; dark teal anchors actions; turquoise identifies focus/selection; taupe adds warmth to supporting content. Neither theme fills every control with a saturated color. The supplied logos retain their original artwork and their existing theme-specific visibility.
@@ -348,7 +349,7 @@ Location and cuisine use an editable autocomplete that makes existing values vis
 
 ### Restaurant quick capture
 
-Group optional Maps links and location areas on one lightly outlined surface. Place Add Maps link and Add location at the bottom of the group. The former focuses the new URL and the latter focuses the new branch's area control. Open and focus newly added branches in the same click. Give pointer additions a 240ms fade and keep any scrolling inside the form. Position a phone URL before focus to keep the field in view. Skip the reveal for keyboard activation, reduced motion, and restored branches. On Edit, summarize saved secondary branches by their area or Maps link number and open them when selected. Keep field errors beside the control, open its disclosure if needed, and focus the field so the user can correct it.
+Group optional Maps links and location areas on one lightly outlined surface. Place Add Maps link and Add location at the bottom of the group. The former focuses the new URL and the latter focuses the new branch's area control. Open and focus newly added branches in the same click. Give pointer additions a 280ms fade with a soft ease-out and keep scrolling inside the form. On phones, position the URL before focus and scroll the label and field above the keyboard as the visible viewport changes. Skip the reveal and smooth scrolling for keyboard activation and reduced motion. Restored branches appear immediately. On Edit, summarize saved secondary branches by area or Maps link number and open them when selected. Keep field errors beside the control, open its disclosure if needed, and focus the field so the user can correct it.
 
 At up to 680px, Location, Cuisine, and Playlists have full-width field buttons that show their current selection. The native choice sheet opens at the bottom with a distinct heading, search, and one dismissal action. Start focus on Close or Done so browsing can begin without the keyboard. The sheet follows the visible viewport and scrolls results internally. One tap selects an existing lookup and returns focus to the originating field. New values still require confirmation. Playlist choices use checkboxes and Done. Desktop lookup lists keep their anchored top-layer placement, scroll handoff, clear controls, Escape order, and existing motion.
 
@@ -478,7 +479,7 @@ Dany chose inline filters with glass place menus and a quieter account menu. The
 
 - **Inline filter bar.** The browse heading row is now a horizontally scrolling chip row: Bookmarks, Sort (always shows the current order), Area, Cuisine, Price and Rating. Each chip opens a small anchored single-choice menu (`#filterChoiceMenu`, `menuitemradio`, check mark, search field once a list has 9+ options). Choosing writes the existing `<select>` and fires its `change`, so saved preferences, URLs, the applied-filter strip and the full Filters sheet stay one source of truth. Set chips are filled with the primary action colour. The "Your shared places" heading and the "Playlists" label stay for screen readers only.
 - The quick-filter row fades an edge only when more choices extend past that edge. Once the final chip is in view, its label and focus indicator sit clear of the fade. Keyboard scroll padding gives focused chips room without changing the height of the row.
-- **Glass menus everywhere.** Place, dish and review menus are compact cards that open beside the control that opened them at every width (no phone bottom sheet). Positioning uses `anchorPosition()` in `lib/filter-bar.js`: below and end-aligned, flipping above, clamped to 12px margins; tall anchors such as a held list row use their middle. Surfaces use translucent theme glass with a 24px blur and a solid fallback. The place menu puts Bookmark / Visited / Share as a row of tiles and Edit restaurant details as a list row; a lone tile renders as a row. Destructive actions are red, last and separated, with their consequence stated inline.
+- **Anchored menus.** Place, dish and review menus are compact cards that open beside their control at every width. `anchorPosition()` in `lib/filter-bar.js` places them below and end-aligned, flips above when space runs out, and clamps to 12px margins. Tall anchors such as a held list row use their middle. Light menus use translucent glass with a 24px blur and a solid fallback. Dark menus use nearly opaque charcoal for legibility over photos and cards. The place menu puts Bookmark / Visited / Share in a row of tiles and Edit restaurant details in a list row. A lone tile renders as a row. Destructive actions are red, last and separated, with their consequence stated inline.
 - **Account menu.** The avatar alone is the trigger. Items are single-line (Settings & sync, Trash, Refresh journal, Sign out when signed in). Appearance is a visible Light / Dark / Auto choice; Auto clears `plate-log-theme` and follows the device live.
 - **Guest strip.** One compact strip: a short title and line, Continue with Google as the single primary action, and Use email as a text action. Waiting accounts keep Check approval.
 - **Browse cards.** "Needs details" is an editor to-do shown as a small dot label only to people who can edit. Unrated places show no rating placeholder.

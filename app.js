@@ -6708,7 +6708,40 @@ function restaurantFieldScrollDistance(field, inset = 0) {
   const bounds = field.getBoundingClientRect();
   const top = Math.max(scrollport.top, viewportTop) + inset;
   const bottom = Math.min(scrollport.bottom, viewportTop + (viewport?.height ?? window.innerHeight)) - inset;
-  return bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+  const label = field.matches("[data-location-maps]") && field.labels[0];
+  const fieldTop = label ? label.getBoundingClientRect().top : bounds.top;
+  return fieldTop < top ? fieldTop - top : Math.max(0, bounds.bottom - bottom);
+}
+
+function followNewMapsFieldViewport(field, rowSignal, smooth) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const editor = els.restaurantEditorBody;
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let timer;
+  const stop = () => {
+    clearTimeout(timer);
+    listeners.abort();
+    editor.style.removeProperty("--restaurant-keyboard-overlap");
+  };
+  const reposition = () => {
+    clearTimeout(timer);
+    // Keyboard opening can emit several viewport changes before the final position.
+    timer = setTimeout(() => {
+      if (!phoneChoiceLayout.matches || !els.restaurantModal.open || document.activeElement !== field) return stop();
+      const bottom = viewport.offsetTop + viewport.height;
+      const overlap = Math.max(0, editor.getBoundingClientRect().bottom - bottom);
+      editor.style.setProperty("--restaurant-keyboard-overlap", `${overlap}px`);
+      const distance = restaurantFieldScrollDistance(field, 20);
+      if (distance) editor.scrollBy({ top: distance, behavior: smooth ? "smooth" : "instant" });
+    }, 80);
+  };
+  viewport.addEventListener("resize", reposition, { signal });
+  viewport.addEventListener("scroll", reposition, { signal });
+  field.addEventListener("blur", stop, { signal });
+  rowSignal.addEventListener("abort", stop, { signal });
+  reposition();
 }
 
 function updatePrimaryMapsKeepingBranchInView(update) {
@@ -6726,22 +6759,25 @@ function updatePrimaryMapsKeepingBranchInView(update) {
 
 function addRestaurantLocationFromAction(event) {
   const reveal = event.detail > 0 && !prefersReducedMotion();
-  const { maps, lookup } = addRestaurantLocationRow({}, { reveal });
+  const { maps, lookup, listeners } = addRestaurantLocationRow({}, { reveal });
   const addingMaps = event.currentTarget === addRestaurantMapsLink;
   const field = addingMaps ? maps : lookupFocusTarget(lookup);
-  if (!reveal) {
+  const phoneMaps = addingMaps && phoneChoiceLayout.matches;
+  if (!reveal && !phoneMaps) {
     field.focus();
     return;
   }
   // Position the phone URL before focus to avoid a large native scroll in WebKit.
-  const positionBeforeFocus = addingMaps && phoneChoiceLayout.matches;
-  if (!positionBeforeFocus) field.focus({ preventScroll: true });
-  const distance = restaurantFieldScrollDistance(field, 12);
+  if (!phoneMaps) field.focus({ preventScroll: true });
+  const distance = restaurantFieldScrollDistance(field, phoneMaps ? 20 : 12);
   if (distance) {
-    els.restaurantEditorBody.scrollBy({ top: distance, behavior: positionBeforeFocus ? "instant" : "smooth" });
+    els.restaurantEditorBody.scrollBy({ top: distance, behavior: phoneMaps ? "instant" : "smooth" });
   }
-  // Focus must stay in the click to open the phone keyboard.
-  if (positionBeforeFocus) field.focus({ preventScroll: true });
+  if (phoneMaps) {
+    // Focus must stay in the click to open the phone keyboard.
+    followNewMapsFieldViewport(field, listeners.signal, reveal);
+    field.focus({ preventScroll: true });
+  }
 }
 
 for (const button of [addRestaurantLocation, addRestaurantMapsLink]) {

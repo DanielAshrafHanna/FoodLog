@@ -120,6 +120,7 @@ test('theme is a Light / Dark / Auto choice that keeps the existing storage key'
   await menu.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveClass(/dark-theme/);
   expect(await page.evaluate(() => localStorage.getItem('plate-log-theme'))).toBe('dark');
+  expect(await axeViolations(page, '#accountMenu')).toEqual([]);
   await menu.getByRole('menuitemradio', { name: 'Auto (match device)', exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem('plate-log-theme'))).toBeNull();
   await expect(page.locator('html')).toHaveClass(/dark-theme/);

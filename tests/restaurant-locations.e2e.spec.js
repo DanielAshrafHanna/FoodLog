@@ -79,6 +79,38 @@ test('keyboard and reduced-motion adds focus the new URL immediately without a t
   await expect(page.getByRole('region', { name: 'Location 3', exact: true }).getByRole('textbox')).toBeFocused();
 });
 
+test('the new Maps label and input scroll above the phone keyboard as the visual viewport changes', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await bootLocal(page);
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  const addLink = page.getByRole('button', { name: 'Add Maps link', exact: true });
+  await (isMobile ? addLink.tap() : addLink.click());
+  const link = page.getByRole('region', { name: 'Location 2', exact: true }).getByRole('textbox');
+  await expect(link).toBeFocused();
+
+  // The keyboard can resize and offset the visual viewport without changing the layout viewport.
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 330 });
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 42 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+
+  const fieldAboveKeyboard = () => link.evaluate(field => {
+    const label = field.labels[0].getBoundingClientRect();
+    const editor = document.querySelector('#restaurantEditorBody').getBoundingClientRect();
+    const top = Math.max(editor.top, visualViewport.offsetTop);
+    const bottom = Math.min(editor.bottom, visualViewport.offsetTop + visualViewport.height);
+    return label.top >= top && field.getBoundingClientRect().bottom <= bottom - 8;
+  });
+  await expect.poll(fieldAboveKeyboard).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'offsetTop', { value: 0 });
+    visualViewport.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(fieldAboveKeyboard).toBe(true);
+  await expect(link).toBeFocused();
+});
+
 test('add, recover, and save area-only and Maps-only locations with accessible controls', async ({ page }) => {
   await bootLocal(page);
   const addRestaurant = page.getByRole('button', { name: 'Add restaurant', exact: true });

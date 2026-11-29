@@ -7339,7 +7339,7 @@ input, textarea { caret-color: var(--accent-text, var(--accent)); }
   --accent-l: 65%;
   --brand-forest: #7cc4d2;
   --brand-charcoal: #121110;
-  --brand-sage: #262421;
+  --brand-sage: var(--panel-soft);
   --mint-band: #1c2824;
   --sky-band: #1f2b2e;
   --blush-band: #2d2722;
@@ -7350,26 +7350,26 @@ input, textarea { caret-color: var(--accent-text, var(--accent)); }
   --want-to-go-stripe-deep: #f3efe9;
   --want-to-go-wash: #2c2620;
   --want-to-go-border: #6b5a48;
-  --bg: #121110;
-  --panel: #1c1a18;
-  --panel-soft: #262421;
-  --surface-pressed: #302d2a;
-  --separator: rgb(255 255 255 / 7%);
+  --bg: #090909;
+  --panel: #282624;
+  --panel-soft: #33312f;
+  --surface-pressed: #403c38;
+  --separator: rgb(255 255 255 / 12%);
   --scrim: rgb(0 0 0 / 56%);
   --viewer-stage: #0b0a09;
-  --panel-glass: rgb(28 26 24 / 88%);
-  --ink: #f3efe9;
-  --muted: #ada599;
-  --placeholder: #9d958b;
-  --line: #33302c;
-  --line-strong: #80786f;
+  --panel-glass: rgb(40 38 36 / 94%);
+  --ink: #f8f5f0;
+  --muted: #cbc5bd;
+  --placeholder: #b4ada5;
+  --line: #423e3a;
+  --line-strong: #969087;
   --forest-rgb: 124, 196, 210;
   --amber: #d6b48f;
   --rose: #f0a496;
-  --input-bg: #262421;
-  --input-border: #80786f;
-  --card-elevated: #262421;
-  --surface-overlay: rgb(18 17 16 / 96%);
+  --input-bg: var(--panel-soft);
+  --input-border: var(--line-strong);
+  --card-elevated: var(--panel-soft);
+  --surface-overlay: rgb(9 9 9 / 96%);
   --google-btn-bg: var(--panel-soft);
   --danger: #f0a496;
   --danger-soft: #3a2420;
@@ -7385,7 +7385,7 @@ input, textarea { caret-color: var(--accent-text, var(--accent)); }
   --shadow-hover: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 20px 48px rgb(0 0 0 / 58%);
   --restaurant-canvas: var(--panel);
   --restaurant-ticket: var(--panel);
-  --restaurant-ticket-hover: #24221f;
+  --restaurant-ticket-hover: var(--panel-soft);
   --restaurant-ticket-active: var(--surface-pressed);
   --restaurant-media: #2a2622;
   --restaurant-line: var(--line);
@@ -8709,7 +8709,7 @@ body,
 }
 #additionalRestaurantLocations:empty { display: none; }
 .restaurant-location-entry { border-top: 1px solid var(--line); }
-.restaurant-location-entry--added { transition: opacity 240ms var(--ease-out); }
+.restaurant-location-entry--added { transition: opacity 280ms ease-out; }
 @starting-style {
   .restaurant-location-entry--added { opacity: .64; }
 }
@@ -11313,7 +11313,7 @@ dialog.capture-modal .capture-header .icon-button:hover {
     font-size: 1.375rem;
   }
   #restaurantEditorBody {
-    padding: 4px 16px 20px;
+    padding: 4px 16px calc(20px + var(--restaurant-keyboard-overlap, 0px));
   }
   #restaurantModalActions {
     padding: 12px 16px max(16px, env(safe-area-inset-bottom));
@@ -11770,11 +11770,11 @@ dialog.place-action-sheet .place-action-item:active {
   --chip-line: color-mix(in oklab, var(--line-strong) 45%, transparent);
 }
 .dark-theme {
-  --menu-glass: rgb(40 37 34 / 78%);
-  --menu-glass-solid: #262421;
-  --menu-glass-line: rgb(255 255 255 / 9%);
-  --menu-tile: rgb(255 255 255 / 6%);
-  --menu-tile-hover: rgb(255 255 255 / 10%);
+  --menu-glass-solid: #30302f;
+  --menu-glass: rgb(48 48 47 / 96%);
+  --menu-glass-line: rgb(255 255 255 / 16%);
+  --menu-tile: rgb(255 255 255 / 8%);
+  --menu-tile-hover: rgb(255 255 255 / 15%);
   --menu-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 22px 56px -12px rgb(0 0 0 / 72%);
   --menu-backdrop: rgb(0 0 0 / 28%);
 }
