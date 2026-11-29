@@ -755,3 +755,9 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - `lib/filter-bar.js` is an eager module and must stay in `sw.js` `APP_SHELL`.
 - The unchanged production source at `6ce92b2` had 10 Chromium E2E failures in the local baseline. They were `foodlog.e2e.spec.js:569` and `:729` (both projects), `guided-capture.e2e.spec.js:392` (both) and `:187` (mobile), `render-stability.e2e.spec.js:5` (both) and `foodlog.e2e.spec.js:1193` (mobile).
 - The local refinement ran the full suite with the opt-in WebKit projects. It passed 542 cases and reproduced the same ten baseline failures with matching error headings.
+
+## Shared spacing and split-pane bounds
+
+- At 320px, Filters has two equally sized stacked actions with the same 48px minimum target and 12px gap. The footer must leave the controls enough room to scroll. Quick-filter focus indicators stay inside the chips at both ends of the rail.
+- At widths just above the split-view breakpoint, review text, scores, and actions stay inside the restaurant detail pane. Dishes, Reviews, and Photos use the same 16px top inset below the tabs.
+- Restaurant and dish capture use the same header, field, and footer insets at each width. Check a short landscape viewport with a long place name and verify the dish dialog still contains its entire footer.

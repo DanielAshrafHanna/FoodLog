@@ -32,6 +32,28 @@ test('a name-only save keeps price unknown and refreshes all counts before reloa
   await expect(page.locator('.restaurant-row').filter({ hasText: 'Unknown Price Table' }).locator('.price')).toHaveCount(0);
 });
 
+test('capture insets line up and short screens keep the full footer in view', async ({ page, isMobile }) => {
+  const viewport = isMobile ? { width: 667, height: 375 } : { width: 1440, height: 900 };
+  await page.setViewportSize(viewport);
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  const measure = form => form.evaluate(el => {
+    const inset = selector => getComputedStyle(el.querySelector(selector)).paddingInlineStart;
+    const footer = el.querySelector('.capture-actions').getBoundingClientRect();
+    const dialog = el.closest('dialog').getBoundingClientRect();
+    return {
+      insets: [inset('.capture-header'), inset('.capture-scroll'), inset('.capture-actions')],
+      footerFits: footer.bottom <= Math.min(dialog.bottom, innerHeight) + 1
+    };
+  });
+  const inset = isMobile ? '16px' : '24px';
+  const expected = { insets: [inset, inset, inset], footerFits: true };
+  await expect.poll(() => measure(page.locator('#restaurantForm'))).toEqual(expected);
+  await page.locator('#closeRestaurantModal').click();
+  await page.locator('.restaurant-row').first().click();
+  await page.locator('.dish-section-add').click();
+  await expect.poll(() => measure(page.locator('#dishForm'))).toEqual(expected);
+});
+
 test('price can be reset and remains unknown in a recovered draft', async ({ page }) => {
   await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
   await page.getByLabel('Restaurant name', { exact: true }).fill('Reset Price Table');

@@ -158,6 +158,23 @@ test('narrow, intermediate and wide lists retain full text and consistent media 
  for(const width of [320,390,515,1024,1440]){await page.setViewportSize({width,height:900});const fit=await page.locator('.restaurant-row[data-id]').evaluateAll(rows=>rows.map(el=>{const name=el.querySelector('h3');return{overflow:el.scrollWidth>el.clientWidth+1,clipped:name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1};}));expect(fit.every(x=>!x.overflow&&!x.clipped)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);const media=await page.locator('.restaurant-row[data-id=photo-none] .restaurant-ticket-media').boundingBox();const photoMedia=await page.locator('.restaurant-row[data-id=photo-table] .restaurant-ticket-media').boundingBox();expect(media.width).toBeCloseTo(photoMedia.width,0);if(width<=980)expect(media.height).toBeCloseTo(photoMedia.height,0);else expect(media.height).toBeGreaterThanOrEqual(176);}
 });
 
+test('restaurant reviews and their action fit the desktop split pane', async ({ page }) => {
+ await page.setViewportSize({ width: 1024, height: 900 });
+ await boot(page, 'light');
+ await page.locator('.restaurant-row[data-id=photo-table]').click();
+ await page.locator('#detailPanel [data-section=reviews]').click();
+ const reviews = page.locator('#restaurantReviewsSheet');
+ for (const width of [981, 1024, 1280, 1440]) {
+  await page.setViewportSize({ width, height: 900 });
+  await expect.poll(() => reviews.evaluate(sheet => {
+   const pane = sheet.parentElement.getBoundingClientRect();
+   const bounds = sheet.getBoundingClientRect();
+   const action = sheet.querySelector('#restaurantReviewsWriteButton').getBoundingClientRect();
+   return bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && action.right <= pane.right + 1;
+  })).toBe(true);
+ }
+});
+
 for(const theme of ['light','dark'])test(`${theme} missing restaurant photos keep the shared composition`,async({page},info)=>{
  const mobile=info.project.name==='mobile-chromium';
  // Equivalent metadata isolates layout differences caused by the absence of media.

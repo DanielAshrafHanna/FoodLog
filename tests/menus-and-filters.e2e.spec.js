@@ -22,9 +22,13 @@ async function boot(page, { theme } = {}) {
 
 async function axeViolations(page, selector) {
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
-  return page.evaluate(async selector => (await window.axe.run(document.querySelector(selector), {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
-  })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), selector);
+  return page.locator(selector).evaluate(async element => {
+    // Audit the settled colors after a menu opens or changes theme.
+    await Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+    return (await window.axe.run(element, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
+    })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }));
+  });
 }
 
 test('inline filter chips drive the existing filters, URL-safe prefs and removable chips', async ({ page }) => {
@@ -87,6 +91,19 @@ test('quick filters show an edge cue only where more choices are offscreen', asy
   await expect(rail).not.toHaveAttribute('data-overflow-start');
   await expect(rail).not.toHaveAttribute('data-overflow-end');
   await expect(rail).toHaveCSS('mask-image', 'none');
+});
+
+test('the narrow Filters footer stacks equal-sized actions without squeezing the fields', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await boot(page);
+  await page.getByRole('button', { name: 'Open filters', exact: true }).click();
+  const [reset, apply] = await page.locator('#filterSheet .sheet-footer > button').evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON())
+  );
+  expect(reset.height).toBeGreaterThanOrEqual(48);
+  expect(apply.height).toBeCloseTo(reset.height, 0);
+  expect(apply.width).toBeCloseTo(reset.width, 0);
+  expect(apply.y - reset.y - reset.height).toBeCloseTo(12, 0);
 });
 
 test('filter menus support keyboard open, arrows, Escape focus return and search for long lists', async ({ page }) => {

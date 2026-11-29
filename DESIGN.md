@@ -187,6 +187,10 @@ Mobile collapses to one focused column with a sticky top rail and no bottom navi
 
 The spacing system follows a 4px base with 8, 12, 16, 24, 32, and 48px steps. Information within one task stays tight; unrelated tasks receive clear separation.
 
+- Align capture titles, fields, and footer actions to the same inline inset. Use 16px up to 680px and 24px above it. Give visible dish fields 16px between groups. The dish footer fits inside the dialog even on short screens.
+- Start Dishes, Reviews, and Photos 16px below the tab bar. Size Reviews to the detail pane. In desktop split view, the inline photo grid uses 144px minimum tracks so a medium-width pane can show three tiles without changing the phone grid.
+- At 360px and below, the Filters footer stacks equally sized buttons with a 12px gap. Each button remains at least 48px high. Keep quick-filter focus indicators inside the chips so the scrolling rail does not clip them.
+
 ## Elevation & Depth
 
 Light canvas and empty media use restrained ceramic grain; content controls and photographs stay smooth. Restaurant entries are separate rounded cards with a tonal selected state (2026-11-01). Dish score, author, and optional opinion share one taupe reading region, without an enclosing dish card or extra shadow. Dark mode uses a raised teal opinion region and no grain or gradient. Depth communicates interaction and nesting. This October 31 refinement supersedes the earlier flat light-canvas treatment; supplied branding, photo sizes and content order remain.
