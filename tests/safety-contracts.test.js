@@ -174,7 +174,7 @@ describe("PWA and authentication regression contracts", () => {
     expect(html).not.toMatch(/<script[^>]+leaflet/i);
     expect(html).not.toMatch(/<link[^>]+leaflet/i);
     expect(html).toContain('rel="preload" href="assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2"');
-    expect(html).toContain('rel="preload" href="assets/fonts/bricolage-grotesque-latin-variable.woff2"');
+    expect(html).toContain('rel="preload" href="assets/fonts/schibsted-grotesk-latin-variable.woff2"');
     expect(appSource).toContain("function ensureLeaflet()");
     expect(appSource).toContain('loadLeafletAsset("script"');
   });

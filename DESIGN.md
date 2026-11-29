@@ -1,6 +1,6 @@
 ---
-name: FoodLog — White & Teal / Deep Teal & Turquoise
-description: A calm, editorial shared dining journal with stable motion and direct navigation.
+name: FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal
+description: A calm, editorial shared dining journal with stable motion, inset sheets, and direct navigation.
 colors:
   canvas: "#f7f8f8"
   surface: "#ffffff"
@@ -14,28 +14,31 @@ colors:
   selection: "#e5f1f3"
   warm-surface: "#f4eee9"
   warm-text: "#765c48"
-  dark-canvas: "#071e25"
-  dark-surface: "#0d2c35"
-  dark-surface-soft: "#143943"
-  dark-selection: "#18424d"
-  dark-text: "#f2f7f8"
-  dark-muted: "#a8c0c7"
-  dark-accent: "#1ea1c2"
-  dark-accent-text: "#73d4e8"
+  dark-canvas: "#121110"
+  dark-surface: "#1c1a18"
+  dark-surface-soft: "#262421"
+  dark-selection: "#302d2a"
+  dark-text: "#f3efe9"
+  dark-muted: "#ada599"
+  dark-accent: "#7cc4d2"
+  dark-accent-text: "#8fd0dc"
+  dark-rating: "#d6b48f"
+  dark-viewer: "#0b0a09"
   danger: "#a13e34"
+  dark-danger: "#f0a496"
 typography:
   display:
-    fontFamily: "Helvetica, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(2rem, 4vw, 4rem)"
     fontWeight: 700
     lineHeight: 0.96
   headline:
-    fontFamily: "Helvetica, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(1.875rem, 3.2vw, 3rem)"
     fontWeight: 700
     lineHeight: 0.96
   title:
-    fontFamily: "Helvetica, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.1875rem"
     fontWeight: 700
     lineHeight: 1.05
@@ -51,8 +54,12 @@ typography:
     lineHeight: 1.2
 rounded:
   small: "8px"
+  compact: "10px"
   control: "12px"
+  sheet-control: "14px"
+  group: "16px"
   surface: "18px"
+  sheet: "28px"
   pill: "999px"
 spacing:
   xsmall: "4px"

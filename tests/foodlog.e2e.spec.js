@@ -1457,10 +1457,10 @@ test("renders stable ticket media and supports dark and reduced-motion modes", a
     };
   });
   expect(darkPalette).toEqual({
-    background: "#071e25",
-    panel: "#0d2c35",
-    accent: "#1ea1c2",
-    highlight: "#1ea1c2"
+    background: "#121110",
+    panel: "#1c1a18",
+    accent: "#7cc4d2",
+    highlight: "#7cc4d2"
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const duration = await page.locator(".restaurant-row").first().evaluate(

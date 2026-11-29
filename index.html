@@ -14,6 +14,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
     <meta name="foodlog-release-channel" content="__RELEASE_CHANNEL__" />
     <meta name="foodlog-built-at" content="__BUILT_AT__" />
     <title>FoodLog - Shared restaurant journal</title>
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F7F8F8" />
     <script>
       (() => {
@@ -21,7 +22,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
         const isDark = savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.classList.toggle("dark-theme", isDark);
         const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#071e25" : "#F7F8F8");
+        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#121110" : "#F7F8F8");
       })();
     </script>
 
@@ -37,7 +38,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
     <meta name="apple-mobile-web-app-title" content="FoodLog" />
 
     <link rel="preload" href="assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/schibsted-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css?v=__BUILD_ID__" />
 __MODULE_PRELOADS__
   </head>
@@ -770,7 +771,11 @@ __MODULE_PRELOADS__
           <section class="restaurant-capture-photos">
             <h3>Photos</h3>
             <p class="field-help">Anytime, even before a visit. Credited to you.</p>
-            <label class="photo-drop-target">Choose photos<input id="restaurantCapturePhotos" type="file" accept="image/*" multiple /></label>
+            <label class="photo-drop-target">
+              <svg class="photo-drop-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span><strong>Choose photos</strong><small>From library or camera</small></span>
+              <input id="restaurantCapturePhotos" type="file" accept="image/*" multiple />
+            </label>
             <div class="pending-photo-strip" id="restaurantCapturePreview"></div>
             <div class="photo-upload-progress" id="restaurantUploadProgress" role="status" aria-live="polite" hidden>
               <div><strong data-upload-label>Uploading photos</strong><span data-upload-count>0%</span></div>
@@ -869,11 +874,13 @@ __MODULE_PRELOADS__
             <p class="draft-status" id="dishDraftStatus" role="status" aria-live="polite" hidden></p>
             <button class="draft-notice-action" id="discardDishDraft" type="button">Discard draft</button>
           </div>
-          <label>
-            Dish name
-            <input id="dishNameInput" name="dishName" required placeholder="Dish name…" autocomplete="off" aria-describedby="dishNameHelp" />
-            <small id="dishNameHelp" class="field-help">The only required field.</small>
-          </label>
+          <div class="dish-name-field">
+            <div class="restaurant-name-heading">
+              <label for="dishNameInput">Dish name</label>
+              <span aria-hidden="true">Required</span>
+            </div>
+            <input id="dishNameInput" name="dishName" required placeholder="Dish name…" autocomplete="off" />
+          </div>
 
           <section class="duplicate-warning" id="dishDuplicateWarning" aria-labelledby="dishDuplicateTitle" aria-live="polite" tabindex="-1" hidden>
             <div class="duplicate-warning-heading">

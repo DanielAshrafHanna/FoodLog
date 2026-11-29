@@ -184,7 +184,7 @@ function toggleTheme() {
   const isDark = document.documentElement.classList.toggle("dark-theme");
   localStorage.setItem("plate-log-theme", isDark ? "dark" : "light");
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#071e25" : "#F7F8F8");
+  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#121110" : "#F7F8F8");
   updateThemeControl();
 }
 
@@ -11216,10 +11216,6 @@ function createDishCapture() {
   const details = createCaptureDisclosure('dishMoreDetails', 'More details', 'Rating, review, and photos', []);
   body.append(details);
   details.querySelector('.t-acc-panel-inner').append(dq('.rating-field'), dq('#dishNotesInput').closest('label'), dq('.photo-capture-field'), dq('#photoPreview'), dq('#dishUploadProgress'), dq('#dishDangerDetails'));
-  const note = document.createElement('p');
-  note.className = 'capture-save-note';
-  note.textContent = 'Only the name is required';
-  dq('.capture-actions').append(note);
   return {
     reset() { setAccordionOpen(details, false); body.scrollTop = 0; },
     showField(node) { revealCaptureField(node, body); },
