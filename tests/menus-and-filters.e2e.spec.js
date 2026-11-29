@@ -40,6 +40,8 @@ test('inline filter chips drive the existing filters, URL-safe prefs and removab
   await menu.getByRole('menuitemradio', { name: 'Maadi' }).click();
   await expect(menu).toBeHidden();
   await expect(page.locator('.restaurant-row')).toHaveCount(2);
+  await expect(page.locator('#playlistFilterHint')).toHaveText('2 of 3 places');
+  await expect(page.locator('#applyFiltersButton')).toHaveText('Show 2 places');
   await expect(area).toHaveText('Maadi');
   await expect(area).toHaveClass(/is-set/);
   await expect(page.locator('#locationFilter')).toHaveValue('Maadi');
@@ -63,6 +65,30 @@ test('inline filter chips drive the existing filters, URL-safe prefs and removab
   await expect(page.locator('#sortFilter')).toHaveValue('rating');
 });
 
+test('quick filters show an edge cue only where more choices are offscreen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await boot(page);
+  const rail = page.locator('#filterBar');
+  await expect(rail).toHaveAttribute('data-overflow-end', '');
+  await expect(rail).not.toHaveAttribute('data-overflow-start');
+
+  await rail.evaluate(el => { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; });
+  await expect(rail).toHaveAttribute('data-overflow-start', '');
+  await expect(rail).toHaveAttribute('data-overflow-end', '');
+
+  await rail.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect(rail).not.toHaveAttribute('data-overflow-end');
+  await expect(rail).toHaveAttribute('data-overflow-start', '');
+  await page.locator('[data-filter-chip="rating"]').click();
+  await expect(page.locator('#filterChoiceMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(rail).not.toHaveAttribute('data-overflow-start');
+  await expect(rail).not.toHaveAttribute('data-overflow-end');
+  await expect(rail).toHaveCSS('mask-image', 'none');
+});
+
 test('filter menus support keyboard open, arrows, Escape focus return and search for long lists', async ({ page }) => {
   await boot(page);
   const cuisine = page.locator('[data-filter-chip="cuisine"]');
@@ -77,6 +103,11 @@ test('filter menus support keyboard open, arrows, Escape focus return and search
   await expect(cuisine).toBeFocused();
   await expect(page.locator('[data-choice-search-field]')).toBeHidden();
   for (const box of [await cuisine.boundingBox()]) expect(box.height).toBeGreaterThanOrEqual(40);
+
+  const rating = page.locator('[data-filter-chip="rating"]');
+  await rating.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: 'Any rating' })).toBeFocused();
 });
 
 test('theme is a Light / Dark / Auto choice that keeps the existing storage key', async ({ page }) => {
@@ -118,6 +149,20 @@ test('place menus open beside their trigger at every width and keep their action
   expect(await axeViolations(page, '#placeActionSheet')).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
+
+  await more.press('Enter');
+  await expect(menu).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector('#closePlaceActionSheet').click();
+    document.querySelector('#detailPanel [data-action="open-place-actions"]').click();
+  });
+  await expect(menu.locator(':focus')).toHaveCount(1);
+  await menu.getByRole('button', { name: 'Edit restaurant details' }).click();
+  const editor = page.locator('#restaurantModal');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator(':focus')).toHaveCount(1);
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(editor).toBeHidden();
 
   if (!testInfo.project.name.includes('mobile')) return;
   await page.getByRole('button', { name: 'Back to places', exact: true }).click();

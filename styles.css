@@ -11860,11 +11860,19 @@ html .list-header .browse-heading { min-width: 0; min-height: 44px; overflow: hi
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: 20px;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 .filter-bar::-webkit-scrollbar { display: none; }
+.filter-bar:is([data-overflow-start], [data-overflow-end]) {
+  --filter-edge-direction: right;
+  --filter-edge-mask: linear-gradient(to var(--filter-edge-direction), var(--filter-edge-start, #000), #000 18px, #000 calc(100% - 18px), var(--filter-edge-end, #000));
+  -webkit-mask-image: var(--filter-edge-mask);
+  mask-image: var(--filter-edge-mask);
+}
+.filter-bar:dir(rtl) { --filter-edge-direction: left; }
+.filter-bar[data-overflow-start] { --filter-edge-start: transparent; }
+.filter-bar[data-overflow-end] { --filter-edge-end: transparent; }
 html .filter-bar :is(.filter-chip, .visit-chip--want-to-go) {
   display: inline-flex;
   flex: none;

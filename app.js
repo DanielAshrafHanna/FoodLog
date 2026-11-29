@@ -544,6 +544,7 @@ let suppressedRestaurantRow = null;
 let restaurantLongPressOrigin = null;
 let placeActionRestaurantId = null;
 let placeActionReturnFocus = null;
+let placeActionFocusFrame = 0;
 let dishActionDishId = null;
 let dishActionReturnFocus = null;
 let dishLongPressTimer = null;
@@ -2313,9 +2314,12 @@ function closePlaceActionSheet() {
   els.placeActionSheet?.close();
   const returnTarget = placeActionReturnFocus;
   placeActionReturnFocus = null;
-  requestAnimationFrame(() => {
-    if (!document.activeElement || document.activeElement === document.body || els.placeActionSheet?.contains(document.activeElement)) {
-      returnTarget?.focus?.({ preventScroll: true });
+  cancelAnimationFrame(placeActionFocusFrame);
+  placeActionFocusFrame = requestAnimationFrame(() => {
+    if (els.placeActionSheet?.open || !returnTarget?.isConnected) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || els.placeActionSheet?.contains(active)) {
+      returnTarget.focus?.({ preventScroll: true });
     }
   });
 }
@@ -2340,9 +2344,17 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
     els.placeActionMarkBeen.hidden = !canEditPlace || restaurantVisitStatus(restaurant) !== "want";
   }
   if (els.placeActionEdit) els.placeActionEdit.hidden = !canEditPlace;
+  // WebKit can leave focus on the detail panel after a pointer click.
+  // Give the native dialog the actual invoker to restore when it closes.
+  if (!els.placeActionSheet?.open && opener?.isConnected && opener !== document.body) {
+    opener.focus?.({ preventScroll: true });
+  }
   openAnchoredMenuDialog(els.placeActionSheet, opener, 300);
-  requestAnimationFrame(() => {
-    els.placeActionSheet?.querySelector(".place-action-item:not([hidden])")?.focus();
+  cancelAnimationFrame(placeActionFocusFrame);
+  placeActionFocusFrame = requestAnimationFrame(() => {
+    if (els.placeActionSheet?.open) {
+      els.placeActionSheet.querySelector(".place-action-item:not([hidden])")?.focus();
+    }
   });
   navigator.vibrate?.(12);
 }
@@ -4327,7 +4339,7 @@ function wantToGoCount() {
   return activeRecords(state.data).filter((restaurant) => isWantToGo(restaurant)).length;
 }
 
-function renderPlaylistFilter() {
+function renderPlaylistFilter(matchingCount) {
   if (!els.playlistSwitcher) return;
 
   const selected = state.playlistFilter || "all";
@@ -4380,7 +4392,8 @@ function renderPlaylistFilter() {
   });
 
   const activeChip = chips.find((chip) => chip.value === state.playlistFilter) ?? chips[0];
-  const visibleCount = filteredRestaurants().length;
+  // A retired playlist can reset the active filter while rebuilding the chips.
+  const visibleCount = selected === state.playlistFilter ? matchingCount : filteredRestaurants().length;
   const totalCount = activeChip?.count ?? 0;
   const isNarrowed = visibleCount < totalCount;
   if (els.playlistFilterHint) {
@@ -5117,7 +5130,7 @@ function resolveLookupValue(input, { requireDecision = false } = {}) {
 
 }
 
-function renderFilters() {
+function renderFilters(matchingCount) {
   syncSearchClearButton();
   const locationOptions = mergedLookupOptions("location");
   const cuisineOptions = mergedLookupOptions("cuisine");
@@ -5144,7 +5157,7 @@ function renderFilters() {
   renderRestaurantOptionSelect(els.locationSelect, locationOptions, "Select location");
   for (const { input } of restaurantLocationRows.values()) updateLookupCombobox(input, "location", locationOptions);
   renderRestaurantOptionSelect(els.cuisineSelect, cuisineOptions, "Select cuisine");
-  renderPlaylistFilter();
+  renderPlaylistFilter(matchingCount);
   renderVisitFilter();
   renderAppliedFilters();
 }
@@ -6174,9 +6187,10 @@ function render() {
       select.value = value;
     }
   }
-  updateFilterResultAction();
+  const matching = filteredRestaurants();
+  updateFilterResultAction(matching.length);
   const browseQuery = currentBrowseFilterKey();
-  const presentation = state.loading ? { items: [], pending: false } : browseOrder.present(filteredRestaurants(), browseQuery);
+  const presentation = state.loading ? { items: [], pending: false } : browseOrder.present(matching, browseQuery);
   const restaurants = presentation.items;
   const orderAction = document.querySelector('#applyBrowseOrder');
   orderAction.disabled = !presentation.pending;
@@ -6262,7 +6276,7 @@ function render() {
 
   const filtersChanged = fingerprints.filters !== lastPaintFingerprint.filters;
   if (filtersChanged) {
-    renderFilters();
+    renderFilters(matching.length);
     updateFilterBadge();
     syncFilterBar();
   }
@@ -9778,8 +9792,7 @@ els.settingsModal?.addEventListener("click", (event) => {
 });
 
 // Filters are live; the footer names the result instead of implying staging.
-function updateFilterResultAction() {
-  const count = filteredRestaurants().length;
+function updateFilterResultAction(count) {
   els.applyFiltersButton.textContent = `Show ${count} ${count === 1 ? 'place' : 'places'}`;
   const summary = document.querySelector('#filterRefinementsSummary');
   if (summary) summary.textContent = `${els.ratingFilter.selectedOptions[0]?.textContent ?? 'Any rating'} · ${els.sortFilter.selectedOptions[0]?.textContent ?? 'Recent'}`;
@@ -9789,7 +9802,7 @@ function openFilterSheet() {
   if (els.sortFilter) els.sortFilter.value = state.sort;
   // Active advanced choices stay visible when returning from saved/deep-linked filters.
   document.querySelector('#filterRefinements').open = els.ratingFilter.value !== '0' || state.sort !== 'recent';
-  updateFilterResultAction();
+  updateFilterResultAction(filteredRestaurants().length);
   if (els.filterSheet && !els.filterSheet.open) els.filterSheet.showModal();
 }
 function closeFilterSheet() {

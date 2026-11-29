@@ -20,6 +20,10 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } }
+    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    ...(process.env.FOODLOG_TEST_WEBKIT === "1" ? [
+      { name: "desktop-webkit", testMatch: "**/menus-and-filters.e2e.spec.js", use: { ...devices["Desktop Safari"] } },
+      { name: "mobile-webkit", testMatch: "**/menus-and-filters.e2e.spec.js", use: { ...devices["iPhone 13"] } }
+    ] : [])
   ]
 });
