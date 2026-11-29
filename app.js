@@ -5094,8 +5094,8 @@ function initLookupCombobox(input, list, status, key, signal) {
   return controller;
 }
 
-function focusLookupControl(controller) {
-  (phoneChoiceLayout.matches ? controller.phoneTrigger : controller.input).focus();
+function lookupFocusTarget(controller) {
+  return phoneChoiceLayout.matches ? controller.phoneTrigger : controller.input;
 }
 
 function updateLookupCombobox(input, key, options) {
@@ -6608,8 +6608,9 @@ function resetAdditionalRestaurantLocations() {
   for (const card of restaurantLocationRows.keys()) removeRestaurantLocationRow(card);
 }
 
-function addRestaurantLocationRow(entry = {}, { expanded = true } = {}) {
+function addRestaurantLocationRow(entry = {}, { expanded = true, reveal = false } = {}) {
   const card = document.querySelector("#restaurantLocationTemplate").content.firstElementChild.cloneNode(true);
+  if (reveal) card.classList.add("restaurant-location-entry--added");
   const prefix = `restaurantLocation-${++restaurantLocationSequence}`;
   const input = card.querySelector("[data-location-input]");
   const maps = card.querySelector("[data-location-maps]");
@@ -6700,14 +6701,58 @@ function addRestaurantLocationRow(entry = {}, { expanded = true } = {}) {
   return row;
 }
 
+function restaurantFieldScrollDistance(field, inset = 0) {
+  const viewport = window.visualViewport;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const scrollport = els.restaurantEditorBody.getBoundingClientRect();
+  const bounds = field.getBoundingClientRect();
+  const top = Math.max(scrollport.top, viewportTop) + inset;
+  const bottom = Math.min(scrollport.bottom, viewportTop + (viewport?.height ?? window.innerHeight)) - inset;
+  return bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+}
+
+function updatePrimaryMapsKeepingBranchInView(update) {
+  const field = document.activeElement;
+  const branch = field?.closest(".restaurant-location-entry");
+  const inView = branch && !restaurantFieldScrollDistance(field);
+  const entering = !inView && branch?.getAnimations().length > 0;
+  update();
+  // Status and preview changes above a branch can push its focused control out of view.
+  if (inView || entering) {
+    const distance = restaurantFieldScrollDistance(field, 12);
+    if (distance) els.restaurantEditorBody.scrollBy({ top: distance, behavior: inView ? "instant" : "smooth" });
+  }
+}
+
+function addRestaurantLocationFromAction(event) {
+  const reveal = event.detail > 0 && !prefersReducedMotion();
+  const { maps, lookup } = addRestaurantLocationRow({}, { reveal });
+  const addingMaps = event.currentTarget === addRestaurantMapsLink;
+  const field = addingMaps ? maps : lookupFocusTarget(lookup);
+  if (!reveal) {
+    field.focus();
+    return;
+  }
+  // Position the phone URL before focus to avoid a large native scroll in WebKit.
+  const positionBeforeFocus = addingMaps && phoneChoiceLayout.matches;
+  if (!positionBeforeFocus) field.focus({ preventScroll: true });
+  const distance = restaurantFieldScrollDistance(field, 12);
+  if (distance) {
+    els.restaurantEditorBody.scrollBy({ top: distance, behavior: positionBeforeFocus ? "instant" : "smooth" });
+  }
+  // Focus must stay in the click to open the phone keyboard.
+  if (positionBeforeFocus) field.focus({ preventScroll: true });
+}
+
 for (const button of [addRestaurantLocation, addRestaurantMapsLink]) {
   button.addEventListener("pointerdown", (event) => {
-    // Let the click move focus before the Maps blur handler can shift the button.
-    if (document.activeElement?.matches("#mapsInput, [data-location-maps]")) event.preventDefault();
+    // Keep mouse focus through the click. WebKit needs touch pointerdown to generate a tap click.
+    if (event.pointerType === "mouse" && document.activeElement?.matches("#mapsInput, [data-location-maps]")) {
+      event.preventDefault();
+    }
   });
+  button.addEventListener("click", addRestaurantLocationFromAction);
 }
-addRestaurantLocation.addEventListener("click", () => focusLookupControl(addRestaurantLocationRow().lookup));
-addRestaurantMapsLink.addEventListener("click", () => addRestaurantLocationRow().maps.focus());
 document.querySelector("#removeFirstRestaurantLocation").addEventListener("click", () => {
   const [card, row] = restaurantLocationRows.entries().next().value;
   const next = readRestaurantLocationRow(row);
@@ -6779,25 +6824,31 @@ function renderMapsResolutionPreview(result) {
 
 async function resolveMapsLink() {
   const value = els.mapsInput.value.trim();
-  resetMapsResolution();
-  const request = state.mapsResolutionRequest;
   const direct = parseGoogleMapsUrl(value);
+  updatePrimaryMapsKeepingBranchInView(() => {
+    resetMapsResolution();
+    if (direct) els.mapsResolveStatus.textContent = "Checking this Google Maps link…";
+  });
   if (!direct) return;
+  const request = state.mapsResolutionRequest;
   state.mapsResolutionValue = value;
   mapsResolutionController = new AbortController();
-  els.mapsResolveStatus.textContent = "Checking this Google Maps link…";
   try {
     const result = await resolveParsedMapsLink(direct, value, mapsResolutionController.signal);
     if (request !== state.mapsResolutionRequest) return;
     els.mapsInput.value = result.finalUrl ?? value;
     state.mapsResolutionValue = els.mapsInput.value.trim();
-    els.mapsResolveStatus.textContent = "Google Maps link checked.";
-    renderMapsResolutionPreview(result);
+    updatePrimaryMapsKeepingBranchInView(() => {
+      els.mapsResolveStatus.textContent = "Google Maps link checked.";
+      renderMapsResolutionPreview(result);
+    });
     saveRestaurantDraft();
   } catch (error) {
     if (request !== state.mapsResolutionRequest) return;
-    els.mapsResolveStatus.textContent = `${error.message} Your link is still in the form. Save now or retry the link.`;
-    els.retryMapsButton.hidden = false;
+    updatePrimaryMapsKeepingBranchInView(() => {
+      els.mapsResolveStatus.textContent = `${error.message} Your link is still in the form. Save now or retry the link.`;
+      els.retryMapsButton.hidden = false;
+    });
   } finally {
     if (request === state.mapsResolutionRequest) {
       mapsResolutionController = null;
@@ -10370,7 +10421,7 @@ function openQuickMetadata(field, opener) {
   renderLookupCombobox(quickMetadataLookupController, { open: false });
   setFormPending(quickMetadataForm, false, '');
   quickMetadataDialog.showModal();
-  focusLookupControl(quickMetadataLookupController);
+  lookupFocusTarget(quickMetadataLookupController).focus();
 }
 
 async function saveQuickRestaurantField(restaurant, field, value) {
@@ -10431,7 +10482,7 @@ quickMetadataForm.onsubmit = async event => {
     quickMetadataError.hidden = false;
     quickMetadataInput.setAttribute('aria-invalid', 'true');
     quickMetadataLookupController.phoneTrigger.setAttribute('aria-invalid', 'true');
-    focusLookupControl(quickMetadataLookupController);
+    lookupFocusTarget(quickMetadataLookupController).focus();
     return;
   }
   if (!lookupResolution.valid) {
@@ -10462,7 +10513,7 @@ quickMetadataForm.onsubmit = async event => {
   } finally {
     quickMetadataInput.disabled = false;
     quickMetadataLookupController.phoneTrigger.disabled = false;
-    if (quickMetadataDialog.open) focusLookupControl(quickMetadataLookupController);
+    if (quickMetadataDialog.open) lookupFocusTarget(quickMetadataLookupController).focus();
   }
 };
 quickMetadataInput.addEventListener('input', () => {

@@ -728,6 +728,7 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 
 - At phone widths, opening Location, Cuisine, or Playlists focuses Close or Done. Search stays optional. A shorter, offset visual viewport keeps the sheet visible with an internally scrolling results list. Dismissing a lookup returns focus and keeps its original value. Creation still requires confirmation, and playlist selection survives search, Done, and draft recovery.
 - Add Maps link focuses the added URL field. Save two links with blank areas and reopen both from the restaurant. The same flow must coexist with named branches, removal, and independent link checking.
+- Both add buttons focus the new control within the click and fade in only the new card. The editor brings the field into view, positioning a phone URL before focusing it. On phones, tap to add again while the URL field is focused. Verify that the first link's status and preview keep the focused branch visible. Keyboard activation, reduced motion, and draft or Edit restoration skip the reveal.
 - Run `tests/capture-choice-sheet.e2e.spec.js` for narrow layout, touch scrolling, and focus. Keep the wide anchored-menu tests for keyboard navigation and scroll handoff. Simulated viewport changes cover geometry; actual keyboard behavior still needs physical-device checks.
 
 ## Add and Edit restaurant hierarchy

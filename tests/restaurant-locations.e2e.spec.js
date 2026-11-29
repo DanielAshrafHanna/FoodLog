@@ -19,6 +19,66 @@ async function bootLocal(page, seed = [restaurant]) {
   await page.goto('/');
 }
 
+async function observeLocationAdd(button) {
+  await button.evaluate(button => {
+    button.addEventListener('click', () => {
+      const card = document.querySelector('#additionalRestaurantLocations').lastElementChild;
+      button.dataset.addFocus = String(card.contains(document.activeElement));
+      button.dataset.addMotion = card.getAnimations().map(animation => animation.transitionProperty).join(',');
+    }, { once: true });
+  });
+}
+
+function fieldInsideRestaurantEditor(field) {
+  return field.evaluate(field => {
+    const { top, bottom } = field.getBoundingClientRect();
+    const editor = document.querySelector('#restaurantEditorBody').getBoundingClientRect();
+    return top >= editor.top && bottom <= editor.bottom;
+  });
+}
+
+test('pointer adds reveal each new location and focus its first control in the click', async ({ page, isMobile }) => {
+  await bootLocal(page);
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  const addLink = page.getByRole('button', { name: 'Add Maps link', exact: true });
+  const addLocation = page.getByRole('button', { name: 'Add location', exact: true });
+
+  await observeLocationAdd(addLink);
+  await (isMobile ? addLink.tap() : addLink.click());
+  const link = page.getByRole('region', { name: 'Location 2', exact: true }).getByRole('textbox', { name: /Google Maps link/ });
+  await expect(addLink).toHaveAttribute('data-add-focus', 'true');
+  await expect(addLink).toHaveAttribute('data-add-motion', 'opacity');
+  await expect(link).toBeFocused();
+  await expect.poll(() => fieldInsideRestaurantEditor(link)).toBe(true);
+
+  await observeLocationAdd(addLocation);
+  await (isMobile ? addLocation.tap() : addLocation.click());
+  const third = page.getByRole('region', { name: 'Location 3', exact: true });
+  const area = hasPhoneChoices(page) ? third.getByRole('button', { name: 'Choose area' }) : third.locator('[data-location-input]');
+  await expect(addLocation).toHaveAttribute('data-add-focus', 'true');
+  await expect(addLocation).toHaveAttribute('data-add-motion', 'opacity');
+  await expect(area).toBeFocused();
+  await expect.poll(() => fieldInsideRestaurantEditor(area)).toBe(true);
+});
+
+test('keyboard and reduced-motion adds focus the new URL immediately without a transition', async ({ page }) => {
+  await bootLocal(page);
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  const addLink = page.getByRole('button', { name: 'Add Maps link', exact: true });
+
+  await observeLocationAdd(addLink);
+  await addLink.press('Enter');
+  await expect(addLink).toHaveAttribute('data-add-focus', 'true');
+  await expect(addLink).toHaveAttribute('data-add-motion', '');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await observeLocationAdd(addLink);
+  await addLink.click();
+  await expect(addLink).toHaveAttribute('data-add-focus', 'true');
+  await expect(addLink).toHaveAttribute('data-add-motion', '');
+  await expect(page.getByRole('region', { name: 'Location 3', exact: true }).getByRole('textbox')).toBeFocused();
+});
+
 test('add, recover, and save area-only and Maps-only locations with accessible controls', async ({ page }) => {
   await bootLocal(page);
   const addRestaurant = page.getByRole('button', { name: 'Add restaurant', exact: true });
@@ -36,6 +96,7 @@ test('add, recover, and save area-only and Maps-only locations with accessible c
   await page.locator('#closeRestaurantModal').click();
   await addRestaurant.click();
   await expect(area).toHaveValue('Garden City');
+  await expect(second).toHaveCSS('transition-duration', '0s');
   await expect(page.getByRole('region', { name: 'Location 3' }).getByRole('textbox')).toHaveValue(secondaryMaps);
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
   await expect(page.locator('#restaurantSuccess')).toBeVisible();
@@ -66,6 +127,32 @@ test('Add Maps link jumps straight to a URL field and saves several links withou
   await page.getByText('2 Maps links', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open in Maps, Maps link 1' })).toHaveAttribute('href', primaryMaps);
   await expect(page.getByRole('link', { name: 'Open in Maps, Maps link 2' })).toHaveAttribute('href', secondaryMaps);
+});
+
+test('an in-flight primary Maps preview keeps the added URL visible and focused', async ({ page, isMobile }) => {
+  await bootLocal(page);
+  let finishResolution;
+  const pendingResolution = new Promise(resolve => { finishResolution = resolve; });
+  await page.route('**/api/maps/resolve', async route => {
+    await pendingResolution;
+    await route.fulfill({ json: {
+      source: 'google-short-link', placeName: 'Olive Room', latitude: 30, longitude: 31.2, finalUrl: primaryMaps
+    } });
+  });
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  await page.locator('#mapsInput').fill('https://maps.app.goo.gl/branch-fixture');
+  const addLink = page.getByRole('button', { name: 'Add Maps link', exact: true });
+  await (isMobile ? addLink.tap() : addLink.click());
+  const link = page.getByRole('region', { name: 'Location 2', exact: true }).getByRole('textbox');
+  try {
+    await expect(link).toBeFocused();
+    await expect.poll(() => fieldInsideRestaurantEditor(link)).toBe(true);
+  } finally {
+    finishResolution();
+  }
+  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
+  await expect(link).toBeFocused();
+  await expect.poll(() => fieldInsideRestaurantEditor(link)).toBe(true);
 });
 
 test('short link resolution is independent and the first location can be removed', async ({ page }) => {

@@ -8709,6 +8709,13 @@ body,
 }
 #additionalRestaurantLocations:empty { display: none; }
 .restaurant-location-entry { border-top: 1px solid var(--line); }
+.restaurant-location-entry--added { transition: opacity 240ms var(--ease-out); }
+@starting-style {
+  .restaurant-location-entry--added { opacity: .64; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .restaurant-location-entry--added { transition: none; }
+}
 .restaurant-location-body { display: grid; gap: 12px; min-width: 0; padding: 4px 0 8px; }
 .restaurant-location-body .location-remove { justify-self: start; padding-inline: 0; }
 .restaurant-location-heading {
