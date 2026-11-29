@@ -6561,7 +6561,6 @@ let mapsResolutionController = null;
 let restaurantLocationSequence = 0;
 const additionalRestaurantLocations = document.querySelector("#additionalRestaurantLocations");
 const addRestaurantLocation = document.querySelector("#addRestaurantLocation");
-const addRestaurantMapsLink = document.querySelector("#addRestaurantMapsLink");
 const firstRestaurantLocationHeading = document.querySelector("#firstRestaurantLocationHeading");
 const restaurantPrimaryAreaLabel = document.querySelector("#restaurantPrimaryAreaLabel");
 
@@ -6638,6 +6637,9 @@ function addRestaurantLocationRow(entry = {}, { expanded = true, reveal = false 
   additionalRestaurantLocations.append(card);
 
   const listeners = new AbortController();
+  maps.addEventListener("focus", () => {
+    if (phoneChoiceLayout.matches) followRestaurantMapsFieldViewport(maps, listeners.signal);
+  }, { signal: listeners.signal });
   const lookup = initLookupCombobox(input, list, status, "location", listeners.signal);
   lookup.confirmedNewValue = entry?.confirmedLocation ?? "";
   updateLookupCombobox(input, "location", mergedLookupOptions("location"));
@@ -6698,7 +6700,7 @@ function addRestaurantLocationRow(entry = {}, { expanded = true, reveal = false 
   const row = { input, maps, lookup, heading, remove, listeners, stopMapsCheck };
   restaurantLocationRows.set(card, row);
   updateRestaurantLocationRows();
-  return row;
+  return card;
 }
 
 function restaurantFieldScrollDistance(field, inset = 0) {
@@ -6710,10 +6712,11 @@ function restaurantFieldScrollDistance(field, inset = 0) {
   const bottom = Math.min(scrollport.bottom, viewportTop + (viewport?.height ?? window.innerHeight)) - inset;
   const label = field.matches("[data-location-maps]") && field.labels[0];
   const fieldTop = label ? label.getBoundingClientRect().top : bounds.top;
-  return fieldTop < top ? fieldTop - top : Math.max(0, bounds.bottom - bottom);
+  if (fieldTop < top || bounds.bottom - fieldTop > bottom - top) return fieldTop - top;
+  return Math.max(0, bounds.bottom - bottom);
 }
 
-function followNewMapsFieldViewport(field, rowSignal, smooth) {
+function followRestaurantMapsFieldViewport(field, rowSignal) {
   const viewport = window.visualViewport;
   if (!viewport) return;
   const editor = els.restaurantEditorBody;
@@ -6734,7 +6737,7 @@ function followNewMapsFieldViewport(field, rowSignal, smooth) {
       const overlap = Math.max(0, editor.getBoundingClientRect().bottom - bottom);
       editor.style.setProperty("--restaurant-keyboard-overlap", `${overlap}px`);
       const distance = restaurantFieldScrollDistance(field, 20);
-      if (distance) editor.scrollBy({ top: distance, behavior: smooth ? "smooth" : "instant" });
+      if (distance) editor.scrollBy({ top: distance, behavior: prefersReducedMotion() ? "instant" : "smooth" });
     }, 80);
   };
   viewport.addEventListener("resize", reposition, { signal });
@@ -6747,48 +6750,32 @@ function followNewMapsFieldViewport(field, rowSignal, smooth) {
 function updatePrimaryMapsKeepingBranchInView(update) {
   const field = document.activeElement;
   const branch = field?.closest(".restaurant-location-entry");
-  const inView = branch && !restaurantFieldScrollDistance(field);
+  const target = field?.matches(".restaurant-location-editor[open] > summary") ? branch : field;
+  const inView = branch && !restaurantFieldScrollDistance(target);
   const entering = !inView && branch?.getAnimations().length > 0;
   update();
   // Status and preview changes above a branch can push its focused control out of view.
   if (inView || entering) {
-    const distance = restaurantFieldScrollDistance(field, 12);
+    const distance = restaurantFieldScrollDistance(target, 12);
     if (distance) els.restaurantEditorBody.scrollBy({ top: distance, behavior: inView ? "instant" : "smooth" });
   }
 }
 
-function addRestaurantLocationFromAction(event) {
+addRestaurantLocation.addEventListener("pointerdown", (event) => {
+  // Keep the button in place until the click moves focus and starts link checking.
+  if (event.pointerType === "mouse" && document.activeElement?.matches("#mapsInput, [data-location-maps]")) {
+    event.preventDefault();
+  }
+});
+addRestaurantLocation.addEventListener("click", (event) => {
   const reveal = event.detail > 0 && !prefersReducedMotion();
-  const { maps, lookup, listeners } = addRestaurantLocationRow({}, { reveal });
-  const addingMaps = event.currentTarget === addRestaurantMapsLink;
-  const field = addingMaps ? maps : lookupFocusTarget(lookup);
-  const phoneMaps = addingMaps && phoneChoiceLayout.matches;
-  if (!reveal && !phoneMaps) {
-    field.focus();
-    return;
-  }
-  // Position the phone URL before focus to avoid a large native scroll in WebKit.
-  if (!phoneMaps) field.focus({ preventScroll: true });
-  const distance = restaurantFieldScrollDistance(field, phoneMaps ? 20 : 12);
+  const card = addRestaurantLocationRow({}, { reveal });
+  card.querySelector("summary").focus({ preventScroll: true });
+  const distance = restaurantFieldScrollDistance(card, 12);
   if (distance) {
-    els.restaurantEditorBody.scrollBy({ top: distance, behavior: phoneMaps ? "instant" : "smooth" });
+    els.restaurantEditorBody.scrollBy({ top: distance, behavior: reveal ? "smooth" : "instant" });
   }
-  if (phoneMaps) {
-    // Focus must stay in the click to open the phone keyboard.
-    followNewMapsFieldViewport(field, listeners.signal, reveal);
-    field.focus({ preventScroll: true });
-  }
-}
-
-for (const button of [addRestaurantLocation, addRestaurantMapsLink]) {
-  button.addEventListener("pointerdown", (event) => {
-    // Keep mouse focus through the click. WebKit needs touch pointerdown to generate a tap click.
-    if (event.pointerType === "mouse" && document.activeElement?.matches("#mapsInput, [data-location-maps]")) {
-      event.preventDefault();
-    }
-  });
-  button.addEventListener("click", addRestaurantLocationFromAction);
-}
+});
 document.querySelector("#removeFirstRestaurantLocation").addEventListener("click", () => {
   const [card, row] = restaurantLocationRows.entries().next().value;
   const next = readRestaurantLocationRow(row);

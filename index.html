@@ -677,13 +677,9 @@ __MODULE_PRELOADS__
                 </div>
                 <div id="additionalRestaurantLocations"></div>
                 <div class="restaurant-location-actions">
-                  <button class="text-action location-add" id="addRestaurantMapsLink" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    Add Maps link
-                  </button>
                   <button class="text-action location-add" id="addRestaurantLocation" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    Add location
+                    Add another location
                   </button>
                 </div>
               </section>
@@ -839,6 +835,12 @@ __MODULE_PRELOADS__
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6.5 4 4 4-4"/></svg>
         </summary>
         <div class="restaurant-location-body">
+          <div class="branch-maps-field">
+            <label data-maps-label><span>Google Maps link <span class="optional-label">(optional)</span></span></label>
+            <input data-location-maps type="url" inputmode="url" maxlength="2048" placeholder="Paste Maps link" autocomplete="off" spellcheck="false" />
+            <p class="inline-status" role="status"></p>
+            <button class="text-action maps-retry-action" type="button" hidden>Retry link</button>
+          </div>
           <div class="lookup-field">
             <label data-location-label><span>Area <span class="optional-label">(optional)</span></span></label>
             <div class="lookup-combobox">
@@ -848,12 +850,6 @@ __MODULE_PRELOADS__
             <div class="lookup-feedback">
               <div class="lookup-match-status" role="status" aria-live="polite" hidden></div>
             </div>
-          </div>
-          <div class="branch-maps-field">
-            <label data-maps-label><span>Google Maps link <span class="optional-label">(optional)</span></span></label>
-            <input data-location-maps type="url" inputmode="url" maxlength="2048" placeholder="Paste Maps link" autocomplete="off" spellcheck="false" />
-            <p class="inline-status" role="status"></p>
-            <button class="text-action maps-retry-action" type="button" hidden>Retry link</button>
           </div>
           <button class="text-action location-remove" type="button">Remove location</button>
         </div>

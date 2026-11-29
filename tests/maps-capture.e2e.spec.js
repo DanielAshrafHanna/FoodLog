@@ -116,6 +116,8 @@ test('closing cancels a scheduled check and partial or unrelated URLs are not se
   await expect(page.locator('#restaurantModal')).toBeHidden();
   await page.waitForTimeout(650);
   expect(requests).toEqual([]);
+  // Start with an empty form so draft restoration does not schedule a valid link check.
+  await page.evaluate(() => sessionStorage.removeItem('foodlog-restaurant-capture-draft-v1'));
   await page.getByRole('button', {name:'Add restaurant',exact:true}).click();
   await page.locator('#mapsInput').fill('https://example.com/place');
   await page.locator('#mapsInput').press('Tab');

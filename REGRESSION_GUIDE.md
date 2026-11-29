@@ -727,8 +727,8 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 ## Phone form choices and direct Maps entry
 
 - At phone widths, opening Location, Cuisine, or Playlists focuses Close or Done. Search stays optional. A shorter, offset visual viewport keeps the sheet visible with an internally scrolling results list. Dismissing a lookup returns focus and keeps its original value. Creation still requires confirmation, and playlist selection survives search, Done, and draft recovery.
-- Add Maps link focuses the added URL field. Save two links with blank areas and reopen both from the restaurant. The same flow must coexist with named branches, removal, and independent link checking.
-- Both add buttons focus the new control within the click and fade in only the new card. On phones, open a new Maps URL and verify its label and input stay above the keyboard when the visual viewport shrinks or shifts. Tap to add again while a URL is focused. Verify that the first link's status and preview keep the focused branch visible. Keyboard activation, reduced motion, and draft or Edit restoration skip the reveal.
+- Add another location opens and scrolls to one new card and focuses its summary. Tab reaches Google Maps link first, followed by Area. Save two links with blank areas and reopen both from the restaurant. The same flow supports named branches, removal, and independent link checking.
+- On phones, adding the card keeps the keyboard closed. Tap the URL field and verify its label and input stay above the keyboard when the viewport shrinks or shifts. Tap to add again while a URL is focused. Paste a complete primary Maps URL and immediately add a location. One tap must open the new card and keep it visible when the first link's preview arrives. Check Chromium and WebKit on desktop and phone sizes. Keyboard activation, reduced motion, and draft or Edit restoration skip the reveal.
 - Run `tests/capture-choice-sheet.e2e.spec.js` for narrow layout, touch scrolling, and focus. Keep the wide anchored-menu tests for keyboard navigation and scroll handoff. Simulated viewport changes cover geometry; actual keyboard behavior still needs physical-device checks.
 
 ## Add and Edit restaurant hierarchy
@@ -741,7 +741,6 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Every eager `./lib/*.js` module imported by `app.js` or `index.html` must be listed in `sw.js` `APP_SHELL` (including `lib/overlay-motion.js`); `tests/safety-contracts.test.js` enforces this automatically so offline boots never miss a static import.
 - Post-save `#successAddPhotos` must select the newly saved restaurant, open mobile detail (`<= 980px`) with history push, switch to the unified Photos tab, and invoke `#photoLibraryInput.click()` synchronously under the click gesture (never targeting the removed `#restaurantPhotoInput`). Covered by `tests/restaurant-form.e2e.spec.js`.
 - `#sharedGallery` and `#photoLightbox` placeholders in `index.html` must use the precached `/icons/foodlog-portrait-192.png`, not the legacy `/icons/icon-192.png`.
-- Paste a complete primary Maps URL and immediately click Add Maps link. The first click must create and focus the next URL field even as the first link's preview becomes ready. Verify in Chromium and WebKit on desktop and phone-sized viewports.
 - Run `tests/restaurant-form.e2e.spec.js`, `tests/restaurant-locations.e2e.spec.js`, and the Maps, capture choice, lookup, and scroll chaining regression suites with local fixture data.
 
 ## Menus and inline filters (2026-11-29)
