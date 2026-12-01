@@ -126,13 +126,33 @@ for (const theme of ['light', 'dark']) {
       await expect(detail).not.toHaveClass(/is-detail-scrolled/);
     }
 
-    // Dish Detail sheet opens from horizontal card
-    await detail.locator('.dish-card[data-dish-id="d1"] [data-action="open-dish-reviews"]').click();
+    // Left-aligned larger dish thumbnail
+    const firstDishCard = detail.locator('.dish-card[data-dish-id="d1"]');
+    const dishThumb = await firstDishCard.locator('.dish-thumb-wrap').boundingBox();
+    const dishContent = await firstDishCard.locator('.dish-compact-content').boundingBox();
+    expect(dishThumb.x + dishThumb.width).toBeLessThanOrEqual(dishContent.x + 1);
+    expect(dishThumb.width).toBeGreaterThanOrEqual(96);
+
+    // Dish Detail sheet opens photo-first with single-row 3-button bottom bar
+    await firstDishCard.locator('[data-action="open-dish-reviews"]').click();
     const dishSheet = page.locator('#dishReviewsSheet');
     await expect(dishSheet).toBeVisible();
     await expect(dishSheet).toContainText('Rich numbing chili oil, silky tofu cubes.');
     await expect(dishSheet.getByRole('button', { name: 'Add photos', exact: true })).toBeVisible();
     await expect(dishSheet.getByRole('button', { name: 'Like Hot Tofu', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const footerSingleRow = await dishSheet.locator('#dishDetailFooter').evaluate(footer => {
+      const btns = [...footer.querySelectorAll('button:not([hidden])')];
+      const tops = new Set(btns.map(btn => Math.round(btn.getBoundingClientRect().top)));
+      return { singleRow: tops.size === 1, minHeight: Math.min(...btns.map(b => Math.round(b.getBoundingClientRect().height))) };
+    });
+    expect(footerSingleRow.singleRow).toBe(true);
+    expect(footerSingleRow.minHeight).toBeGreaterThanOrEqual(44);
+    const sheetViolations = await page.evaluate(async () => (
+      await axe.run(document.querySelector('#dishReviewsSheet'), {
+        runOnly: { type: 'rule', values: ['color-contrast', 'button-name', 'aria-valid-attr-value', 'nested-interactive'] }
+      })
+    ).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+    expect(sheetViolations).toEqual([]);
     await page.keyboard.press('Escape');
 
     // Reviews tab: single contextual edit action, no form-like "Review" label

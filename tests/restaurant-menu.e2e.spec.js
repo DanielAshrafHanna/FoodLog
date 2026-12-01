@@ -30,13 +30,12 @@ for (const theme of ['light','dark']) test(`${theme} dishes lead and photo-led e
   await expect(page.locator('#restaurantReviewsSheet .ratings-list .rating-row')).toHaveCount(2);
   await detail.locator('#detail-tab-dishes').click();
   const thumbSize=await first.locator('.dish-thumb').boundingBox();
-  expect(thumbSize.width).toBeCloseTo(84,1);
-  expect(thumbSize.height).toBeCloseTo(84,1);
+  expect(thumbSize.width).toBeGreaterThanOrEqual(96);
+  expect(thumbSize.height).toBeCloseTo(thumbSize.width,1);
   await expect(nav.locator('[data-section=dishes]')).toHaveAttribute('aria-selected','true');
-  await mkdir('docs/photo-led-restaurant-2026-10-25/after',{recursive:true});
   const capture=async name=>{
     await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
-    await page.screenshot({path:`docs/photo-led-restaurant-2026-10-25/after/${name}-${theme}-${info.project.name}.png`});
+    await page.screenshot({path:info.outputPath(`${name}-${theme}-${info.project.name}.png`)});
   };
   await capture('entry');
   await nav.locator('[data-section=dishes]').click();

@@ -27,8 +27,8 @@ for (const theme of ['light','dark']) test(`${theme} palette, long content and s
     await page.getByRole('menuitemradio',{name:theme==='dark'?'Dark':'Light',exact:true}).click();
   }
   const palette=await page.locator('html').evaluate(el=>{const c=getComputedStyle(el);return {bg:c.getPropertyValue('--bg').trim(),panel:c.getPropertyValue('--panel').trim()};});
-  expect(palette.bg).toBe(theme==='dark'?'#121110':'#f7f8f8');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', theme==='dark'?'#121110':'#F7F8F8');
+  expect(palette.bg).toBe(theme==='dark'?'#090909':'#f7f8f8');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', theme==='dark'?'#090909':'#F7F8F8');
   await contrast(page);
   await page.getByRole('button',{name:'Open filters',exact:true}).click();
   const reset=page.locator('#clearFiltersButton'),show=page.locator('#applyFiltersButton');

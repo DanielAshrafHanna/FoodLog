@@ -195,7 +195,7 @@ function applyThemePreference(preference = themePreference()) {
   const isDark = preference === "system" ? Boolean(systemDarkQuery?.matches) : preference === "dark";
   document.documentElement.classList.toggle("dark-theme", isDark);
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#121110" : "#F7F8F8");
+  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090909" : "#F7F8F8");
   updateThemeControl();
 }
 
@@ -846,8 +846,7 @@ const els = {
   restaurantReviewsSummary: document.querySelector("#restaurantReviewsSummary"),
   restaurantReviewsBody: document.querySelector("#restaurantReviewsBody"),
   dishReviewsSheet: document.querySelector("#dishReviewsSheet"),
-  dishReviewsTitle: document.querySelector("#dishReviewsTitle"),
-  dishReviewsSubtitle: document.querySelector("#dishReviewsSubtitle"),
+  dishReviewsCard: document.querySelector("#dishReviewsCard"),
   dishDetailMoreButton: document.querySelector("#dishDetailMoreButton"),
   dishReviewsBody: document.querySelector("#dishReviewsBody"),
   dishDetailFooter: document.querySelector("#dishDetailFooter"),
@@ -2569,32 +2568,29 @@ function renderDishDetailSheet(dish) {
   const count = dishRatings(dish).length;
   const canReview = state.canEdit || !canUseSupabase;
   const canOpenMore = canManageDish(dish);
+  const hasPhotos = photos.length > 0;
 
-  if (els.dishReviewsTitle) {
-    els.dishReviewsTitle.textContent = dish.name;
-  }
-  if (els.dishReviewsSubtitle) {
-    if (avg !== null) {
-      els.dishReviewsSubtitle.innerHTML = `<span class="rating-pill-star" aria-hidden="true">★</span> <strong>${formatRating(avg)}</strong> <span>· ${count} ${count === 1 ? "review" : "reviews"}</span>`;
-      els.dishReviewsSubtitle.hidden = false;
-    } else {
-      els.dishReviewsSubtitle.textContent = "No ratings yet";
-      els.dishReviewsSubtitle.hidden = false;
-    }
-  }
+  els.dishReviewsCard?.classList.toggle("has-dish-photo", hasPhotos);
+
   if (els.dishDetailMoreButton) {
     els.dishDetailMoreButton.hidden = !canOpenMore;
     els.dishDetailMoreButton.dataset.dishId = dish.id;
     els.dishDetailMoreButton.setAttribute("aria-label", `More actions for ${dish.name}`);
   }
 
-  const photoCarousel = photos.length
+  const photoCarousel = hasPhotos
     ? `<div class="dish-carousel dish-detail-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
-        <div class="dish-photo-track">${photos.map((photo, index) => `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /><span>${escapeHtml(photoAttribution(photo, { compact: true }))}</span></button>`).join("")}</div>
+        <div class="dish-photo-track">${photos.map((photo, index) => `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-credit="${escapeHtml(photoAttribution(photo, { compact: true }))}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`).join("")}</div>
         ${photos.length > 1 ? `<div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ""}
       </div>`
     : "";
 
+  const scorePill = avg !== null
+    ? `<span class="dish-sheet-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong>${count > 1 ? `<span class="dish-score-count">(${count})</span>` : ""}</span>`
+    : `<span class="dish-sheet-score-pill dish-sheet-score-pill--empty">Unrated</span>`;
+
+  const savedPhotoIndex = Math.max(0, Math.min(photos.length - 1, dishPhotoPositions.get(dish.id) ?? 0));
+  const initialCredit = hasPhotos ? photoAttribution(photos[savedPhotoIndex] ?? photos[0], { compact: true }) : "";
   const likesMarkup = renderDishLikes(dish);
   const reviewsMarkup = renderDishRatingsFullList(dish);
   const previousTrack = els.dishReviewsBody?.querySelector(".dish-photo-track");
@@ -2605,21 +2601,35 @@ function renderDishDetailSheet(dish) {
   if (els.dishReviewsBody) {
     els.dishReviewsBody.innerHTML = `
       ${photoCarousel}
+      <div class="dish-sheet-identity">
+        <div class="dish-sheet-title-row">
+          <h2 id="dishReviewsTitle">${escapeHtml(dish.name)}</h2>
+          ${scorePill}
+        </div>
+        ${initialCredit ? `<p class="dish-sheet-photo-credit" data-dish-photo-credit>${escapeHtml(initialCredit)}</p>` : ""}
+      </div>
       ${likesMarkup ? `<div class="dish-detail-likes-wrap">${likesMarkup}</div>` : ""}
-      <div class="dish-detail-reviews-wrap">
-        ${count > 0 ? `<h3 class="dish-detail-section-label">Reviews</h3>` : ""}
+      <div class="dish-detail-reviews-wrap${count === 1 ? " is-single-review" : ""}">
+        ${count > 1 ? `<h3 class="dish-detail-section-label">${count} reviews</h3>` : ""}
         ${reviewsMarkup}
       </div>
     `;
     mountDishCarousels(els.dishReviewsBody);
     const nextTrack = els.dishReviewsBody.querySelector(".dish-photo-track");
+    const creditEl = els.dishReviewsBody.querySelector("[data-dish-photo-credit]");
     if (nextTrack) {
-      nextTrack.addEventListener("scroll", () => {
-        if (nextTrack.clientWidth > 0) {
-          dishPhotoPositions.set(dish.id, Math.round(nextTrack.scrollLeft / nextTrack.clientWidth));
+      const syncPhotoMeta = () => {
+        if (nextTrack.clientWidth <= 0) return;
+        const idx = Math.max(0, Math.min(nextTrack.children.length - 1, Math.round(nextTrack.scrollLeft / nextTrack.clientWidth)));
+        dishPhotoPositions.set(dish.id, idx);
+        const activeBtn = nextTrack.children[idx];
+        if (creditEl && activeBtn?.dataset?.photoCredit) {
+          creditEl.textContent = activeBtn.dataset.photoCredit;
         }
-      }, { passive: true });
+      };
+      nextTrack.addEventListener("scroll", syncPhotoMeta, { passive: true });
       restoreDishDetailPhotoPosition(dish.id);
+      syncPhotoMeta();
     }
   }
 
@@ -2629,7 +2639,7 @@ function renderDishDetailSheet(dish) {
   }
   if (els.dishDetailSecondaryActions) {
     els.dishDetailSecondaryActions.innerHTML = canReview
-      ? `<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal">${dishCameraIcon}<span>Add photos</span></button>${renderDishLikeAction(dish)}`
+      ? `${renderDishLikeAction(dish, { showCount: true })}<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal"><span>Add photos</span></button>`
       : "";
   }
   if (els.dishDetailFooter) {
@@ -6214,10 +6224,13 @@ const heartIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" s
 function dishLikeUserId() { return state.session?.user?.id ?? (!canUseSupabase ? 'local:you' : ''); }
 const dishReviewIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/><path d="M8 10h8M8 14h5"/></svg>';
 const dishCameraIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>';
-function renderDishLikeAction(dish) {
-  const mine = activeDishLikes(dish).some(like => like.userId === dishLikeUserId());
+function renderDishLikeAction(dish, { showCount = false } = {}) {
+  const likes = activeDishLikes(dish);
+  const mine = likes.some(like => like.userId === dishLikeUserId());
   const busy = state.submitting.has(`dish-like:${dish.id}`);
-  return `<button type="button" class="dish-command dish-like-toggle${mine ? ' is-liked' : ''}" data-action="toggle-dish-like" data-dish-id="${dish.id}" aria-label="Like ${escapeHtml(dish.name)}" aria-pressed="${mine}" title="${mine ? 'Remove your like' : 'Add your like'}"${busy ? ' disabled aria-busy="true"' : ''}>${heartIcon}<span>${busy ? 'Saving…' : mine ? 'Liked' : 'Like'}</span></button>`;
+  const countSuffix = showCount && likes.length > 0 ? ` (${likes.length})` : "";
+  const label = busy ? "Saving…" : mine ? `Liked${countSuffix}` : `Like${countSuffix}`;
+  return `<button type="button" class="dish-command dish-like-toggle${mine ? ' is-liked' : ''}" data-action="toggle-dish-like" data-dish-id="${dish.id}" aria-label="Like ${escapeHtml(dish.name)}" aria-pressed="${mine}" title="${mine ? 'Remove your like' : 'Add your like'}"${busy ? ' disabled aria-busy="true"' : ''}>${heartIcon}<span>${label}</span></button>`;
 }
 function renderDishLikes(dish) {
   const likes = activeDishLikes(dish).sort((a, b) => Number(b.userId === dishLikeUserId()) - Number(a.userId === dishLikeUserId()));
@@ -6346,13 +6359,14 @@ function renderDish(dish) {
   const leadAuthor = leadReview ? ratingLabelFor(leadReview) : "";
   const thumbMarkup = firstPhoto
     ? `<div class="dish-thumb-wrap">
-        <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="84px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="168" height="168" />
+        <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="112px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="224" height="224" />
         ${photos.length > 1 ? `<span class="dish-thumb-count" aria-hidden="true">${photos.length}</span>` : ""}
       </div>`
     : `<div class="dish-thumb-wrap dish-thumb-wrap--empty" aria-hidden="true">${dishPlaceholderIcon}</div>`;
 
   return `
     <article class="dish-card dish-card--compact${hasActions ? " has-actions" : ""}" data-dish-id="${dish.id}"${hasActions ? ' data-has-actions="true"' : ""}>
+      ${thumbMarkup}
       <div class="dish-compact-content">
         <div class="dish-compact-head">
           <h3>
@@ -6361,7 +6375,6 @@ function renderDish(dish) {
             </button>
             ${dish.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
           </h3>
-          ${canOpenMore ? `<button class="dish-more-action" type="button" data-action="open-dish-actions" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More actions for ${escapeHtml(dish.name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ""}
         </div>
         <div class="dish-compact-meta">
           ${avg !== null
@@ -6372,7 +6385,7 @@ function renderDish(dish) {
         </div>
         ${snippetText ? `<p class="dish-compact-note">${escapeHtml(snippetText)}</p>` : ""}
       </div>
-      ${thumbMarkup}
+      ${canOpenMore ? `<button class="dish-more-action" type="button" data-action="open-dish-actions" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More actions for ${escapeHtml(dish.name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ""}
     </article>
   `;
 }
@@ -10168,7 +10181,11 @@ els.clearFiltersButton?.addEventListener("click", () => {
 });
 bindBackdropDismiss(els.filterSheet, closeFilterSheet);
 bindSheetSwipe(els.filterSheet, { onDismiss: closeFilterSheet });
-bindSheetSwipe(els.dishReviewsSheet, { enabled: () => window.innerWidth <= 980, onDismiss: () => closeDishReviewsSheet() });
+bindSheetSwipe(els.dishReviewsSheet, {
+  handleSelector: ".sheet-handle, .dish-sheet-topbar, .dish-sheet-identity",
+  enabled: () => window.innerWidth <= 980,
+  onDismiss: () => closeDishReviewsSheet()
+});
 
 els.closePlaceActionSheet?.addEventListener("click", closePlaceActionSheet);
 bindBackdropDismiss(els.placeActionSheet, closePlaceActionSheet);
@@ -10497,9 +10514,13 @@ function detailSectionAnchor() {
   const panel = els.detailPanel, anchor = panel.querySelector('.detail-tab-anchor'), nav = panel.querySelector('.detail-section-nav');
   return anchor && nav ? Math.max(0, panel.scrollTop + anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop - (parseFloat(getComputedStyle(nav).top) || 0)) : 0;
 }
+let lastDetailClientHeight = 0;
 function rememberDetailSectionPosition() {
   const view = detailSectionState();
-  if (!view || els.detailPanel.dataset.restaurantId !== currentRestaurant()?.id || !els.detailPanel.getBoundingClientRect().height) return;
+  const clientHeight = els.detailPanel.clientHeight;
+  if (!view || els.detailPanel.dataset.restaurantId !== currentRestaurant()?.id || !clientHeight) return;
+  if (lastDetailClientHeight && clientHeight !== lastDetailClientHeight) return;
+  lastDetailClientHeight = clientHeight;
   view.position = els.detailPanel.scrollTop;
   view.extents[view.selected] = Math.max(0, view.position - detailSectionAnchor());
   syncDetailScrolledState();
@@ -10507,7 +10528,8 @@ function rememberDetailSectionPosition() {
 function applyDetailSection() {
   const selected = currentDetailSection();
   const nav = els.detailPanel.querySelector('.detail-section-nav');
-  const minimum = nav ? Math.max(0, els.detailPanel.clientHeight - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0) - (parseFloat(getComputedStyle(els.detailPanel).paddingBottom) || 0)) : 0;
+  lastDetailClientHeight = els.detailPanel.clientHeight;
+  const minimum = nav ? Math.max(0, lastDetailClientHeight - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0) - (parseFloat(getComputedStyle(els.detailPanel).paddingBottom) || 0)) : 0;
   const tabs = [...els.detailPanel.querySelectorAll('[role="tab"]')];
   let activeIndex = 0;
   tabs.forEach((tab, index) => {

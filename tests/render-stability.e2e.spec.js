@@ -47,18 +47,21 @@ test('primary collection paints before optional Likes and older results cannot o
  await expect.poll(()=>page.evaluate(()=>window.__likesRequests.length)).toBe(1);
  await page.evaluate(()=>window.__likesRequests[0]({data:[{dish_id:'A-dish-0',user_id:'friend',display_name:'Known friend',liked_at:'2026-11-02T10:00:00Z'}],error:null}));
  await page.locator('.restaurant-row[data-id=place-A]').click();
- await expect(page.locator('.dish-card').first()).toContainText('Known friend');
+ await expect(page.locator('.dish-card').first()).toContainText('♥ 1');
+ await page.locator('.dish-card [data-action="open-dish-reviews"]').first().click();
+ const sheet=page.locator('#dishReviewsSheet');
+ await expect(sheet).toContainText('Known friend');
  // Start a second query, then a newer primary refresh while that optional query is held.
  const refresh=()=>page.evaluate(()=>window.__listeners.restaurants({new:{id:'place-A'},old:{id:'place-A'}}));
  await refresh();await expect.poll(()=>page.evaluate(()=>window.__likesRequests.length)).toBe(2);
  await refresh();await expect.poll(()=>page.evaluate(()=>window.__likesRequests.length)).toBe(3);
  await page.evaluate(()=>window.__likesRequests[2]({data:[{dish_id:'A-dish-0',user_id:'new',display_name:'Newest friend',liked_at:'2026-11-02T11:00:00Z'}],error:null}));
- await expect(page.locator('.dish-card').first()).toContainText('Newest friend');
+ await expect(sheet).toContainText('Newest friend');
  await page.evaluate(()=>window.__likesRequests[1]({data:[],error:null}));await page.waitForTimeout(100);
- await expect(page.locator('.dish-card').first()).toContainText('Newest friend');
+ await expect(sheet).toContainText('Newest friend');
  await refresh();await expect.poll(()=>page.evaluate(()=>window.__likesRequests.length)).toBe(4);
  await page.evaluate(()=>window.__likesRequests[3]({data:null,error:{message:'Optional endpoint unavailable'}}));await page.waitForTimeout(100);
- await expect(page.locator('.dish-card').first()).toContainText('Newest friend');
+ await expect(sheet).toContainText('Newest friend');
 });
 
 const svg=color=>`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="${color}"/></svg>`;
@@ -70,9 +73,12 @@ test('changing a dish main photo updates its card without a reload',async({page}
  const photo=color=>'data:image/svg+xml,'+encodeURIComponent(svg(color));
  await page.addInitScript(data=>localStorage.setItem('plate-log-data-v1',JSON.stringify(data)),[{id:'main-place',name:'Main fixture',photos:[],ratings:[],dishes:[{id:'main-dish',name:'Dish',photos:[{id:'one',photo:photo('red')},{id:'two',photo:photo('blue')}],ratings:[],likedBy:[]}]}]);
  await localPage(page);await page.locator('.restaurant-row[data-id=main-place]').click();
- await page.locator('.dish-gallery-cover[data-photo-id=two]').click();await page.locator('#sharedGallery [data-gallery-cover]').click();
- await page.locator('#closeSharedGallery').click();await expect(page.locator('.dish-gallery-cover').first()).toHaveAttribute('data-photo-id','two');
- await expect.poll(()=>page.locator('.dish-photo-track').evaluate(el=>el.scrollLeft/el.clientWidth)).toBeCloseTo(0,1);
+ await page.locator('.dish-card [data-action="open-dish-reviews"]').first().click();
+ const sheet=page.locator('#dishReviewsSheet');
+ await sheet.locator('.dish-gallery-cover[data-photo-id=two]').click();await page.locator('#sharedGallery [data-gallery-cover]').click();
+ await page.locator('#closeSharedGallery').click();await expect(sheet.locator('.dish-gallery-cover').first()).toHaveAttribute('data-photo-id','two');
+ await expect(page.locator('.dish-card .dish-thumb').first()).toHaveAttribute('src',/blue/);
+ await expect.poll(()=>sheet.locator('.dish-photo-track').evaluate(el=>el.scrollLeft/el.clientWidth)).toBeCloseTo(0,1);
 });
 
 async function viewerFixture(page){
@@ -113,10 +119,12 @@ test('a delayed optional Likes response cannot apply across an account change',a
  await page.evaluate(()=>window.__authChange('SIGNED_IN',{user:{id:'second-account',email:'second@example.com',user_metadata:{full_name:'Second account'}}}));
  await expect.poll(()=>page.evaluate(()=>window.__likesRequests.length)).toBe(2);
  await page.locator('.restaurant-row[data-id=place-A]').click();
+ await page.locator('.dish-card [data-action="open-dish-reviews"]').first().click();
+ const sheet=page.locator('#dishReviewsSheet');
  await page.evaluate(()=>window.__likesRequests[1]({data:[{dish_id:'A-dish-0',user_id:'new',display_name:'Current account result',liked_at:'2026-11-02T11:00:00Z'}],error:null}));
- await expect(page.locator('.dish-card').first()).toContainText('Current account result');
+ await expect(sheet).toContainText('Current account result');
  await page.evaluate(()=>window.__likesRequests[0]({data:[{dish_id:'A-dish-0',user_id:'old',display_name:'Stale account result',liked_at:'2026-11-02T10:00:00Z'}],error:null}));
- await page.waitForTimeout(100);await expect(page.locator('.dish-card').first()).not.toContainText('Stale account result');
+ await page.waitForTimeout(100);await expect(sheet).not.toContainText('Stale account result');
 });
 
 test('failed originals keep photo management disabled and permit navigation back to a loaded photo',async({page})=>{

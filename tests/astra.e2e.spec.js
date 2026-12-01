@@ -67,10 +67,9 @@ test('keeps rating and dish actions on the restaurant instead of a recap', async
   const detail = page.locator('#detailPanel');
   const maps = detail.getByRole('link', { name: 'Open in Maps', exact: true });
   await expect(maps).toBeVisible();
-  await expect(maps).toHaveClass(/primary-action/);
-  await expect(detail.locator('.restaurant-summary-line').getByRole('button', { name: 'Add your review', exact: true })).toBeVisible();
-  await expect(detail.locator('.detail-actions [data-action="write-restaurant-rating"]')).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Add dish', exact: true })).toBeVisible();
+  await detail.locator('#detail-tab-reviews').click();
+  await expect(detail.locator('#restaurantReviewsSheet').getByRole('button', { name: 'Write a review', exact: true })).toBeVisible();
 
   await detail.getByRole('button', { name: 'More', exact: true }).click();
   const actions = page.getByRole('dialog', { name: 'Place actions' });
@@ -92,8 +91,11 @@ test('opens the existing guided dish form directly from its restaurant', async (
   await expect(dialog).not.toContainText('Who liked this?');
   await dialog.getByRole('button', { name: 'Save dish', exact: true }).click();
   const added = page.locator('.dish-card').filter({has: page.getByRole('heading',{name:'Test plate',exact:true})});
-  await added.getByRole('button', {name:'Like Test plate',exact:true}).click();
-  await expect(added.getByRole('button', {name:'Like Test plate',exact:true})).toHaveAttribute('aria-pressed','true');
+  await added.locator('[data-action="open-dish-reviews"]').click();
+  const sheet = page.locator('#dishReviewsSheet');
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', {name:'Like Test plate',exact:true}).click();
+  await expect(sheet.getByRole('button', {name:'Like Test plate',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 async function prepareMissingRestaurantDetails(page) {
@@ -140,7 +142,7 @@ test('quickly adds missing location and cuisine without opening the restaurant e
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1'))[0]);
   expect(saved).toMatchObject({...before, location:'Zamalek', cuisine:'Contemporary Egyptian', updatedAt:saved.updatedAt});
   await page.reload();
-  await expect(page.locator('#detailPanel .detail-facts .cuisine').first()).toHaveText('Contemporary Egyptian');
+  await expect(page.locator('#detailPanel')).toContainText('Contemporary Egyptian');
 });
 
 test('quick metadata cancel and failed save preserve the restaurant and allow retry', async ({page}) => {

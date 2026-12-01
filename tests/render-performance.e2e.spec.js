@@ -55,7 +55,8 @@ test('unchanged catalog refresh retains detail, while a real alias update repain
 test('zoomed panning reclamps after a viewport resize during the gesture', async ({ page }) => {
   await page.setViewportSize({width:390,height:844});
   await boot(page); await openA(page);
-  await page.locator('.dish-gallery-cover').first().click();
+  await page.locator('.dish-card [data-action="open-dish-reviews"]').first().click();
+  await page.locator('#dishReviewsSheet .dish-gallery-cover').first().click();
   const viewer=page.locator('#sharedGallery'), viewport=viewer.locator('.gallery-viewport');
   const zoom=viewer.locator('[data-gallery-zoom]');
   await expect(zoom).toBeEnabled(); await zoom.click();

@@ -58,11 +58,9 @@ test('advanced filters are discoverable, preserve active settings, and reset saf
 for (const theme of ['light', 'dark']) test(`${theme} hierarchy remains legible and usable`, async ({page}, info) => {
   await boot(page, theme);
   const mobile = info.project.name === 'mobile-chromium';
-  const folder = 'docs/ux-design3-2026-10-25/screenshots';
-  await mkdir(folder, {recursive:true});
   const capture = async name => {
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0);
-    await page.screenshot({path:`${folder}/${name}-${theme}-${mobile ? 'mobile' : 'desktop'}.png`});
+    await page.screenshot({path:info.outputPath(`${name}-${theme}-${mobile ? 'mobile' : 'desktop'}.png`)});
   };
   const check = async () => {
     await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});

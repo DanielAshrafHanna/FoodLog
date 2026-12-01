@@ -50,7 +50,7 @@ test('capture insets line up and short screens keep the full footer in view', as
   await expect.poll(() => measure(page.locator('#restaurantForm'))).toEqual(expected);
   await page.locator('#closeRestaurantModal').click();
   await page.locator('.restaurant-row').first().click();
-  await page.locator('.dish-section-add').click();
+  await page.locator('#detailPanel [data-action="add-dish"]').first().click();
   await expect.poll(() => measure(page.locator('#dishForm'))).toEqual(expected);
 });
 

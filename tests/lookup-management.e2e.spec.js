@@ -68,7 +68,7 @@ test('owner can review usage, rename, delete safely, restore, and manage cuisine
   await expect(panel.locator('.admin-lookup-row')).toHaveCount(1);
   await panel.getByRole('button',{name:'Edit',exact:true}).click();
   await panel.locator('#adminLookupName').fill('Chinese cuisine');
-  await page.screenshot({path:`/private/tmp/foodlog-admin-${testInfo.project.name}.png`});
+  await page.screenshot({path:testInfo.outputPath(`foodlog-admin-${testInfo.project.name}.png`)});
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await panel.getByRole('button',{name:'Save name',exact:true}).click();
   await expect(panel.locator('.admin-lookup-row')).toContainText('Chinese cuisine');

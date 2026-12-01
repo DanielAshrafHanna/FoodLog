@@ -124,8 +124,7 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
 });
 for(const theme of ['light','dark'])test(`${theme} photography leads without compressing reading or contribution controls`,async({page},info)=>{
  const mobile=info.project.name==='mobile-chromium';await boot(page,theme);
- const folder='docs/photo-led-restaurant-2026-10-25/after';await mkdir(folder,{recursive:true});
- const capture=async name=>{await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:`${folder}/${name}-${theme}-${mobile?'phone':'desktop'}.png`});};
+ const capture=async name=>{await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:info.outputPath(`${name}-${theme}-${mobile?'phone':'desktop'}.png`)});};
  const row=page.locator('.restaurant-row[data-id=photo-table]');await row.scrollIntoViewIfNeeded();
  const geometry=await row.evaluate(el=>{const r=el.getBoundingClientRect(),m=el.querySelector('.restaurant-ticket-media').getBoundingClientRect(),body=el.querySelector('.restaurant-main').getBoundingClientRect();return{row:r.toJSON(),media:m.toJSON(),body:body.toJSON(),fit:getComputedStyle(el.querySelector('img')).objectFit};});
  expect(geometry.fit).toBe('cover');
@@ -141,9 +140,11 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  expect(await hero.locator('img').evaluate(el=>getComputedStyle(el).objectFit)).toBe('cover');
  await detail.locator('.detail-section-nav [data-section=dishes]').click();
  const thumbImg=card.locator('.dish-thumb');
- await expect(thumbImg).toHaveAttribute('sizes','84px');
+ await expect(thumbImg).toHaveAttribute('sizes','112px');
  const thumbBox=await thumbImg.boundingBox();
- expect(thumbBox.width).toBeCloseTo(84,1);expect(thumbBox.height).toBeCloseTo(84,1);
+ const contentBox=await card.locator('.dish-compact-content').boundingBox();
+ expect(thumbBox.width).toBeGreaterThanOrEqual(96);expect(thumbBox.height).toBeCloseTo(thumbBox.width,1);
+ expect(thumbBox.x+thumbBox.width).toBeLessThanOrEqual(contentBox.x+1);
  await expect(card.getByRole('button',{name:'More actions for Garden salad bowl',exact:true})).toBeVisible();
  await capture('dishes');
  // Open the rich Dish Detail sheet to verify full photo carousel, review, and contribution actions

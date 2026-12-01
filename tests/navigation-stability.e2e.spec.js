@@ -64,7 +64,7 @@ test('first review keeps section order, visible dish, and unchanged cards attach
   expect(result.card).toBe(true); expect(result.hero).toBe(true); expect(result.order).toEqual(result.original);
   expect(result.top).toBeCloseTo(result.expected,0);
   await page.locator('#detail-tab-reviews').click();await expect(page.locator('#restaurantReviewsBody')).toContainText('First review');
-  await page.screenshot({ path:`docs/audit-screenshots/2026-10-13/stable-review-${testInfo.project.name}.png` });
+  await page.screenshot({ path:testInfo.outputPath(`stable-review-${testInfo.project.name}.png`) });
 });
 
 test('unchanged refresh and idle time do not rebuild visible rows or detail', async ({ page }) => {
@@ -201,7 +201,7 @@ test('background sorting holds rows and layout until Update order or deliberate 
   await expect(page.getByRole('button',{name:'Apply updated place order'})).toBeVisible();
   expect(await ids()).toEqual(['place-B','place-A']);
   expect(await list.first().evaluate(el=>el.getBoundingClientRect().top)).toBeCloseTo(top,0);
-  await page.screenshot({path:`docs/audit-screenshots/2026-10-13/update-order-${testInfo.project.name}.png`});
+  await page.screenshot({path:testInfo.outputPath(`update-order-${testInfo.project.name}.png`)});
   await page.getByRole('button',{name:'Apply updated place order'}).click();
   expect(await ids()).toEqual(['place-A','place-B']);
   await expect(page.locator('#applyBrowseOrder')).toBeDisabled();
@@ -248,6 +248,6 @@ test('Update order keeps the count and filter chips usable at narrow and desktop
     expect(layout.height).toBeGreaterThanOrEqual(44);expect(layout.inside).toBe(true);expect(layout.scroll).toBeLessThanOrEqual(layout.width);
     const contrast=await page.evaluate(async()=> (await window.axe.run(document.querySelector('.filter-summary'), {runOnly:['color-contrast']})).violations.map(v=>v.id));
     expect(contrast).toEqual([]);
-    await page.screenshot({path:`docs/audit-screenshots/2026-10-13/order-${width}-${theme}-${testInfo.project.name}.png`});
+    await page.screenshot({path:testInfo.outputPath(`order-${width}-${theme}-${testInfo.project.name}.png`)});
   }
 });

@@ -74,7 +74,7 @@ test('editing preserves earlier visit names verbatim and removes all typed-perso
   expect(saved.price).toBe('$$$$');
   expect(saved.notes).toBe('Updated description');
   expect(data.filter(place => place.id !== saved.id)).toEqual(fixture.filter(place => place.id !== saved.id));
-  await expect(page.locator('#detailPanel .price')).toHaveText('Splurge · 2,000+ EGP');
+  await expect(page.locator('#detailPanel .detail-meta-line')).toContainText('Splurge · 2,000+ EGP');
   await expect(page.locator('#detailPanel')).toContainText('Taylor, Jr.');
 });
 

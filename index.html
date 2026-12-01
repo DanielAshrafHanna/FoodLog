@@ -22,7 +22,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
         const isDark = savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.classList.toggle("dark-theme", isDark);
         const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#121110" : "#F7F8F8");
+        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090909" : "#F7F8F8");
       })();
     </script>
 
@@ -1241,22 +1241,20 @@ __MODULE_PRELOADS__
     </section>
 
     <dialog class="sheet dish-reviews-sheet" id="dishReviewsSheet" aria-labelledby="dishReviewsTitle">
-      <div class="sheet-card dish-reviews-card">
-        <div class="sheet-handle" aria-hidden="true"></div>
-        <div class="sheet-header">
-          <div class="dish-sheet-title-group">
-            <h2 id="dishReviewsTitle">Dish details</h2>
-            <p class="dish-sheet-subtitle" id="dishReviewsSubtitle" hidden></p>
-          </div>
+      <div class="sheet-card dish-reviews-card" id="dishReviewsCard">
+        <div class="dish-sheet-topbar">
+          <div class="sheet-handle" aria-hidden="true"></div>
           <div class="dish-sheet-header-actions">
-            <button class="icon-button ghost" type="button" id="dishDetailMoreButton" data-action="open-dish-actions" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More dish actions" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
-            <button class="icon-button ghost" type="button" id="closeDishReviewsSheet" aria-label="Close dish details"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+            <button class="icon-button dish-sheet-circle-btn" type="button" id="dishDetailMoreButton" data-action="open-dish-actions" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More dish actions" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
+            <button class="icon-button dish-sheet-circle-btn" type="button" id="closeDishReviewsSheet" aria-label="Close dish details"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
           </div>
         </div>
-        <div class="sheet-body dish-reviews-body" id="dishReviewsBody"></div>
+        <div class="sheet-body dish-reviews-body" id="dishReviewsBody">
+          <h2 id="dishReviewsTitle" class="sr-only">Dish details</h2>
+        </div>
         <div class="sheet-actions dish-reviews-actions" id="dishDetailFooter">
-          <button class="primary-action compact" id="dishReviewsWriteButton" type="button" hidden>Add your review</button>
           <div class="dish-detail-secondary-actions" id="dishDetailSecondaryActions"></div>
+          <button class="primary-action compact" id="dishReviewsWriteButton" type="button" hidden>Add your review</button>
         </div>
       </div>
     </dialog>
