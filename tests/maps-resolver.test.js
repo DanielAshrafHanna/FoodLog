@@ -65,6 +65,34 @@ describe("Google Maps resolver", () => {
     // Six requests are the initial URL plus five followed redirect destinations.
     expect(loopFetch).toHaveBeenCalledTimes(6);
   });
+
+  it("reports upstream failures instead of treating the short link as resolved", async () => {
+    const unavailable = vi.fn(async () => new Response(null, { status: 503 }));
+    await expect(resolveGoogleMapsUrl("https://maps.app.goo.gl/start", unavailable))
+      .rejects.toThrow("Google Maps could not open this link.");
+  });
+
+  it("shares one deadline across redirect requests", async () => {
+    vi.useFakeTimers();
+    try {
+      const delayedRedirect = vi.fn(async (_url, { signal }) => {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        signal.throwIfAborted();
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://maps.app.goo.gl/next" }
+        });
+      });
+      const resolution = expect(resolveGoogleMapsUrl("https://maps.app.goo.gl/start", delayedRedirect))
+        .rejects.toMatchObject({ name: "AbortError" });
+      await vi.advanceTimersByTimeAsync(4000);
+      await resolution;
+      expect(delayedRedirect).toHaveBeenCalledTimes(4);
+      expect(new Set(delayedRedirect.mock.calls.map(([, options]) => options.signal)).size).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("Cloudflare Worker routes", () => {

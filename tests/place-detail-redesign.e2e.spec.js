@@ -62,7 +62,17 @@ const fixture = [
   }
 ];
 
-async function boot(page, theme = 'light') {
+async function boot(page, theme = 'light', { multiReviewDish = false, longNote = false } = {}) {
+  const places = structuredClone(fixture);
+  if (longNote) places[0].notes = 'Book a window seat and ask about the daily specials. '.repeat(12);
+  if (multiReviewDish) {
+    const dish = places[0].dishes[0];
+    dish.photos.push({ ...dish.photos[0], id: 'dp3', contributorName: 'Maya' });
+    dish.ratings.push(
+      { email: 'maya@example.com', name: 'Maya', rating: 4.5, notes: 'Good balance of heat and crunch.' },
+      { email: 'jano@example.com', name: 'Jano', rating: 4.5, notes: '' },
+    );
+  }
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== '127.0.0.1') return route.abort();
@@ -76,10 +86,188 @@ async function boot(page, theme = 'light') {
     localStorage.setItem('plate-log-data-v1', JSON.stringify(fixture));
     localStorage.setItem('plate-log-theme', theme);
     localStorage.setItem('foodlog-detail-swipe-hint-seen-v1', '1');
-  }, { fixture, theme });
+  }, { fixture: places, theme });
   await page.goto('/');
   await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(3);
 }
+
+test('detail filters keep their scroll position and keyboard focus', async ({ page }, info) => {
+  await boot(page);
+  await page.locator('.restaurant-row[data-id="yiwan"]').click();
+  const detail = page.locator('#detailPanel');
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
+  const position = () => detail.evaluate(panel => panel.scrollTop);
+  const expectStableFilter = async control => {
+    await control.evaluate(el => Promise.all(
+      el.closest('[role="tabpanel"]').getAnimations().map(animation => animation.finished.catch(() => {}))
+    ));
+    await control.focus();
+    const top = await position();
+    const { y } = await control.boundingBox();
+    await page.keyboard.press('Space');
+    await expect(control).toHaveAttribute('aria-pressed', 'true');
+    await expect(control).toBeFocused();
+    expect(await position()).toBe(top);
+    expect((await control.boundingBox()).y).toBeCloseTo(y, 0);
+  };
+  const topRated = detail.getByRole('button', { name: 'Top rated', exact: true });
+  const allDishes = detail.locator('[data-dish-filter="all"]');
+  await topRated.scrollIntoViewIfNeeded();
+  await detail.evaluate(panel => { panel.scrollTop = panel.scrollHeight; });
+  if (info.project.name === 'mobile-chromium') {
+    expect(await position()).toBeGreaterThan(0);
+  }
+  for (const control of [topRated, allDishes, topRated, allDishes]) {
+    await expectStableFilter(control);
+  }
+
+  await detail.getByRole('tab', { name: 'Reviews 3' }).click();
+  await expectStableFilter(detail.locator('[data-review-filter="written"]'));
+  await expectStableFilter(detail.locator('[data-review-filter="all"]'));
+  await detail.getByRole('tab', { name: 'Photos 3' }).click();
+  await expectStableFilter(detail.locator('[data-library-filter="place"]'));
+  await expectStableFilter(detail.locator('[data-library-filter="all"]'));
+});
+
+test('expanding a long restaurant note keeps the beginning of the note in view', async ({ page }) => {
+  await boot(page, 'light', { longNote: true });
+  await page.locator('.restaurant-row[data-id="yiwan"]').click();
+  const detail = page.locator('#detailPanel');
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
+  const note = detail.locator('.detail-good-to-know');
+  const toggle = note.locator('.detail-good-to-know-more');
+  await toggle.scrollIntoViewIfNeeded();
+  await toggle.focus();
+  const top = await detail.evaluate(panel => panel.scrollTop);
+  const { y } = await note.boundingBox();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  expect(await detail.evaluate(panel => panel.scrollTop)).toBe(top);
+  expect((await note.boundingBox()).y).toBeCloseTo(y, 0);
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('filtering dish opinions keeps the selected photo, scroll position and focus', async ({ page }) => {
+  await boot(page, 'light', { multiReviewDish: true });
+  await page.locator('.restaurant-row[data-id="yiwan"]').click();
+  await page.getByRole('button', { name: 'Hot Tofu', exact: true }).click();
+  const sheet = page.locator('#dishReviewsSheet');
+  await sheet.getByRole('button', { name: 'Next dish photo' }).click();
+  await expect(sheet.locator('[data-photo-position]')).toHaveText('2 / 2');
+  const track = await sheet.locator('.dish-photo-track').elementHandle();
+  const filter = sheet.locator('[data-review-filter="written"]');
+  await filter.scrollIntoViewIfNeeded();
+  await filter.focus();
+  const body = sheet.locator('#dishReviewsBody');
+  const top = await body.evaluate(el => el.scrollTop);
+  await page.keyboard.press('Space');
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-photo-position]')).toHaveText('2 / 2');
+  expect(await track.evaluate(el => el.isConnected)).toBe(true);
+  expect(await body.evaluate(el => el.scrollTop)).toBe(top);
+  await expect(sheet.locator('.also-rated-row')).toHaveCount(0);
+});
+
+test('the expanded dish sheet stays settled through nearby scroll changes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile-chromium', 'Phone sheet geometry.');
+  await page.setViewportSize({ width: 390, height: 650 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await boot(page, 'light', { multiReviewDish: true });
+  await page.locator('.restaurant-row[data-id="yiwan"]').tap();
+  await page.getByRole('button', { name: 'Hot Tofu', exact: true }).tap();
+  const card = page.locator('#dishReviewsCard');
+  const body = card.locator('#dishReviewsBody');
+  const height = (await card.boundingBox()).height;
+  await body.evaluate(el => { el.scrollTop = 240; });
+  await expect(card).toHaveClass(/is-dish-sheet-expanded/);
+  expect((await card.boundingBox()).height).toBeGreaterThan(height);
+  await body.evaluate(el => { el.scrollTop = 175; });
+  await expect(card).toHaveClass(/is-dish-sheet-expanded/);
+  await expect(card).toHaveCSS('transition-duration', '0s');
+  await body.evaluate(el => { el.scrollTop = 0; });
+  await expect(card).not.toHaveClass(/is-dish-sheet-expanded/);
+});
+
+test('phone swipes page through restaurant tabs and reserve the left edge for Back', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile-chromium', 'Uses browser-level touch input.');
+  await boot(page);
+  await page.locator('.restaurant-row[data-id="yiwan"]').tap();
+  const detail = page.locator('#detailPanel');
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
+  const url = page.url();
+  const title = detail.getByRole('button', { name: 'Hot Tofu', exact: true });
+  await title.scrollIntoViewIfNeeded();
+  const touch = await page.context().newCDPSession(page);
+  const selected = section => expect(detail.locator(`#detail-tab-${section}`)).toHaveAttribute('aria-selected', 'true');
+  const center = async locator => {
+    const { x, y, width, height } = await locator.boundingBox();
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const swipe = async ({ x, y }, dx, dy = 0, end = 'touchEnd') => {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 8; step++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }],
+      });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+  };
+
+  try {
+    const initialScroll = await detail.evaluate(el => el.scrollTop);
+    await swipe(await center(title), -12, -140);
+    await selected('dishes');
+    await expect.poll(() => detail.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll);
+    await detail.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await title.scrollIntoViewIfNeeded();
+    const top = await detail.evaluate(el => el.scrollTop);
+    const nav = detail.getByRole('tablist');
+    const pinnedY = (await nav.boundingBox()).y;
+
+    await swipe(await center(title), -24);
+    await selected('dishes');
+    await expect(page.locator('#dishReviewsSheet')).toBeHidden();
+    await title.focus();
+    await swipe(await center(title), -140);
+    await selected('reviews');
+    await expect(detail.locator('#detail-tab-reviews')).toBeFocused();
+    await expect(detail.locator('#detail-dishes-panel')).toBeHidden();
+    await expect(detail.locator('#restaurantReviewsBody')).toBeVisible();
+
+    await swipe(await center(nav), -140);
+    await selected('photos');
+    await expect(detail.locator('.library-tile')).toHaveCount(3);
+    expect(await detail.evaluate(el => el.scrollTop)).toBe(top);
+    expect((await nav.boundingBox()).y).toBeCloseTo(pinnedY, 0);
+    expect(page.url()).toBe(url);
+
+    await swipe(await center(nav), -140);
+    await selected('photos');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await swipe(await center(nav), 140, 0, 'touchCancel');
+    await selected('photos');
+    await swipe(await center(detail.locator('.library-tile').first()), 140);
+    await selected('reviews');
+    await expect(page.locator('#sharedGallery')).toBeHidden();
+    await swipe(await center(nav), 140);
+    await selected('dishes');
+    await title.tap();
+    await expect(page.locator('#dishReviewsSheet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#dishReviewsSheet')).toBeHidden();
+
+    await detail.locator('#detail-tab-reviews').tap();
+    const y = (await nav.boundingBox()).y + (await nav.boundingBox()).height + 28;
+    await swipe({ x: 12, y }, 170);
+    await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  } finally {
+    await touch.detach();
+  }
+});
 
 test('the dish sheet tracks downward touch drags and completes one exit', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile-chromium', 'Uses browser-level touch input.');

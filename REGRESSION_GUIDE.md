@@ -699,10 +699,19 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - `tests/photo-led-layout.e2e.spec.js` checks both themes: inline score/count in a ≤56px row, ≥44px review controls, editing/focus return, unchanged Maps destination, large hero and compact phone information. Desktop photos must not inflate list rows; missing-photo geometry remains consistent.
 - After scrolling the desktop detail, the section bar must meet its top/side inner borders with no exposed photo strip. Verify all three selected tab views and stable bar placement, including short/empty panels (unified tabs supersede the earlier section jumps and reading indicator). Recheck 320/390/980/1024/1440px, long names, no photo, no Maps, unrated places and guest restrictions. Preserve return scroll, carousels, keyboard focus and drawer gestures. [Evidence](docs/compact-restaurant-2026-11-01/IMPLEMENTATION.md).
 
+### Interaction continuity — 2026-12-01
+
+- Toggle All and Top rated several times while the dish tabs are pinned. The scroll offset and focused filter stay fixed as cards reorder. Repeat with Reviews and Photos filters, including shorter results. Expand a long Good to know note with the keyboard and verify its beginning stays in view.
+- In Dish Detail, change the review filter after paging to another photo. The carousel node, selected photo, and keyboard focus stay in place. The mobile sheet stays expanded through nearby scroll changes and collapses near the top. Reduced motion skips the height transition.
+- On Browse, remove focused filter chips and verify focus moves to a remaining chip or Filters. In a searchable quick menu, verify the no-matches state and immediate reopen by keyboard.
+- The local 15-dish Chromium fixture recorded a 700px jump and 14 layout passes across four filter changes before the fix. After the fix, the scroll offset stayed fixed and Chromium recorded seven layout passes in the same run.
+- Maps tests cover non-success responses and a shared timeout across redirects. The dish photo, recoverable removal, and likes contracts ran in disposable local PostgreSQL.
+
 ### Unified place tabs — 2026-11-01 (local; supersedes review-sheet checks)
 
 - Three `role=tab` controls select one visible/focusable `tabpanel`; no navigation modal/backdrop. Check selected state, Arrow/Home/End, keyboard/reduced motion, rapid switching and stable bar position on short/empty views.
-- Photos opens the full library. Tab clicks/keys keep current scroll even for short panels; hero photo-count still scrolls to Photos. Preserve per-place filters, keyed dish/carousel nodes, native image zoom/dismiss/focus, View dish and Make it a dish, main-photo choice, upload/Trash and empty-state contributions. Header score/photo-count use the same views.
+- On phones, swipe left on a dish card or tab bar for the next section and right on a photo tile for the previous one. Verify stationary scroll and tab-bar position, unchanged restaurant history, bounded tab order, cancelled or short drags, and reduced motion. Vertical scroll, photo paging, fresh taps and the left-edge Back gesture remain available. [Browser-level touch coverage](tests/place-detail-redesign.e2e.spec.js).
+- Photos opens the full library. Tab clicks, keyboard selection and swipes keep current scroll even for short panels; hero photo-count still scrolls to Photos. Preserve per-place filters, keyed dish/carousel nodes, native image zoom/dismiss/focus, View dish and Make it a dish, main-photo choice, upload/Trash and empty-state contributions. Header score/photo-count use the same views.
 - Review edits/drafts/moderation/Undo stay usable without closing the panel. Check live refresh, place changes, browser navigation, dish search and 320px/desktop in both themes. [Evidence](docs/place-tabs-2026-11-01/IMPLEMENTATION.md).
 
 

@@ -7,7 +7,10 @@ const fixture = [
   { id: 'menu-c', name: 'Fixture Dumplings', location: 'Maadi', cuisine: 'Chinese', price: '$', playlists: ['Asian'], visited: ['Fixture author'], ratings: [{ email: 'a', name: 'A', rating: 3, updatedAt: 2 }], photos: [], dishes: [], updatedAt: 10 }
 ];
 
-async function boot(page, { theme } = {}) {
+async function boot(page, { theme, extraAreas = 0 } = {}) {
+  const data = [...fixture, ...Array.from({ length: extraAreas }, (_, index) => ({
+    ...fixture[0], id: `menu-extra-${index}`, location: `Fixture area ${index}`
+  }))];
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.goto('/');
   await page.evaluate(({ data, theme }) => {
@@ -15,9 +18,9 @@ async function boot(page, { theme } = {}) {
     localStorage.setItem('plate-log-data-v1', JSON.stringify(data));
     localStorage.setItem('foodlog-detail-swipe-hint-seen-v1', '1');
     if (theme) localStorage.setItem('plate-log-theme', theme);
-  }, { data: fixture, theme });
+  }, { data, theme });
   await page.reload();
-  await expect(page.locator('.restaurant-row')).toHaveCount(3);
+  await expect(page.locator('.restaurant-row')).toHaveCount(data.length);
 }
 
 async function axeViolations(page, selector) {
@@ -107,7 +110,7 @@ test('the narrow Filters footer stacks equal-sized actions without squeezing the
 });
 
 test('filter menus support keyboard open, arrows, Escape focus return and search for long lists', async ({ page }) => {
-  await boot(page);
+  await boot(page, { extraAreas: 9 });
   const cuisine = page.locator('[data-filter-chip="cuisine"]');
   await cuisine.focus();
   await page.keyboard.press('ArrowDown');
@@ -125,6 +128,22 @@ test('filter menus support keyboard open, arrows, Escape focus return and search
   await rating.focus();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitemradio', { name: 'Any rating' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(rating).toBeFocused();
+
+  const area = page.locator('[data-filter-chip="location"]');
+  await area.focus();
+  await page.keyboard.press('Enter');
+  const search = menu.getByRole('searchbox', { name: 'Search area' });
+  await search.fill('Nothing matches this');
+  await expect(menu.getByRole('status')).toHaveText('No matches. Try another search.');
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(0);
+  await search.fill('Maadi');
+  await expect(menu.getByRole('status')).toBeHidden();
+  await search.press('Enter');
+  await expect(area).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('menuitemradio', { name: 'Maadi' })).toBeFocused();
 });
 
 test('theme is a Light / Dark / Auto choice that keeps the existing storage key', async ({ page }) => {

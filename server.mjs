@@ -82,7 +82,7 @@ createServer(async (request, response) => {
     }
     try {
       const body = await readJsonRequest(request);
-      jsonResponse(response, await resolveGoogleMapsUrl(body.url));
+      jsonResponse(response, await resolveGoogleMapsUrl(body?.url));
     } catch (error) {
       jsonResponse(response, {
         error: error?.name === "AbortError"

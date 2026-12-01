@@ -130,6 +130,7 @@ test('pending order, recovery and removable filters share the strip without movi
   await page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#appliedFilters button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open filters', exact: true })).toBeFocused();
   await expect(recovery).toBeDisabled();
   expect((await page.locator('#restaurantList').boundingBox()).y).toBe(before.y);
 });

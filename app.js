@@ -76,7 +76,7 @@ import {
   shouldPushBrowseSnapshot,
   writeBrowseQuery
 } from "./lib/navigation.js";
-import { createDetailViewStore, reconcileDetailMarkup } from './lib/detail-view.js';
+import { createDetailViewStore, reconcileDetailMarkup, updateDishGrid } from './lib/detail-view.js';
 import { paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
 import { additionalLocations, restaurantLocations, safeMapsLink } from "./lib/restaurant-locations.js";
 import { createCaptureChoiceSheet, phoneChoiceLayout } from "./lib/capture-choice-sheet.js";
@@ -579,6 +579,9 @@ const DETAIL_SWIPE_AXIS_PX = 10;
 const DETAIL_SWIPE_VELOCITY_PX_MS = 0.42;
 const DETAIL_SWIPE_SETTLE_MS = 180;
 const DETAIL_SWIPE_HINT_KEY = "foodlog-detail-swipe-hint-seen-v1";
+const DETAIL_SECTIONS = ["dishes", "reviews", "photos"];
+const DETAIL_BACK_EDGE_PX = 24;
+const DETAIL_SECTION_TRAVEL_PX = 24;
 const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
 const LEAFLET_JS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
 const LEAFLET_CSS_INTEGRITY = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
@@ -1696,7 +1699,7 @@ function applyBrowseSnapshot(snapshot, { transition = false, restoreFocus = true
   if (!snapshot) return;
   const resumingDetail = state.mobileDetailOpen && snapshot.mobileDetailOpen && isDetailSwipeSettling();
   detailNavigation.begin();
-  detailSwipeGesture = null;
+  clearDetailSwipeGesture();
   const wasMobileDetailOpen = state.mobileDetailOpen;
   state.selectedId = snapshot.selectedId ?? state.selectedId;
   state.activeSurface = snapshot.activeSurface === "map" ? "map" : "places";
@@ -2519,8 +2522,24 @@ function getReviewFilter(scopeKey) {
   return reviewFilters.get(scopeKey) ?? "all";
 }
 
-function setReviewFilter(scopeKey, filter) {
-  reviewFilters.set(scopeKey, filter);
+function syncReviewFilterButtons(container, filter) {
+  for (const button of container.querySelectorAll('.review-filter-pill')) {
+    const selected = button.dataset.reviewFilter === filter;
+    button.classList.toggle('is-active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+
+function changeReviewFilter(target, container, update) {
+  const { reviewScope: scope, reviewFilter: filter } = target.dataset;
+  if (!scope || !filter || getReviewFilter(scope) === filter) return;
+  const restoreFocus = target === document.activeElement;
+  reviewFilters.set(scope, filter);
+  syncReviewFilterButtons(container, filter);
+  update();
+  if (restoreFocus && !target.isConnected) {
+    container.querySelector('.review-filter-pill[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
 }
 
 function reviewDistributionCounts(ratings) {
@@ -2532,7 +2551,7 @@ function reviewDistributionCounts(ratings) {
   return counts;
 }
 
-function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, filter, includeHighest = false }) {
+function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, includeHighest = false }) {
   if (ratings.length < 3 || avg === null) return "";
   const counts = reviewDistributionCounts(ratings);
   const bars = [5, 4, 3, 2, 1].map((star, idx) => {
@@ -2549,7 +2568,7 @@ function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, filt
     ["written", `Written ${writtenCount}`],
     ["recent", "Recent"],
     ...(includeHighest ? [["highest", "Highest"]] : [])
-  ].map(([key, label]) => `<button type="button" class="review-filter-pill${filter === key ? " is-active" : ""}" data-action="set-review-filter" data-review-scope="${escapeHtml(scopeKey)}" data-review-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join("");
+  ].map(([key, label]) => `<button type="button" class="review-filter-pill" data-action="set-review-filter" data-review-scope="${escapeHtml(scopeKey)}" data-review-filter="${key}" aria-pressed="false">${label}</button>`).join("");
 
   return `
     <div class="rating-snapshot-card">
@@ -2565,10 +2584,24 @@ function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, filt
 }
 
 let restaurantReviewsId = null;
+let restaurantReviewsSummaryMarkup = "";
+
+function paintReviewList(list, markup) {
+  if (list._reviewMarkup === markup) return;
+  const active = document.activeElement;
+  const focused = list.contains(active);
+  const key = focused ? active.dataset.reviewKey : null;
+  list.innerHTML = markup;
+  list._reviewMarkup = markup;
+  if (focused) {
+    const toggle = key && list.querySelector(`[data-review-key="${CSS.escape(key)}"]`);
+    (toggle || list).focus({ preventScroll: true });
+  }
+}
+
 function renderRestaurantReviewsSheet() {
   const restaurant = restaurantById(restaurantReviewsId);
   if (!restaurant || restaurant.id !== currentRestaurant()?.id) { closeRestaurantReviewsSheet(); return; }
-  const body = els.restaurantReviewsBody;
   const ratings = restaurantRatings(restaurant);
   const avg = averageRating(restaurant);
   const writtenCount = ratings.filter(entry => entry.notes?.trim()).length;
@@ -2578,19 +2611,20 @@ function renderRestaurantReviewsSheet() {
   if (els.restaurantReviewsOverview && els.restaurantReviewsSummary) {
     // Only render standalone summary banner when >= 3 ratings; < 3 already shows ★ in Place Header.
     els.restaurantReviewsOverview.hidden = ratings.length < 3;
-    if (ratings.length >= 3 && avg !== null) {
-      const scopeKey = `restaurant:${restaurant.id}`;
-      els.restaurantReviewsSummary.innerHTML = renderRatingSnapshotMarkup({
-        avg,
-        ratings,
-        writtenCount,
-        scopeKey,
-        filter: getReviewFilter(scopeKey),
-        includeHighest: true
-      });
-    } else {
-      els.restaurantReviewsSummary.innerHTML = "";
+    const scopeKey = `restaurant:${restaurant.id}`;
+    const markup = renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, includeHighest: true });
+    const summary = els.restaurantReviewsSummary;
+    if (markup !== restaurantReviewsSummaryMarkup) {
+      const active = document.activeElement;
+      const filter = summary.contains(active) ? active.dataset.reviewFilter : null;
+      summary.innerHTML = markup;
+      restaurantReviewsSummaryMarkup = markup;
+      if (filter) {
+        const replacement = summary.querySelector(`[data-review-filter="${CSS.escape(filter)}"]`) ?? els.restaurantReviewsBody;
+        replacement.focus({ preventScroll: true });
+      }
     }
+    syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
   }
 
   const write = document.querySelector("#restaurantReviewsWriteButton");
@@ -2600,13 +2634,7 @@ function renderRestaurantReviewsSheet() {
     write.textContent = "+ Write a review";
   }
 
-  const markup = renderRatingsBreakdown(restaurant);
-  // Retain focused rows/reading position during unrelated background refreshes.
-  if (body._reviewMarkup !== markup) {
-    const scroll = body.scrollTop, focus = body.contains(document.activeElement);
-    body.innerHTML = markup; body._reviewMarkup = markup; body.scrollTop = scroll;
-    if (focus) body.focus({ preventScroll: true });
-  }
+  paintReviewList(els.restaurantReviewsBody, renderRatingsBreakdown(restaurant));
   document.querySelector("#restaurantReviewsPlace").textContent = restaurant.name;
 }
 function restaurantReviewsActive() { return currentDetailSection() === 'reviews'; }
@@ -2622,7 +2650,12 @@ function syncDishSheetScrollState() {
   const mini = els.dishSheetMiniHeader;
   const miniClose = els.closeDishMiniHeader;
   if (!card || !body) return;
-  const scrolled = body.scrollTop > 220;
+  const top = body.scrollTop;
+  const scrolled = top > 220;
+  // Growing the sheet can clamp scrollTop below the expansion threshold.
+  const expanded = top > (card.classList.contains("is-dish-sheet-expanded") ? 32 : 220);
+  card.classList.toggle("is-dish-sheet-expanded", expanded);
+  if (card.classList.contains("is-dish-sheet-scrolled") === scrolled) return;
   card.classList.toggle("is-dish-sheet-scrolled", scrolled);
   if (mini) {
     mini.setAttribute("aria-hidden", String(!scrolled));
@@ -2638,7 +2671,7 @@ function closeDishReviewsSheet({restoreFocus = true} = {}) {
   const target = dishReviewsReturnFocus;
   dishReviewsDishId = null;
   dishReviewsReturnFocus = null;
-  els.dishReviewsCard?.classList.remove("is-dish-sheet-scrolled");
+  els.dishReviewsCard?.classList.remove("is-dish-sheet-scrolled", "is-dish-sheet-expanded");
   els.dishSheetMiniHeader?.classList.remove("is-visible");
   els.dishSheetMiniHeader?.setAttribute("aria-hidden", "true");
   if (els.closeDishMiniHeader) els.closeDishMiniHeader.tabIndex = -1;
@@ -2723,9 +2756,7 @@ function renderDishDetailSheet(dish) {
     avg,
     ratings,
     writtenCount,
-    scopeKey,
-    filter: getReviewFilter(scopeKey),
-    includeHighest: false
+    scopeKey
   });
   const likesMarkup = renderDishLikes(dish);
   const reviewsMarkup = renderDishRatingsFullList(dish);
@@ -2746,10 +2777,11 @@ function renderDishDetailSheet(dish) {
       </div>
       ${likesMarkup ? `<div class="dish-detail-likes-wrap">${likesMarkup}</div>` : ""}
       ${snapshotMarkup ? `<div class="dish-sheet-snapshot-wrap">${snapshotMarkup}</div>` : ""}
-      <div class="dish-detail-reviews-wrap">
+      <div class="dish-detail-reviews-wrap" tabindex="-1">
         ${reviewsMarkup}
       </div>
     `;
+    syncReviewFilterButtons(els.dishReviewsBody, getReviewFilter(scopeKey));
     mountDishCarousels(els.dishReviewsBody);
     const nextTrack = els.dishReviewsBody.querySelector(".dish-photo-track");
     const chipEl = els.dishReviewsBody.querySelector("[data-dish-photo-chip]");
@@ -2788,6 +2820,19 @@ function renderDishDetailSheet(dish) {
   if (els.dishDetailFooter) {
     els.dishDetailFooter.hidden = !canReview;
   }
+}
+
+function updateDishReviewList(dish) {
+  const body = els.dishReviewsBody;
+  const list = body.querySelector(".dish-detail-reviews-wrap");
+  if (!list) return;
+  const top = body.scrollTop;
+  // Give shorter results enough room to keep the filters at their current position.
+  const minHeight = top + body.clientHeight - (body.scrollHeight - list.offsetHeight);
+  list.style.minHeight = `${Math.max(0, minHeight)}px`;
+  paintReviewList(list, renderDishRatingsFullList(dish));
+  body.scrollTop = top;
+  syncDishSheetScrollState();
 }
 
 function openDishReviewsSheet(dishId, opener = document.activeElement) {
@@ -3251,12 +3296,27 @@ function captureDetailViewState(restaurantId) {
   return detailViews.capture(restaurantId);
 }
 
-function restoreDetailViewState(restaurantId) {
-  detailViews.restore(restaurantId);
+function restoreDetailViewState(restaurantId, options) {
+  detailViews.restore(restaurantId, options);
 }
 
 function flushPendingDetailRender() {
   if (pendingDetailRender && !detailSwipeGesture && !detailCarouselTouchActive && !isDetailSwipeSettling()) render();
+}
+
+function clearDetailSwipeGesture() {
+  const gesture = detailSwipeGesture;
+  detailSwipeGesture = null;
+  if (!gesture) return null;
+  if (gesture.sectionSwipe) gesture.sectionPanel.style.removeProperty("transform");
+  try {
+    if (els.detailPanel.hasPointerCapture(gesture.pointerId)) {
+      els.detailPanel.releasePointerCapture(gesture.pointerId);
+    }
+  } catch {
+    // The browser may have already released this pointer.
+  }
+  return gesture;
 }
 
 function settleMobileDetailClosed(onComplete) {
@@ -3265,7 +3325,7 @@ function settleMobileDetailClosed(onComplete) {
     return;
   }
 
-  detailSwipeGesture = null;
+  clearDetailSwipeGesture();
   const intent = detailNavigation.begin();
   const currentX = readDetailTranslateX();
   clearDetailSwipeTimers();
@@ -3298,6 +3358,7 @@ function readDetailTranslateX() {
 }
 
 function resetDetailSwipeStyles({ invalidate = true } = {}) {
+  clearDetailSwipeGesture();
   if (invalidate) detailNavigation.invalidate();
   pendingDetailOpenAnimation = false;
   pendingDetailOpenX = null;
@@ -3426,7 +3487,7 @@ function closeMobileDetail({ restoreFocus = true, transition = true } = {}) {
     settleMobileDetailClosed(() => closeMobileDetail({ restoreFocus, transition: false }));
     return;
   }
-  detailSwipeGesture = null;
+  clearDetailSwipeGesture();
   clearDetailSwipeTimers();
   const canGoBack = window.history.state?.foodlog && window.history.state.mobileDetailOpen && window.history.length > 1;
   if (canGoBack && !applyingHistory) {
@@ -3457,13 +3518,22 @@ function startDetailSwipe(event) {
     || window.innerWidth > 980
     || event.button !== 0
     || event.isPrimary === false
-    || !["touch", "pen"].includes(event.pointerType)
-    || event.target.closest("button, a, input, select, textarea, .dish-carousel, .dish-photo-track, [data-own-review], [contenteditable='true']")
   ) {
     return;
   }
 
+  suppressDetailPanelClick = false;
+  if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  const target = event.target;
+  if (target.closest("input, select, textarea, summary, .dish-carousel, .dish-photo-track, [contenteditable]")) return;
   const interrupting = isDetailSwipeSettling();
+  const canSwipeBack = !target.closest("button, a, [data-own-review]");
+  const sectionPanel = !interrupting && event.clientX > DETAIL_BACK_EDGE_PX
+    && target.closest('[role="tabpanel"], .detail-section-nav')
+    ? els.detailPanel.querySelector('[role="tabpanel"]:not([hidden])')
+    : null;
+  if (!sectionPanel && !canSwipeBack) return;
+
   const originX = interrupting ? readDetailTranslateX() : 0;
   detailNavigation.begin();
   clearDetailSwipeTimers();
@@ -3486,26 +3556,38 @@ function startDetailSwipe(event) {
     pointerId: event.pointerId,
     startX: event.clientX,
     startY: event.clientY,
-    startTime: performance.now(),
     originX,
     axis: interrupting ? "horizontal" : null,
+    canSwipeBack,
+    sectionPanel,
+    section: currentDetailSection(),
+    sectionOffset: 0,
+    sectionMotion: Boolean(sectionPanel) && !prefersReducedMotion(),
     deltaX: originX,
     samples: [{ x: originX, time: performance.now() }]
   };
 }
 
-function moveDetailSwipe(event) {
-  if (!detailSwipeGesture || event.pointerId !== detailSwipeGesture.pointerId) return;
+function adjacentDetailSection(section, deltaX) {
+  return DETAIL_SECTIONS[DETAIL_SECTIONS.indexOf(section) - Math.sign(deltaX)];
+}
 
-  const rawX = event.clientX - detailSwipeGesture.startX;
-  const rawY = event.clientY - detailSwipeGesture.startY;
-  if (!detailSwipeGesture.axis) {
+function moveDetailSwipe(event) {
+  const gesture = detailSwipeGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+
+  const rawX = event.clientX - gesture.startX;
+  const rawY = event.clientY - gesture.startY;
+  if (!gesture.axis) {
     if (Math.hypot(rawX, rawY) < DETAIL_SWIPE_AXIS_PX) return;
-    detailSwipeGesture.axis = Math.abs(rawX) > Math.abs(rawY) * 1.15 ? "horizontal" : "vertical";
-    if (detailSwipeGesture.axis === "vertical") return;
+    gesture.axis = Math.abs(rawX) > Math.abs(rawY) * 1.15 ? "horizontal" : "vertical";
+    if (gesture.axis === "vertical") return;
+    // A right swipe on Dishes can still go back where the drawer could already grab.
+    gesture.sectionSwipe = gesture.sectionPanel && (rawX < 0 || gesture.section !== "dishes" || !gesture.canSwipeBack);
     clearDishLongPress();
     suppressDetailPanelClick = true;
-    setDetailSwipeDragging(true);
+    if (gesture.sectionSwipe) detailSectionAnimation?.cancel();
+    else setDetailSwipeDragging(true);
     try {
       els.detailPanel.setPointerCapture(event.pointerId);
     } catch {
@@ -3513,29 +3595,28 @@ function moveDetailSwipe(event) {
     }
   }
 
-  if (detailSwipeGesture.axis !== "horizontal") return;
-  const proposed = detailSwipeGesture.originX + rawX;
-  const deltaX = proposed >= 0 ? proposed : Math.max(-10, proposed * 0.08);
-  detailSwipeGesture.deltaX = deltaX;
-  detailSwipeGesture.samples.push({ x: deltaX, time: performance.now() });
-  if (detailSwipeGesture.samples.length > 8) detailSwipeGesture.samples.shift();
-  applyDetailSwipeProgress(deltaX);
+  if (gesture.axis !== "horizontal") return;
+  const proposed = gesture.originX + rawX;
+  gesture.deltaX = gesture.sectionSwipe || proposed >= 0 ? proposed : Math.max(-10, proposed * 0.08);
+  gesture.samples.push({ x: gesture.deltaX, time: performance.now() });
+  if (gesture.samples.length > 8) gesture.samples.shift();
+  if (gesture.sectionSwipe) {
+    if (gesture.sectionMotion) {
+      const limit = adjacentDetailSection(gesture.section, rawX) ? DETAIL_SECTION_TRAVEL_PX : DETAIL_SWIPE_AXIS_PX;
+      gesture.sectionOffset = Math.sign(rawX) * Math.min(limit, Math.abs(rawX) * 0.2);
+      gesture.sectionPanel.style.transform = `translateX(${gesture.sectionOffset}px)`;
+    }
+  } else {
+    applyDetailSwipeProgress(gesture.deltaX);
+  }
   if (event.cancelable) event.preventDefault();
 }
 
 function finishDetailSwipe(event, cancelled = false) {
   if (!detailSwipeGesture || event.pointerId !== detailSwipeGesture.pointerId) return;
 
-  const gesture = detailSwipeGesture;
+  const gesture = clearDetailSwipeGesture();
   const intent = detailNavigation.current();
-  detailSwipeGesture = null;
-  try {
-    if (els.detailPanel.hasPointerCapture?.(event.pointerId)) {
-      els.detailPanel.releasePointerCapture(event.pointerId);
-    }
-  } catch {
-    // Capture may already have been released with the pointer.
-  }
   if (gesture.axis !== "horizontal") {
     resetDetailSwipeStyles();
     if (state.mobileDetailOpen) applyDetailSwipeProgress(0);
@@ -3546,6 +3627,24 @@ function finishDetailSwipe(event, cancelled = false) {
   const releaseTime = performance.now();
   gesture.samples.push({ x: gesture.deltaX, time: releaseTime });
   const velocity = recentSwipeVelocity(gesture.samples, releaseTime);
+  if (gesture.sectionSwipe) {
+    const distance = Math.abs(gesture.deltaX);
+    const direction = -Math.sign(gesture.deltaX);
+    const next = adjacentDetailSection(gesture.section, gesture.deltaX);
+    const shouldSwitch = !cancelled && next && gesture.sectionPanel.isConnected && gesture.section === currentDetailSection()
+      && (distance >= 64 || (distance >= 32 && velocity * -direction >= DETAIL_SWIPE_VELOCITY_PX_MS));
+    if (shouldSwitch) {
+      const focused = document.activeElement;
+      const restoreTabFocus = gesture.sectionPanel.contains(focused) || focused?.id === `detail-tab-${gesture.section}`;
+      selectDetailSection(next, { preserveScroll: true, swipeDirection: direction });
+      if (restoreTabFocus) els.detailPanel.querySelector(`#detail-tab-${next}`)?.focus({ preventScroll: true });
+    } else if (gesture.sectionOffset && gesture.sectionPanel.isConnected && !gesture.sectionPanel.hidden) {
+      animateDetailSection(gesture.sectionPanel, `translateX(${gesture.sectionOffset}px)`);
+    }
+    flushPendingDetailRender();
+    return;
+  }
+
   const distanceThreshold = Math.min(140, Math.max(88, window.innerWidth * 0.26));
   const shouldClose = !cancelled
     && (gesture.deltaX >= distanceThreshold || (gesture.deltaX >= 32 && velocity >= DETAIL_SWIPE_VELOCITY_PX_MS));
@@ -6147,7 +6246,7 @@ function cancelDetailDesktopAnimation() {
   detailDesktopAnimation = null;
 }
 
-function renderDetail() {
+function renderDetail({ preserveScroll = false } = {}) {
   const restaurant = currentRestaurant();
   const previousRestaurantId = els.detailPanel.dataset.restaurantId ?? "";
   if (previousRestaurantId && previousRestaurantId !== restaurant?.id) {
@@ -6346,22 +6445,7 @@ function renderDetail() {
   const hasTopRatedDishes = activeDishes.length >= 3 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
   const currentDishFilter = hasTopRatedDishes && sectionView?.dishFilter === "top" ? "top" : "all";
   if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
-  const visibleDishes = currentDishFilter === "top"
-    ? activeDishes
-        .map((dish, index) => ({
-          dish,
-          index,
-          avg: averageDishRating(dish) ?? 0,
-          count: dishRatings(dish).length
-        }))
-        .filter((entry) => entry.avg >= 4)
-        .sort((a, b) => {
-          if (Math.abs(b.avg - a.avg) > 0.001) return b.avg - a.avg;
-          if (b.count !== a.count) return b.count - a.count;
-          return a.index - b.index;
-        })
-        .map((entry) => entry.dish)
-    : activeDishes;
+  const visibleDishes = filterDetailDishes(activeDishes, currentDishFilter);
 
   const hasSecondaryTags = extraCuisines.length || (restaurant.playlists ?? []).length || quickAdds.length;
 
@@ -6375,7 +6459,7 @@ function renderDetail() {
           ${isWantToGoVisible() ? `<button class="detail-bookmark-action detail-hero-circle" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" title="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
           <button class="detail-more-action detail-hero-circle" type="button" data-action="open-place-actions" aria-label="More" title="More restaurant actions" aria-haspopup="dialog" aria-controls="placeActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
         </div>
-        ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe right to go back</span>' : ""}
+        ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe from the left edge to go back</span>' : ""}
       </div>
     <div class="detail-title">
       <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}${heroPhotosPill}</div>
@@ -6468,7 +6552,7 @@ function renderDetail() {
     if (activeDish) renderDishDetailSheet(activeDish);
     else closeDishReviewsSheet({ restoreFocus: false });
   }
-  restoreDetailViewState(restaurant.id);
+  restoreDetailViewState(restaurant.id, { useAnchor: !preserveScroll });
   updateActiveDetailSection();
   observeDetailHeaderTitle();
   if (focusIdentity && !activeDetailControl.isConnected) {
@@ -6728,6 +6812,23 @@ dishLikesPopover.addEventListener('toggle', event => {
     liveDishControl(context.dishId, 'show-dish-likes', context.opener)?.focus({ preventScroll: true });
   }
 });
+
+function filterDetailDishes(dishes, filter) {
+  if (filter !== "top") return dishes;
+  return dishes
+    .map((dish, index) => ({
+      dish,
+      index,
+      avg: averageDishRating(dish) ?? 0,
+      count: dishRatings(dish).length
+    }))
+    .filter((entry) => entry.avg >= 4)
+    .sort((a, b) => {
+      if (Math.abs(b.avg - a.avg) > 0.001) return b.avg - a.avg;
+      return b.count - a.count || a.index - b.index;
+    })
+    .map(({ dish }) => dish);
+}
 
 function renderDish(dish) {
   const photos = galleryPhotos(dish);
@@ -10265,14 +10366,21 @@ document.querySelector('.browse-results')?.addEventListener('focusin', (event) =
 els.appliedFilters?.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-clear-filter]");
   if (!chip) return;
+  const needsFocus = document.activeElement === chip;
+  const next = chip.nextElementSibling ?? chip.previousElementSibling;
   clearAppliedFilter(chip.dataset.clearFilter);
+  if (needsFocus) {
+    (next?.isConnected ? next : els.filterButton)?.focus({ preventScroll: true });
+  }
 });
 els.playlistShowAllButton?.addEventListener("click", () => {
+  const needsFocus = document.activeElement === els.playlistShowAllButton;
   const playlistName = state.playlistFilter;
   const totalCount = playlistCounts()[playlistName] ?? playlistCounts().all;
   clearNarrowingBrowseFilters();
   saveFilterPrefs();
   render();
+  if (needsFocus) els.filterButton?.focus({ preventScroll: true });
   showToast(
     playlistName === "all"
       ? `Showing all ${totalCount} places`
@@ -10601,13 +10709,8 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
   if (action === "show-dish-likes") openDishLikes(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "write-dish-review") openDishReviewModal(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "set-review-filter") {
-    const scope = target.dataset.reviewScope;
-    const filter = target.dataset.reviewFilter;
-    if (scope && filter) {
-      setReviewFilter(scope, filter);
-      const dish = dishById(dishReviewsDishId);
-      if (dish) renderDishDetailSheet(dish);
-    }
+    const dish = dishById(dishReviewsDishId);
+    if (dish) changeReviewFilter(target, els.dishReviewsBody, () => updateDishReviewList(dish));
   }
   if (action === "toggle-review-expand") {
     const key = target.dataset.reviewKey;
@@ -10615,7 +10718,7 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
       if (expandedReviewKeys.has(key)) expandedReviewKeys.delete(key);
       else expandedReviewKeys.add(key);
       const dish = dishById(dishReviewsDishId);
-      if (dish) renderDishDetailSheet(dish);
+      if (dish) updateDishReviewList(dish);
     }
   }
   if (action === "dish-gallery") {
@@ -10644,6 +10747,16 @@ els.detailPanel.addEventListener("pointerdown", startDetailSwipe);
 els.detailPanel.addEventListener("pointermove", moveDetailSwipe, { passive: false });
 els.detailPanel.addEventListener("pointerup", (event) => finishDetailSwipe(event));
 els.detailPanel.addEventListener("pointercancel", (event) => finishDetailSwipe(event, true));
+els.detailPanel.addEventListener("lostpointercapture", (event) => {
+  if (event.target === els.detailPanel) finishDetailSwipe(event, true);
+});
+els.detailPanel.addEventListener("click", (event) => {
+  if (!suppressDetailPanelClick || event.detail === 0) return;
+  suppressDetailPanelClick = false;
+  if (event.target.closest('[data-action="back-to-list"]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 els.placeActionWantToGo?.addEventListener("click", async () => {
   const id = placeActionRestaurantId;
@@ -10915,9 +11028,18 @@ window.addEventListener('resize', () => {
     els.detailPanel.scrollTop = position;
   });
 }, {passive:true});
-function selectDetailSection(section, {opener = null, animate = true, preserveScroll = false} = {}) {
+function animateDetailSection(panel, fromTransform, fromOpacity = 1) {
+  if (!panel || prefersReducedMotion()) return;
+  detailSectionAnimation?.cancel();
+  detailSectionAnimation = panel.animate(
+    [{opacity: fromOpacity, transform: fromTransform}, {opacity: 1, transform: 'none'}],
+    {duration: 160, easing: getComputedStyle(panel).getPropertyValue('--ease-out').trim()}
+  );
+}
+function selectDetailSection(section, {opener = null, animate = true, preserveScroll = false, swipeDirection = 0} = {}) {
   const view = detailSectionState();
-  if (!view || !['dishes','reviews','photos'].includes(section)) return;
+  if (!view || !DETAIL_SECTIONS.includes(section)) return;
+  if (detailSwipeGesture?.sectionSwipe) clearDetailSwipeGesture();
   const scrollTop = els.detailPanel.scrollTop;
   const previous = view.selected, changed = previous !== section;
   if (changed) view.scrolls[previous] = Math.max(0,els.detailPanel.scrollTop-detailSectionAnchor());
@@ -10937,11 +11059,22 @@ function selectDetailSection(section, {opener = null, animate = true, preserveSc
   } else if (changed || opener) els.detailPanel.scrollTop = detailSectionAnchor() + (view.scrolls[section] ?? 0);
   rememberDetailSectionPosition();
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});
-  if (changed && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    detailSectionAnimation = panel?.animate([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});
+  if (changed && animate) {
+    const from = swipeDirection ? `translateX(${swipeDirection * DETAIL_SECTION_TRAVEL_PX}px)` : 'translateY(4px)';
+    animateDetailSection(panel, from, .65);
   }
 }
 function updateActiveDetailSection() { applyDetailSection(); }
+
+function updateDetailResults(update) {
+  const panel = els.detailPanel;
+  const scrollTop = panel.scrollTop;
+  // Reserve the active pane's scroll extent before a filter makes it shorter.
+  rememberDetailSectionPosition();
+  applyDetailSection();
+  update();
+  panel.scrollTop = scrollTop;
+}
 els.detailPanel.addEventListener('keydown', event => {
   const tab = event.target.closest('[role="tab"]');
   if (!tab || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
@@ -10953,10 +11086,6 @@ els.detailPanel.addEventListener('keydown', event => {
 
 els.detailPanel.addEventListener("click", (event) => {
   let target = event.target.closest("[data-action]");
-  if (suppressDetailPanelClick) {
-    suppressDetailPanelClick = false;
-    if (target?.dataset.action !== "back-to-list") return;
-  }
   if (!target && !event.target.closest("a, button, input, select, textarea, summary")) {
     target = event.target.closest(".dish-card--compact")?.querySelector('[data-action="open-dish-reviews"]');
   }
@@ -10965,7 +11094,7 @@ els.detailPanel.addEventListener("click", (event) => {
   if (action === 'select-detail-section') selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true});
   if (action === 'review-actions') openOwnReviewActions(target);
   if (action === 'jump-section') {
-    if (['dishes','reviews','photos'].includes(target.dataset.section)) { selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true}); return; }
+    if (DETAIL_SECTIONS.includes(target.dataset.section)) { selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true}); return; }
     const selector = { dishes: '.detail-dishes-heading h3', reviews: '.ratings-breakdown h3', photos: '.detail-photos-heading h3' }[target.dataset.section];
     const section = selector && els.detailPanel.querySelector(selector);
     if (section) { section.tabIndex = -1; section.scrollIntoView({ block: 'start', behavior: 'auto' }); section.focus({ preventScroll: true }); updateActiveDetailSection(); }
@@ -10978,9 +11107,13 @@ els.detailPanel.addEventListener("click", (event) => {
   if (action === "toggle-good-to-know") {
     const id = target.dataset.restaurantId || currentRestaurant()?.id;
     if (id) {
-      if (expandedGoodToKnow.has(id)) expandedGoodToKnow.delete(id);
+      const collapsing = expandedGoodToKnow.has(id);
+      if (collapsing) expandedGoodToKnow.delete(id);
       else expandedGoodToKnow.add(id);
-      renderDetail();
+      renderDetail({ preserveScroll: true });
+      if (collapsing) {
+        els.detailPanel.querySelector(".detail-good-to-know-more")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
     }
   }
   if (action === "quick-add-location" || action === "quick-add-cuisine") openQuickMetadata(action === "quick-add-location" ? "location" : "cuisine", target);
@@ -10999,9 +11132,12 @@ els.detailPanel.addEventListener("click", (event) => {
   }
   if (action === "set-dish-filter") {
     const view = detailSectionState();
-    if (view && ["all", "top"].includes(target.dataset.dishFilter) && view.dishFilter !== target.dataset.dishFilter) {
-      view.dishFilter = target.dataset.dishFilter;
-      renderDetail();
+    const filter = target.dataset.dishFilter;
+    const grid = target.closest("#detail-dishes-panel")?.querySelector(".dish-grid");
+    if (view && grid && ["all", "top"].includes(filter) && view.dishFilter !== filter) {
+      view.dishFilter = filter;
+      const dishes = filterDetailDishes(activeRecords(currentRestaurant().dishes ?? []), filter);
+      updateDetailResults(() => updateDishGrid(grid, dishes.map(renderDish).join(""), filter));
     }
   }
   if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId, target);
@@ -11919,8 +12055,7 @@ photoLibrary.dialog.addEventListener('click', (event) => {
     if (photoLibrary.filter === filterButton.dataset.libraryFilter) return;
     photoLibrary.filter = filterButton.dataset.libraryFilter;
     detailSectionState().filter = photoLibrary.filter;
-    renderPhotoLibrary();
-    photoLibrary.body.scrollTop = 0;
+    updateDetailResults(renderPhotoLibrary);
     return;
   }
   const tile = event.target.closest('[data-action="library-photo"]');
@@ -12071,12 +12206,7 @@ els.restaurantReviewsSheet.addEventListener('click', event => {
   if (action === 'review-actions') openOwnReviewActions(target);
   if (action === 'remove-rating') removeRating(target.dataset.email);
   if (action === 'set-review-filter') {
-    const scope = target.dataset.reviewScope;
-    const filter = target.dataset.reviewFilter;
-    if (scope && filter) {
-      setReviewFilter(scope, filter);
-      renderRestaurantReviewsSheet();
-    }
+    changeReviewFilter(target, els.restaurantReviewsSheet, () => updateDetailResults(renderRestaurantReviewsSheet));
   }
   if (action === 'toggle-review-expand') {
     const key = target.dataset.reviewKey;

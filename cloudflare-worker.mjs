@@ -112,44 +112,43 @@ export async function resolveGoogleMapsUrl(value, fetchImpl = fetch) {
     throw new Error("Use a valid HTTPS Google Maps link.");
   }
 
-  let current = new URL(String(value));
-  for (let redirectCount = 0; redirectCount <= MAPS_MAX_REDIRECTS; redirectCount += 1) {
-    const parsed = parseGoogleMapsUrl(current.toString());
-    if (!current.hostname.includes("goo.gl")) return parsed;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), MAPS_TIMEOUT_MS);
+  try {
+    let current = new URL(String(value));
+    for (let redirectCount = 0; redirectCount <= MAPS_MAX_REDIRECTS; redirectCount += 1) {
+      if (!current.hostname.includes("goo.gl")) return parseGoogleMapsUrl(current.toString());
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), MAPS_TIMEOUT_MS);
-    let response;
-    try {
-      response = await fetchImpl(current.toString(), {
+      const response = await fetchImpl(current.toString(), {
         method: "GET",
         redirect: "manual",
         headers: { "user-agent": "FoodLog Maps Resolver" },
         signal: controller.signal
       });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (response.status < 300 || response.status >= 400) {
-      const finalValue = response.url && isAllowedGoogleMapsUrl(response.url)
-        ? response.url
-        : current.toString();
       await cancelBody(response);
-      return parseGoogleMapsUrl(finalValue);
-    }
 
-    const location = response.headers.get("location");
-    await cancelBody(response);
-    if (!location) throw new Error("Google returned a redirect without a destination.");
-    const next = new URL(location, current);
-    if (!isAllowedGoogleMapsUrl(next.toString())) {
-      throw new Error("The Maps link redirected outside Google.");
+      if (response.ok) {
+        const finalValue = response.url && isAllowedGoogleMapsUrl(response.url)
+          ? response.url
+          : current.toString();
+        return parseGoogleMapsUrl(finalValue);
+      }
+      if (response.status < 300 || response.status >= 400) {
+        throw new Error("Google Maps could not open this link.");
+      }
+
+      const location = response.headers.get("location");
+      if (!location) throw new Error("Google returned a redirect without a destination.");
+      const next = new URL(location, current);
+      if (!isAllowedGoogleMapsUrl(next.toString())) {
+        throw new Error("The Maps link redirected outside Google.");
+      }
+      current = next;
     }
-    current = next;
+    throw new Error("The Google Maps link redirected too many times.");
+  } finally {
+    clearTimeout(timeout);
   }
-
-  throw new Error("The Google Maps link redirected too many times.");
 }
 
 async function handleMapsResolve(request) {
@@ -158,7 +157,7 @@ async function handleMapsResolve(request) {
   }
   try {
     const body = await readLimitedJson(request);
-    return jsonResponse(await resolveGoogleMapsUrl(body.url));
+    return jsonResponse(await resolveGoogleMapsUrl(body?.url));
   } catch (error) {
     const timedOut = error?.name === "AbortError";
     console.error(JSON.stringify({ event: "maps_resolve_failed", message: error.message, timedOut }));

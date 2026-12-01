@@ -11990,6 +11990,7 @@ html .list-header .playlist-bar-scroll { grid-row: 1; }
 .choice-menu-search { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; gap: 8px; margin: -6px -6px 6px; padding: 10px 12px; border-bottom: 1px solid var(--separator); background: var(--menu-glass-solid); color: var(--muted); }
 .choice-menu-search input { flex: 1; min-width: 0; min-height: 32px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
 .choice-menu-list { display: grid; gap: 0; }
+.choice-menu-empty { margin: 8px 12px; color: var(--muted); font-size: .875rem; }
 .choice-menu-item {
   display: flex;
   align-items: center;
@@ -12413,6 +12414,7 @@ html :is(.rating-summary-pill, .rating-summary-pill *, .dish-score-pill, .dish-s
   .list-layout.mobile-detail-open .detail-panel {
     background-color: var(--bg);
     background-image: none;
+    overflow-x: hidden;
   }
   .detail-panel .detail-mobile-nav {
     position: sticky;
@@ -13308,7 +13310,7 @@ html.dark-theme #dishReviewsSheet::backdrop {
     border-bottom: 0;
     border-inline: 0;
   }
-  #dishReviewsSheet .dish-reviews-card.is-dish-sheet-scrolled {
+  #dishReviewsSheet .dish-reviews-card.is-dish-sheet-expanded {
     max-height: 94dvh;
   }
 }
@@ -14533,6 +14535,8 @@ html.dark-theme .detail-photos-view .photo-library-filter button[aria-pressed="t
 
 @media (prefers-reduced-motion: reduce) {
   .detail-tab-indicator,
+  #dishReviewsSheet .dish-reviews-card,
+  .dish-sheet-mini-header,
   .detail-panel .detail-mobile-nav,
   .detail-panel .detail-mobile-nav .detail-nav-name,
   .detail-panel .detail-hero-circle,
