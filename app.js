@@ -1924,15 +1924,14 @@ function loadFilterPrefs() {
   }
 }
 
-// Count active (non-default) filters for the Filter button badge.
+// Count active (non-default) Filter Sheet filters for the Search Filter button badge.
+// Primary on-screen switchers (All/Not visited/Visited, Feed/Saved) stay self-evident without lighting up the sheet badge.
 function activeFilterCount() {
   let count = 0;
   if (els.locationFilter && els.locationFilter.value && els.locationFilter.value !== "all") count += 1;
   if (els.cuisineFilter && els.cuisineFilter.value && els.cuisineFilter.value !== "all") count += 1;
   if (els.priceFilter && els.priceFilter.value && els.priceFilter.value !== "all") count += 1;
   if (els.ratingFilter && els.ratingFilter.value && els.ratingFilter.value !== "0") count += 1;
-  if (state.visitFilter && state.visitFilter !== "all") count += 1;
-  if (state.wantToGoFilter) count += 1;
   if (state.needsDetailsFilter) count += 1;
   return count;
 }
@@ -4879,10 +4878,11 @@ function renderPlaylistFilter(matchingCount) {
     els.mobileBrowseCount.textContent = state.loading ? "" : String(visibleCount);
   }
   if (els.playlistShowAllButton) {
-    // Keep the count anchored beside a single reserved-height filter strip.
-    // Actions/chips can scroll horizontally without moving the list vertically.
+    // On phones, only show Reset when Search or Filter Sheet filters are active
+    // so tapping All / Not visited / Visited or Feed / Saved never jumps the list.
     const showAll = els.playlistShowAllButton;
-    const active = Boolean(isNarrowed);
+    const isPhone = window.innerWidth <= 980;
+    const active = isPhone ? appliedFilterChips().length > 0 : Boolean(isNarrowed);
     showAll.disabled = !active;
     showAll.classList.toggle("is-active", active);
     if (active) {
@@ -5008,14 +5008,17 @@ function appliedFilterChips() {
       clearLabel: `Remove minimum rating filter ${els.ratingFilter.value}`
     });
   }
-  if (state.visitFilter === "want") {
-    chips.push({ key: "visit", label: "Not visited", clearLabel: "Remove Not visited filter" });
-  }
-  if (state.visitFilter === "been") {
-    chips.push({ key: "visit", label: "Visited", clearLabel: "Remove Visited filter" });
-  }
-  if (state.wantToGoFilter && isWantToGoVisible()) {
-    chips.push({ key: "wantgo", label: "Bookmarks", clearLabel: "Remove Bookmarks filter" });
+  const isPhone = window.innerWidth <= 980;
+  if (!isPhone) {
+    if (state.visitFilter === "want") {
+      chips.push({ key: "visit", label: "Not visited", clearLabel: "Remove Not visited filter" });
+    }
+    if (state.visitFilter === "been") {
+      chips.push({ key: "visit", label: "Visited", clearLabel: "Remove Visited filter" });
+    }
+    if (state.wantToGoFilter && isWantToGoVisible()) {
+      chips.push({ key: "wantgo", label: "Bookmarks", clearLabel: "Remove Bookmarks filter" });
+    }
   }
   if (state.needsDetailsFilter) {
     chips.push({ key: "needsDetails", label: "Needs details", clearLabel: "Remove Needs details filter" });
@@ -6301,22 +6304,16 @@ function restaurantLocationSummary(restaurant) {
   return firstNamed ? `${firstNamed} +${locations.length - 1}` : `${locations.length} locations`;
 }
 
-function restaurantLocationChooser(locations) {
+function restaurantLocationChooser(locations, { compact = false } = {}) {
   const linksOnly = locations.every(entry => !entry.location);
-  const namedAreas = [...new Set(locations.map(entry => String(entry.location ?? "").trim()).filter(Boolean))];
-  const subtitle = namedAreas.length
-    ? `${namedAreas.slice(0, 2).join(" · ")}${namedAreas.length > 2 ? ` +${namedAreas.length - 2}` : ""} · Choose a branch`
-    : "Choose a branch for directions";
-  return `<details class="restaurant-location-chooser detail-maps-card detail-maps-card--multi">
-    <summary class="map-action detail-maps-card-summary">
-      <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
-      <span class="detail-maps-card-copy">
-        <strong>${locations.length} ${linksOnly ? "Maps links" : "locations"}</strong>
-        <small>${escapeHtml(subtitle)}</small>
-      </span>
-      <span class="detail-maps-card-arrow" aria-hidden="true">
-        <svg class="location-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-      </span>
+  const buttonClass = compact
+    ? "secondary-action map-action detail-maps-btn"
+    : "detail-maps-btn detail-maps-btn--full map-action";
+  return `<details class="restaurant-location-chooser${compact ? "" : " restaurant-location-chooser--full"}">
+    <summary class="${buttonClass}">
+      ${mapPinIcon}
+      <span>${locations.length} ${linksOnly ? "Maps links" : "locations"}</span>
+      <svg class="location-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <ul class="restaurant-location-list">
       ${locations.map(({ location, maps }, index) => {
@@ -6452,30 +6449,25 @@ function renderDetail({ preserveScroll = false } = {}) {
   const isVisited = restaurantVisitStatus(restaurant) === "been";
   const locations = restaurantLocations(restaurant);
   const primaryAreaText = String(locations[0]?.location || restaurant.location || "").trim();
-  const externalArrowIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+  const hasPrimaryCta = canContribute && !isVisited;
   const mapsControl = locations.length > 1
-    ? restaurantLocationChooser(locations)
+    ? restaurantLocationChooser(locations, { compact: hasPrimaryCta })
     : locations[0]?.maps
-      ? `<a class="detail-maps-card map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">
-          <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
-          <span class="detail-maps-card-copy">
-            <strong>Open in Maps</strong>
-            <small>${escapeHtml(primaryAreaText ? `${primaryAreaText} · Directions & pin` : "Directions & pin")}</small>
-          </span>
-          <span class="detail-maps-card-arrow" aria-hidden="true">${externalArrowIcon}</span>
-        </a>`
-      : canManagePlace
-        ? `<button class="detail-maps-card detail-maps-card--empty" type="button" data-action="edit-restaurant" aria-label="Add Google Maps link">
-            <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
-            <span class="detail-maps-card-copy">
-              <strong>Add Google Maps link</strong>
-              <small>${escapeHtml(primaryAreaText ? `Save pin & directions for ${primaryAreaText}` : "Save directions & pin for this place")}</small>
-            </span>
-            <span class="detail-maps-card-arrow" aria-hidden="true">${plusActionIcon}</span>
+      ? hasPrimaryCta
+        ? `<a class="secondary-action map-action detail-maps-btn" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">${mapPinIcon}<span>Maps</span></a>`
+        : `<a class="detail-maps-btn detail-maps-btn--full map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">
+            ${mapPinIcon}
+            <span class="detail-maps-btn-label">Open in Maps</span>
+            ${primaryAreaText ? `<span class="detail-maps-btn-area">· ${escapeHtml(primaryAreaText)}</span>` : ""}
+          </a>`
+      : canManagePlace && !hasPrimaryCta
+        ? `<button class="detail-maps-btn detail-maps-btn--full detail-maps-btn--empty" type="button" data-action="edit-restaurant" aria-label="Add Google Maps link">
+            ${mapPinIcon}
+            <span class="detail-maps-btn-label">Add Maps link</span>
           </button>`
         : "";
 
-  const primaryActionControl = canContribute && !isVisited
+  const primaryActionControl = hasPrimaryCta
     ? `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>Log visit &amp; rate</span></button>`
     : "";
 

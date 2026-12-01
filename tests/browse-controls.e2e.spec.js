@@ -118,7 +118,11 @@ test('playlist and Bookmarks remain independent, and Show all retains the chosen
     : page.getByRole('button', { name: 'Show bookmarked places', exact: true });
   await bookmarkToggle.click();
   await expect(bookmarkToggle).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Remove Bookmarks filter', exact: true }).click();
+  if (isMobile) {
+    await page.locator('#mobileDockFeedButton').click();
+  } else {
+    await page.getByRole('button', { name: 'Remove Bookmarks filter', exact: true }).click();
+  }
   await expect(page.locator('.restaurant-row')).toHaveCount(6);
   await expect(page.locator('[data-playlist="Asian"]')).toHaveAttribute('aria-pressed', 'true');
 });

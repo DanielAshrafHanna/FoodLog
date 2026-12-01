@@ -199,17 +199,20 @@ test("keeps planning actions out of restaurant rows and shows bookmark status", 
   await clickDetailAction(page, "Add to Bookmarks");
   if (testInfo.project.name === "mobile-chromium") {
     await page.getByRole("button", { name: "Back to places" }).click();
+    await expect(firstRestaurant.locator(".card-media-bookmark.is-active")).toBeVisible();
+    await expect(firstRestaurant.locator(".want-to-go-mark")).toBeHidden();
+  } else {
+    await expect(firstRestaurant.locator(".want-to-go-mark")).toBeVisible();
+    await expect(firstRestaurant.locator('.want-to-go-mark[aria-label="Bookmarked"]')).toHaveCount(1);
+    const bookmarkTagStyle = await firstRestaurant.locator(".want-to-go-mark").evaluate((tag) => ({
+      position: getComputedStyle(tag).position,
+      shadow: getComputedStyle(tag).boxShadow,
+      width: Math.round(tag.getBoundingClientRect().width),
+      height: Math.round(tag.getBoundingClientRect().height)
+    }));
+    expect(bookmarkTagStyle).toEqual({ position: "static", shadow: "none", width: 26, height: 24 });
+    await expect(firstRestaurant.locator(".restaurant-name-line > :first-child")).toHaveClass("want-to-go-mark");
   }
-  await expect(firstRestaurant.locator(".want-to-go-mark")).toBeVisible();
-  await expect(firstRestaurant.locator('.want-to-go-mark[aria-label="Bookmarked"]')).toHaveCount(1);
-  const bookmarkTagStyle = await firstRestaurant.locator(".want-to-go-mark").evaluate((tag) => ({
-    position: getComputedStyle(tag).position,
-    shadow: getComputedStyle(tag).boxShadow,
-    width: Math.round(tag.getBoundingClientRect().width),
-    height: Math.round(tag.getBoundingClientRect().height)
-  }));
-  expect(bookmarkTagStyle).toEqual({ position: "static", shadow: "none", width: 26, height: 24 });
-  await expect(firstRestaurant.locator(".restaurant-name-line > :first-child")).toHaveClass("want-to-go-mark");
   await expect(firstRestaurant.locator(".meta-row").first().locator(".playlist, .price, .dishes")).toHaveCount(0);
   await page.waitForTimeout(350); // Let the interrupted drawer/back transition settle before visual capture.
   for (const theme of ["light", "dark"]) {
@@ -372,7 +375,7 @@ test("opens Details and Memories before a name, then Save still requires the nam
   await expect(dialog.getByLabel("Restaurant name", {exact:true})).toBeFocused();
 });
 
-test("captures a name-only restaurant, marks missing details, and bookmarks it by default", async ({ page }) => {
+test("captures a name-only restaurant, marks missing details, and bookmarks it by default", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Add restaurant" }).click();
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
   await expect(dialog.getByText("Not visited")).toBeVisible();
@@ -384,7 +387,10 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
   const row = page.locator(".restaurant-row").filter({ hasText: "Quick Capture Cafe" });
   await expect(row.getByText("Needs details")).toBeVisible();
   await expect(row.getByText("Not visited", { exact: true })).toBeVisible();
-  await expect(row.locator(".want-to-go-mark")).toBeVisible();
+  const bookmarkIndicator = testInfo.project.name.includes("mobile")
+    ? row.locator(".card-media-bookmark.is-active")
+    : row.locator(".want-to-go-mark");
+  await expect(bookmarkIndicator).toBeVisible();
 });
 
 test("uses visited intent, safe Maps autofill, and accessible half-star controls", async ({ page }) => {
@@ -1101,30 +1107,42 @@ test("keeps filter rows stable with overflowing tags", async ({ page }, testInfo
   await page.getByLabel('Search restaurants').fill('A very long restaurant search repeated to exercise horizontal filter overflow');
   await expect(page.locator('#appliedFilters button')).toHaveCount(1);
   const activeHeight = await header.evaluate(el => el.getBoundingClientRect().height);
-  await page.locator('#visitFilter [data-visit="been"]').click();
-  await expect(page.locator('#appliedFilters button')).toHaveCount(2);
-  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(isMobile ? activeHeight : height);
+  if (!isMobile) {
+    await page.locator('#visitFilter [data-visit="been"]').click();
+    await expect(page.locator('#appliedFilters button')).toHaveCount(2);
+    expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+  } else {
+    expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(activeHeight);
+  }
   const geometry = await page.locator('.browse-results').evaluate(el => ({
     scroll: el.scrollWidth, width: el.clientWidth,
     pageWidth: document.documentElement.scrollWidth, viewport: window.innerWidth
   }));
-  if (testInfo.project.name.includes('mobile')) expect(geometry.scroll).toBeGreaterThan(geometry.width);
+  if (isMobile) expect(geometry.scroll).toBeGreaterThanOrEqual(geometry.width);
   expect(geometry.pageWidth).toBeLessThanOrEqual(geometry.viewport);
-  await page.getByRole('button', { name: 'Remove Visited filter' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#visitFilter [data-visit="all"]')).toHaveAttribute('aria-pressed', 'true');
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Remove Visited filter' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#visitFilter [data-visit="all"]')).toHaveAttribute('aria-pressed', 'true');
+  }
   await header.screenshot({ path: testInfo.outputPath('filter-rows.png') });
 });
 
-test("marks visit status, filters Not visited vs Visited, and shows removable filter chips", async ({ page }) => {
+test("marks visit status, filters Not visited vs Visited, and shows removable filter chips", async ({ page }, testInfo) => {
+  const isMobile = testInfo.project.name.includes("mobile");
   await expect(page.locator(".restaurant-row").filter({ hasText: "Silkroad" }).locator(".visit-status--been")).toBeVisible();
   await expect(page.getByRole("button", { name: "List view" })).toHaveCount(0);
 
   await page.locator('#visitFilter [data-visit="want"]').click();
   await expect(page).toHaveURL(/visit=want/);
   await expect(page.locator(".restaurant-row")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Remove Not visited filter" })).toBeVisible();
-  await page.getByRole("button", { name: "Remove Not visited filter" }).click();
+  if (isMobile) {
+    await expect(page.locator("#appliedFilters .applied-filter-chip")).toHaveCount(0);
+    await page.locator('#visitFilter [data-visit="all"]').click();
+  } else {
+    await expect(page.getByRole("button", { name: "Remove Not visited filter" })).toBeVisible();
+    await page.getByRole("button", { name: "Remove Not visited filter" }).click();
+  }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
 
   await page.getByLabel("Search restaurants").fill("Silkroad");
@@ -1165,13 +1183,19 @@ test("filters personal Bookmarks", async ({ page }, testInfo) => {
   await clickDetailAction(page, "Add to Bookmarks");
   const back = page.getByRole("button", { name: "Back to places" });
   if (await back.isVisible()) await back.click();
-  await expect(silkroad.locator(".want-to-go-mark")).toBeVisible();
+  if (isMobile) {
+    await expect(silkroad.locator(".card-media-bookmark.is-active")).toBeVisible();
+  } else {
+    await expect(silkroad.locator(".want-to-go-mark")).toBeVisible();
+  }
 
   await wantGoChip.click();
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
   await expect(silkroad).toBeVisible();
   await expect(page).toHaveURL(/wantgo=1/);
-  await expect(page.getByRole("button", { name: "Remove Bookmarks filter" })).toBeVisible();
+  if (!isMobile) {
+    await expect(page.getByRole("button", { name: "Remove Bookmarks filter" })).toBeVisible();
+  }
 
   await page.locator('#visitFilter [data-visit="want"]').click();
   await expect(page.locator(".restaurant-row")).toHaveCount(0);
@@ -1179,7 +1203,11 @@ test("filters personal Bookmarks", async ({ page }, testInfo) => {
   await page.locator('#visitFilter [data-visit="all"]').click();
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Remove Bookmarks filter" }).click();
+  if (isMobile) {
+    await page.locator("#mobileDockFeedButton").click();
+  } else {
+    await page.getByRole("button", { name: "Remove Bookmarks filter" }).click();
+  }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
   await expect(page).not.toHaveURL(/wantgo=/);
 });

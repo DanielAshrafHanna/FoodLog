@@ -168,6 +168,17 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   expect(visitBox.width).toBeLessThan(260);
   expect(Math.abs(visitBox.y - sortBox.y)).toBeLessThanOrEqual(8);
 
+  // Tapping All / Not visited / Visited on phones causes ZERO layout shift, ZERO redundant chips, and ZERO filter badge
+  const listYBefore = (await page.locator("#restaurantList").boundingBox()).y;
+  await page.locator('#visitFilter [data-visit="want"]').click();
+  await expect(page.locator(".restaurant-row")).toHaveCount(1);
+  expect((await page.locator("#restaurantList").boundingBox()).y).toBe(listYBefore);
+  await expect(page.locator("#appliedFilters .applied-filter-chip")).toHaveCount(0);
+  await expect(page.locator("#filterBadge")).toHaveClass(/is-unavailable/);
+  await page.locator('#visitFilter [data-visit="all"]').click();
+  await expect(page.locator(".restaurant-row")).toHaveCount(2);
+  expect((await page.locator("#restaurantList").boundingBox()).y).toBe(listYBefore);
+
   // Full-bleed card photo fills the 16:9 media frame with zero dead strip below it
   const photoCard = page.locator('.restaurant-row[data-id="place-hailong"]');
   const mediaBox = await photoCard.locator(".restaurant-ticket-media").boundingBox();
@@ -182,6 +193,16 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   expect(notVisitedBg).toContain("rgba(17, 24, 39");
   await expect(imagelessCard.locator('[data-action="quick-add-photo"]')).toBeVisible();
 
+  // Unvisited Place Detail: crisp 48px Log visit & rate button (never stretched vertically!)
+  await imagelessCard.click();
+  const logVisitBtn = page.locator("#detailPanel .detail-primary-cta");
+  await expect(logVisitBtn).toBeVisible();
+  const logVisitBox = await logVisitBtn.boundingBox();
+  expect(logVisitBox.height).toBeGreaterThanOrEqual(44);
+  expect(logVisitBox.height).toBeLessThanOrEqual(56);
+  await page.getByRole("button", { name: "Back to places" }).click();
+  await page.waitForTimeout(250);
+
   // Add restaurant bottom sheet opens at opacity 1 and does NOT cover full screen on phone
   await page.locator("#dockAddButton").click();
   const modal = page.locator("#restaurantModal");
@@ -195,14 +216,15 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   await page.locator("#closeRestaurantModal").click();
   await expect(modal).toBeHidden();
 
-  // Place Detail: no redundant top Add dish button; bigger Maps card + floating Add dish capsule
+  // Visited Place Detail: no redundant top Add dish button; sleek 48px full-width Maps button + floating Add dish capsule
   await page.locator('.restaurant-row[data-id="place-hailong"]').click();
   await expect(page.locator("#detailPanel .detail-primary-cta")).toHaveCount(0);
-  const mapsCard = page.locator("#detailPanel .detail-maps-card");
-  await expect(mapsCard).toBeVisible();
-  const mapsCardBox = await mapsCard.boundingBox();
-  expect(mapsCardBox.height).toBeGreaterThanOrEqual(60);
-  expect(mapsCardBox.width).toBeGreaterThan(300);
+  const mapsBtn = page.locator("#detailPanel .detail-maps-btn--full");
+  await expect(mapsBtn).toBeVisible();
+  const mapsBtnBox = await mapsBtn.boundingBox();
+  expect(mapsBtnBox.height).toBeGreaterThanOrEqual(46);
+  expect(mapsBtnBox.height).toBeLessThanOrEqual(54);
+  expect(mapsBtnBox.width).toBeGreaterThan(300);
 
   const detailFab = page.locator("#detailFab");
   await expect(detailFab).toBeVisible();
