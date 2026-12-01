@@ -2706,7 +2706,7 @@ function renderDishDetailSheet(dish) {
     ? `<div class="dish-carousel dish-detail-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
         <div class="dish-photo-track">${photos.map((photo, index) => {
           const contributor = dishPhotoContributorName(photo);
-          return `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-contributor="${escapeHtml(contributor)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`;
+          return `<button class="dish-gallery-cover" type="button" data-sheet-swipe data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-contributor="${escapeHtml(contributor)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`;
         }).join("")}</div>
         <span class="dish-photo-contributor-chip" data-dish-photo-chip${initialContributor ? "" : " hidden"}>${initialContributor ? `Photo · ${escapeHtml(initialContributor)}` : ""}</span>
         ${photos.length > 1 ? `<div class="dish-photo-dots" aria-hidden="true">${photos.map((_, idx) => `<span class="dish-photo-dot${idx === savedPhotoIndex ? " is-active" : ""}"></span>`).join("")}</div>
@@ -10544,7 +10544,8 @@ els.clearFiltersButton?.addEventListener("click", () => {
 bindBackdropDismiss(els.filterSheet, closeFilterSheet);
 bindSheetSwipe(els.filterSheet, { onDismiss: closeFilterSheet });
 bindSheetSwipe(els.dishReviewsSheet, {
-  handleSelector: ".sheet-handle, .dish-sheet-topbar, .dish-sheet-mini-header, .dish-sheet-identity",
+  handleSelector: ".dish-sheet-topbar, .dish-sheet-mini-header",
+  scrollSelector: "#dishReviewsBody",
   enabled: () => window.innerWidth <= 980,
   onDismiss: () => closeDishReviewsSheet()
 });
@@ -10951,10 +10952,13 @@ els.detailPanel.addEventListener('keydown', event => {
 });
 
 els.detailPanel.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-action]");
+  let target = event.target.closest("[data-action]");
   if (suppressDetailPanelClick) {
     suppressDetailPanelClick = false;
     if (target?.dataset.action !== "back-to-list") return;
+  }
+  if (!target && !event.target.closest("a, button, input, select, textarea, summary")) {
+    target = event.target.closest(".dish-card--compact")?.querySelector('[data-action="open-dish-reviews"]');
   }
   const action = target?.dataset.action;
   if (action === 'open-restaurant-reviews') openRestaurantReviewsSheet(target, event.detail !== 0);

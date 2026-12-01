@@ -81,6 +81,61 @@ async function boot(page, theme = 'light') {
   await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(3);
 }
 
+test('the dish sheet tracks downward touch drags and completes one exit', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile-chromium', 'Uses browser-level touch input.');
+  await boot(page);
+  await page.locator('.restaurant-row[data-id="yiwan"]').tap();
+  const dish = page.locator('.dish-card[data-dish-id="d1"]');
+  const opener = dish.getByRole('button', { name: 'Hot Tofu', exact: true });
+  const sheet = page.locator('#dishReviewsSheet');
+  const card = sheet.locator('.dish-reviews-card');
+  const cover = sheet.locator('.dish-gallery-cover').first();
+  const touch = await page.context().newCDPSession(page);
+  try {
+    for (const start of [cover, sheet.locator('.dish-sheet-topbar')]) {
+      await dish.locator('.dish-compact-note').tap();
+      await expect(start).toBeVisible();
+      await sheet.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      const { x, y, width, height } = await start.boundingBox();
+      const initialTop = (await card.boundingBox()).y;
+      const sendTouch = (type, delta = 0) => touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x + width / 2, y: y + height / 2 + delta }],
+      });
+
+      const release = async distance => {
+        await sendTouch('touchStart');
+        for (let delta = 12; delta <= distance; delta += 12) await sendTouch('touchMove', delta);
+        await expect.poll(async () => (await card.boundingBox()).y - initialTop).toBeCloseTo(distance, 0);
+        expect(await sheet.evaluate(el => Number(getComputedStyle(el, '::backdrop').opacity))).toBeLessThan(1);
+        await sendTouch('touchEnd');
+      };
+      await release(24);
+      await expect.poll(async () => (await card.boundingBox()).y).toBeCloseTo(initialTop, 0);
+      await expect(page.locator('#sharedGallery')).toBeHidden();
+
+      await sheet.evaluate(el => {
+        delete el.dataset.animatingOnRelease;
+        delete el.dataset.displayOnClose;
+        el.addEventListener('pointerup', () => {
+          el.dataset.animatingOnRelease = String(el.open && el.querySelector('.dish-reviews-card')
+            .getAnimations().some(animation => animation.playState === 'running'));
+        }, { once: true });
+        el.addEventListener('close', () => {
+          el.dataset.displayOnClose = getComputedStyle(el).display;
+        }, { once: true });
+      });
+      await release(156);
+      await expect(sheet).toHaveAttribute('data-animating-on-release', 'true');
+      await expect(sheet).toBeHidden();
+      await expect(sheet).toHaveAttribute('data-display-on-close', 'none');
+      await expect(opener).toBeFocused();
+    }
+  } finally {
+    await touch.detach();
+  }
+});
+
 for (const theme of ['light', 'dark']) {
   test(`${theme} Place Detail verifies populated, empty, no-photo fallback, and overflow menu states`, async ({ page }, info) => {
     const mobile = info.project.name === 'mobile-chromium';
@@ -145,8 +200,9 @@ for (const theme of ['light', 'dark']) {
     expect(dishThumb.x + dishThumb.width).toBeLessThanOrEqual(dishContent.x + 1);
     expect(dishThumb.width).toBeGreaterThanOrEqual(96);
 
-    // Dish Detail sheet opens photo-first with single-row 3-button bottom bar
-    await firstDishCard.locator('[data-action="open-dish-reviews"]').click();
+    const dishThumbTarget = firstDishCard.locator('.dish-thumb-wrap');
+    if (mobile) await dishThumbTarget.tap();
+    else await dishThumbTarget.click();
     const dishSheet = page.locator('#dishReviewsSheet');
     await expect(dishSheet).toBeVisible();
     await expect(dishSheet).toContainText('Rich numbing chili oil, silky tofu cubes.');
@@ -166,6 +222,7 @@ for (const theme of ['light', 'dark']) {
     ).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
     expect(sheetViolations).toEqual([]);
     await page.keyboard.press('Escape');
+    await expect(dishSheet).toBeHidden();
 
     // Reviews tab (>= 3 ratings): histogram + filter pills, written first + compact star-only, inline Edit on own card
     await detail.locator('#detail-tab-reviews').click();

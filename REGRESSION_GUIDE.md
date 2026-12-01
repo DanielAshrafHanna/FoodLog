@@ -423,7 +423,7 @@ Historical picker bug: both manual people fields have since been removed. The st
 
 | | |
 |--|--|
-| **Behavior** | Each approved editor stores ONE rating (`0.5–5`) and review (`notes`) per dish in `dish_ratings`. Compact dish rows show the name, **average** score + review count, then one named opinion clamped to two lines beside a small photo carousel. Full review timestamps remain in the review sheet. A visible **Add your review / Edit your review** action on every dish opens a review-only form attributed to the signed-in editor; the same action remains available in the full reviews sheet. Saving upserts only that editor's `dish_ratings` row and never changes dish metadata. Moving a review to Trash is explicit and recoverable. **Press and hold** a dish card with reviews (or right-click on desktop) remains an optional shortcut to the full review list. The dish edit form's **Your rating** / **Your review** fields remain compatible and also write only the current user's row. Dish metadata (name, photo, liked by) stays on the `dishes` row. The legacy `dishes.rating` / `dishes.notes` columns are no longer read or written by the app (left in place; backfilled into `dish_ratings` as `legacy@import`). |
+| **Behavior** | Each approved editor stores ONE rating (`0.5–5`) and review (`notes`) per dish in `dish_ratings`. Compact dish cards show the name, **average** score and review count, and one named opinion clamped to two lines beside a thumbnail. Tapping the card opens Dish Detail, where **Rate dish** or **Edit review** opens the review-only form for the signed-in editor. Saving upserts only that editor's `dish_ratings` row and preserves dish metadata. Moving a review to Trash is explicit and recoverable. The dish edit form's **Your rating** / **Your review** fields remain compatible and also write only the current user's row. Dish metadata (name, photo, liked by) stays on the `dishes` row. The legacy `dishes.rating` / `dishes.notes` columns are no longer read or written by the app (left in place; backfilled into `dish_ratings` as `legacy@import`). |
 | **Migration** | `supabase-migration-dish-ratings.sql` (public read; insert/update/delete gated to own email + `approved_users`; owner can update/delete any row). Embedded in `loadRemoteData()` as `dishes(..., dish_ratings(...))`. Realtime subscribes to `dish_ratings`. Requires running the SQL migration in Supabase before deploy. |
 | **Do not regress** | Reading/writing `dishes.rating` or `dishes.notes` for headline dish scores/reviews; letting a user write another user's dish rating row; hiding review creation behind dish metadata editing; rendering the full review list on the dish card (causes overlap/crowding); horizontal flex on `.dish-rating-row-head` that puts stars on the same line as names in narrow cards |
 
@@ -537,8 +537,14 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Confirm name-only capture, collapsed/expanded More details, draft restore, half-star ratings, camera/library photos, duplicates, edit/Trash, and Save & add another on desktop and phone. At 320px, Save dish and Save & add another span the footer, each at least 48px high; there is no footer dismissal.
 - Simulate device quota failure: selecting once and saving should upload directly. Simulate upload failure too: entry/review remain saved, preview stays selected, and Retry attaches the photo without duplicates.
 - Delay and invalidate the picker File after its first read: immediate Save must include the entire selected batch, with no stale IndexedDB items left after completion. Test per-ID write ordering and removal after pending writes.
-- Verify visible Add review / Edit your review and Add photos open their existing dialogs without More; retain long press and guest permissions. Use disposable fixtures and mocked remote responses only.
+- Verify Rate dish / Edit review and Add photos in Dish Detail open their contribution dialogs directly, with guest restrictions intact. Use disposable fixtures and mocked remote responses only.
 
+
+## Dish card tap and swipe dismissal
+
+- Tap a dish thumbnail, snippet or card padding to open Dish Detail. Activate the title with the keyboard. More opens its own menu, and dismissing Dish Detail returns focus to the title.
+- On a phone, drag down from the sheet header or from the body at scroll top, including the photo. The card follows the finger while the backdrop fades. A short drag returns to rest. A committed drag plays one exit and closes the dialog. Keep upward review scrolling and horizontal photo paging available.
+- [Place Detail browser tests](tests/place-detail-redesign.e2e.spec.js) cover card taps and use mobile Chromium touch input to verify short and committed drags, the backdrop, and focus return.
 
 ## Dish action menu and photo-only contribution
 

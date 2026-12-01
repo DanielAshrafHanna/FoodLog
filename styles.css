@@ -11189,7 +11189,7 @@ html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
   .search-clear:hover { color: var(--ink); background: var(--panel-soft); }
 }
 
-/* Scoped swipe-down handle zones keep sheet body scrolling completely native. */
+/* Keep touch dragging on handles separate from native scrolling. */
 .capture-choice-sheet[open] {
   grid-template-rows: auto auto minmax(0, 1fr);
 }
@@ -11198,11 +11198,14 @@ html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
 }
 dialog.sheet .sheet-handle,
 dialog.sheet .sheet-header,
+#dishReviewsSheet .dish-sheet-topbar,
+#dishReviewsSheet .dish-sheet-mini-header,
 .capture-choice-sheet > .sheet-handle,
 .capture-choice-sheet > .capture-choice-heading {
   touch-action: none;
 }
 dialog.sheet .sheet-handle,
+#dishReviewsSheet .dish-sheet-topbar,
 .capture-choice-sheet > .sheet-handle {
   cursor: grab;
 }
@@ -11211,9 +11214,24 @@ dialog.sheet .sheet-handle,
   user-select: none;
   -webkit-user-select: none;
 }
+:is(dialog.sheet, .capture-choice-sheet).is-sheet-dragging::backdrop {
+  transition-duration: 0s !important;
+  opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.85);
+}
+:is(dialog.sheet, .capture-choice-sheet).is-swipe-dismissing::backdrop {
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+:is(dialog.sheet, .capture-choice-sheet).is-swipe-closing,
+:is(dialog.sheet, .capture-choice-sheet).is-swipe-closing::backdrop {
+  transition: none !important;
+}
 @media (min-width: 981px) {
-  dialog.place-action-sheet .sheet-header {
+  dialog.place-action-sheet .sheet-header,
+  #dishReviewsSheet .dish-sheet-topbar,
+  #dishReviewsSheet .dish-sheet-mini-header {
     touch-action: auto;
+    cursor: auto;
   }
 }
 
@@ -13020,6 +13038,7 @@ html[data-overlay-input="keyboard"] .detail-tab-indicator {
   background: var(--panel);
   box-shadow: none;
   overflow: visible;
+  cursor: pointer;
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -13057,6 +13076,7 @@ html[data-overlay-input="keyboard"] .detail-tab-indicator {
   overflow-wrap: anywhere;
 }
 .dish-card-open {
+  position: static;
   display: inline;
   padding: 0;
   margin: 0;
@@ -13072,7 +13092,8 @@ html[data-overlay-input="keyboard"] .detail-tab-indicator {
   position: absolute;
   inset: 0;
   border-radius: 18px;
-  z-index: 1;
+  pointer-events: none;
+  z-index: 2;
 }
 .dish-card-open:focus-visible {
   outline: none;
@@ -13085,7 +13106,7 @@ html[data-overlay-input="keyboard"] .detail-tab-indicator {
   position: absolute;
   top: 4px;
   right: 4px;
-  z-index: 2;
+  z-index: 3;
   flex: none;
   width: 44px;
   height: 44px;
