@@ -15,12 +15,14 @@ import {
   withTimeout
 } from './lib/reliable-sync.js';
 import {
+  DISH_VERDICTS,
   FOODLOG_OWNER_EMAIL,
   RESTAURANT_PRICE_BANDS,
   activeRecords,
   applyGoogleMapsDetails,
   canManageContribution,
   createDebouncedIdRefresh,
+  dishVerdictLabel,
   findSimilarDishes,
   findSimilarLookupValues,
   findRestaurantDuplicates,
@@ -29,6 +31,7 @@ import {
   formValidationCopy,
   mapPinStatusHint,
   dishReviewDraftKey,
+  normalizeDishVerdict,
   orderReviewsForViewer,
   parseDishReviewDraft,
   parseGoogleMapsUrl,
@@ -474,6 +477,7 @@ const state = {
   lookupCatalog: readLookupCatalogCache(),
   lookupRegistryReady: false,
   additionalLocationsReady: null,
+  dishVerdictReady: null,
   lookupLocations: [],
   lookupCuisines: [],
   lookupPlaylists: readLocalCollection(canUseSupabase ? CLOUD_PLAYLIST_CACHE_KEY : PLAYLIST_STORAGE_KEY).filter(name => typeof name === "string" && name.trim()),
@@ -485,6 +489,7 @@ const state = {
   playlistFilter: "all",
   visitFilter: "all",
   wantToGoFilter: false,
+  needsDetailsFilter: false,
   managingPlaylistName: null,
   trashItems: [],
   localTrash: loadLocalTrash(),
@@ -663,7 +668,17 @@ const els = {
   restaurantList: document.querySelector("#restaurantList"),
   detailPanel: document.querySelector("#detailPanel"),
   quickAddButton: document.querySelector("#quickAddButton"),
+  mobileFloatingDock: document.querySelector("#mobileFloatingDock"),
+  mobileDockNav: document.querySelector("#mobileDockNav"),
+  mobileDockFeedButton: document.querySelector("#mobileDockFeedButton"),
+  mobileDockSavedButton: document.querySelector("#mobileDockSavedButton"),
+  mobileDockSavedCount: document.querySelector("#mobileDockSavedCount"),
   dockAddButton: document.querySelector("#dockAddButton"),
+  detailFab: document.querySelector("#detailFab"),
+  detailFabIcon: document.querySelector("#detailFabIcon"),
+  detailFabLabel: document.querySelector("#detailFabLabel"),
+  quickCardPhotoInput: document.querySelector("#quickCardPhotoInput"),
+  needsDetailsFilter: document.querySelector("#needsDetailsFilter"),
   appliedFilters: document.querySelector("#appliedFilters"),
   visitFilter: document.querySelector("#visitFilter"),
   wantToGoFilterButton: document.querySelector("#wantToGoFilterButton"),
@@ -753,6 +768,10 @@ const els = {
   dishDuplicateList: document.querySelector("#dishDuplicateList"),
   dishDuplicateOverride: document.querySelector("#dishDuplicateOverride"),
   dishRatingInput: document.querySelector("#dishRatingInput"),
+  dishVerdictInput: document.querySelector("#dishVerdictInput"),
+  dishVerdictPicker: document.querySelector("#dishVerdictPicker"),
+  dishDetailsVerdictInput: document.querySelector("#dishDetailsVerdictInput"),
+  dishDetailsVerdictPicker: document.querySelector("#dishDetailsVerdictPicker"),
   dishLikedByInput: document.querySelector("#dishLikedByInput"),
   dishPhotoInput: document.querySelector("#dishPhotoInput"),
   dishCameraInput: document.querySelector("#dishCameraInput"),
@@ -885,7 +904,7 @@ const els = {
 
 const initialUrlPlace = readPlaceFromUrl();
 state.selectedId = initialUrlPlace ?? activeRecords(state.data)[0]?.id ?? null;
-state.mobileDetailOpen = Boolean(initialUrlPlace);
+state.mobileDetailOpen = Boolean(initialUrlPlace) && window.innerWidth <= 980;
 loadFilterPrefs();
 
 function loadLocalData() {
@@ -1654,7 +1673,7 @@ function currentBrowseFilterKey({ includeSort = true } = {}) {
   return paintFingerprint([
     els.searchInput.value, els.locationFilter.value, els.cuisineFilter.value,
     els.priceFilter.value, els.ratingFilter.value, state.playlistFilter,
-    state.visitFilter, state.wantToGoFilter, includeSort ? state.sort : ""
+    state.visitFilter, state.wantToGoFilter, state.needsDetailsFilter, includeSort ? state.sort : ""
   ]);
 }
 
@@ -1843,6 +1862,7 @@ function saveFilterPrefs() {
       playlist: state.playlistFilter,
       visit: state.visitFilter,
       wantToGo: state.wantToGoFilter,
+      needsDetails: state.needsDetailsFilter,
       sort: state.sort,
       view: state.panelView
     })
@@ -1880,6 +1900,8 @@ function loadFilterPrefs() {
     if (prefs.playlist) state.playlistFilter = prefs.playlist;
     if (prefs.visit === "want" || prefs.visit === "been") state.visitFilter = prefs.visit;
     if (prefs.wantToGo === true) state.wantToGoFilter = true;
+    if (prefs.needsDetails === true) state.needsDetailsFilter = true;
+    if (els.needsDetailsFilter) els.needsDetailsFilter.checked = state.needsDetailsFilter;
     if (prefs.sort) state.sort = prefs.sort;
     if (requestedSurface) {
       state.panelView = state.activeSurface === "map" ? "map" : "list";
@@ -1908,6 +1930,7 @@ function activeFilterCount() {
   if (els.ratingFilter && els.ratingFilter.value && els.ratingFilter.value !== "0") count += 1;
   if (state.visitFilter && state.visitFilter !== "all") count += 1;
   if (state.wantToGoFilter) count += 1;
+  if (state.needsDetailsFilter) count += 1;
   return count;
 }
 
@@ -2683,6 +2706,8 @@ function closeDishReviewsSheet({restoreFocus = true} = {}) {
 }
 
 const dishPhotoPositions = new Map();
+const dishVerdictSeq = new Map();
+let skipDishSheetRebuildForId = null;
 
 function dishPhotoContributorName(photo) {
   const name = String(photo?.contributorName ?? "").trim();
@@ -2750,6 +2775,17 @@ function renderDishDetailSheet(dish) {
   const scorePill = avg !== null
     ? `<span class="dish-sheet-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong><span class="dish-score-count">(${count})</span></span>`
     : `<span class="dish-sheet-score-pill dish-sheet-score-pill--empty">No ratings</span>`;
+  const currentVerdict = normalizeDishVerdict(dish.verdict);
+  const verdictRowMarkup = canOpenMore
+    ? `<div class="dish-sheet-verdict-section">
+        <span class="dish-sheet-verdict-label" id="dishSheetVerdictLabel">Dish tag</span>
+        <div class="dish-sheet-verdict-bar" role="group" aria-labelledby="dishSheetVerdictLabel">
+          ${DISH_VERDICTS.map((item) => `<button type="button" class="verdict-choice verdict-choice--${item.value}${currentVerdict === item.value ? " is-selected" : ""}" data-action="quick-dish-verdict" data-dish-id="${dish.id}" data-verdict="${item.value}" aria-pressed="${currentVerdict === item.value}">${escapeHtml(item.label)}</button>`).join("")}
+        </div>
+      </div>`
+    : currentVerdict
+      ? `<div class="dish-sheet-verdict-readonly">${renderDishVerdictBadge(currentVerdict)}</div>`
+      : "";
 
   const scopeKey = `dish:${dish.id}`;
   const snapshotMarkup = renderRatingSnapshotMarkup({
@@ -2774,6 +2810,7 @@ function renderDishDetailSheet(dish) {
           <h2 id="dishReviewsTitle">${escapeHtml(dish.name)}</h2>
           ${scorePill}
         </div>
+        ${verdictRowMarkup}
       </div>
       ${likesMarkup ? `<div class="dish-detail-likes-wrap">${likesMarkup}</div>` : ""}
       ${snapshotMarkup ? `<div class="dish-sheet-snapshot-wrap">${snapshotMarkup}</div>` : ""}
@@ -3692,6 +3729,9 @@ function dishToRow(dish, restaurantId, photoPath = dish.photoPath ?? "") {
     photo_path: photoPath,
     updated_at: new Date().toISOString()
   };
+  if (state.dishVerdictReady !== false && dish.verdict !== undefined) {
+    row.verdict = normalizeDishVerdict(dish.verdict);
+  }
   const by = editorDisplayName();
   if (by) row.updated_by = by;
   return row;
@@ -3719,8 +3759,9 @@ function restaurantCollectionSelect(includeThumbs) {
     ? "dish_photos!dish_photos_dish_id_fkey(id,user_id,photo_path,thumb_path,contributor_name,created_at)"
     : "dish_photos!dish_photos_dish_id_fkey(id,user_id,photo_path,contributor_name,created_at)";
   const dishThumb = includeThumbs ? ",thumb_path" : "";
+  const dishVerdict = state.dishVerdictReady !== false ? ",verdict" : "";
   const branches = state.additionalLocationsReady !== false ? ",additional_locations" : "";
-  return `id,user_id,name,location,cuisine,${state.lookupRegistryReady ? "location_id,cuisine_id," : ""}playlist,playlists,price,rating,maps${branches},notes,visited,cover_photo_id,updated_at,updated_by,deleted_at,restaurant_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at),${restaurantPhotos},dishes(id,user_id,name,rating,liked_by,notes,photo_path${dishThumb},cover_photo_id,updated_at,updated_by,deleted_at,${dishPhotos},dish_photo_removals(dish_id,photo_path,user_id,deleted_at,deleted_by),dish_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at))`;
+  return `id,user_id,name,location,cuisine,${state.lookupRegistryReady ? "location_id,cuisine_id," : ""}playlist,playlists,price,rating,maps${branches},notes,visited,cover_photo_id,updated_at,updated_by,deleted_at,restaurant_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at),${restaurantPhotos},dishes(id,user_id,name${dishVerdict},rating,liked_by,notes,photo_path${dishThumb},cover_photo_id,updated_at,updated_by,deleted_at,${dishPhotos},dish_photo_removals(dish_id,photo_path,user_id,deleted_at,deleted_by),dish_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at))`;
 }
 
 function publicPhotoUrl(path) {
@@ -3788,6 +3829,7 @@ function parseRemoteRestaurants(data, myWantIds, wantTotals) {
           id: dish.id,
           userId: dish.user_id ?? "",
           name: dish.name,
+          verdict: normalizeDishVerdict(dish.verdict),
           coverPhotoId: dish.cover_photo_id,
           photoRemovals: (dish.dish_photo_removals ?? []).map((row) => ({
             photoPath: row.photo_path,
@@ -3853,8 +3895,13 @@ async function fetchRestaurantCollection(restaurantIds = null, signal = null) {
   };
   let result = await fetchCollection(includeThumbs);
   const missingLocations = () => isMissingColumnError(result.error, "additional_locations");
+  const missingVerdict = () => isMissingColumnError(result.error, "verdict");
   if (missingLocations()) {
     state.additionalLocationsReady = false;
+    result = await fetchCollection(includeThumbs);
+  }
+  if (missingVerdict()) {
+    state.dishVerdictReady = false;
     result = await fetchCollection(includeThumbs);
   }
   if (includeThumbs && isMissingColumnError(result.error)) {
@@ -3864,8 +3911,13 @@ async function fetchRestaurantCollection(restaurantIds = null, signal = null) {
       state.additionalLocationsReady = false;
       result = await fetchCollection(false);
     }
+    if (missingVerdict()) {
+      state.dishVerdictReady = false;
+      result = await fetchCollection(false);
+    }
   }
   if (!result.error && state.additionalLocationsReady !== false) state.additionalLocationsReady = true;
+  if (!result.error && state.dishVerdictReady !== false) state.dishVerdictReady = true;
   // Keep known reactions while optional fresh Likes load after the collection paints.
   for (const place of result.data ?? []) for (const dish of place.dishes ?? []) {
     dish.accountLikes = activeDishLikes(dishById(dish.id));
@@ -4122,9 +4174,24 @@ function queueReliableSave(operation) {
 
 async function executeReliableSave(operation) {
   if (operation.kind === 'dish-details') {
-    const { data, error } = await withTimeout(client.from('dishes').update(operation.payload)
+    let payload = operation.payload;
+    let { data, error } = await withTimeout(client.from('dishes').update(payload)
       .eq('id', operation.entityId).eq('restaurant_id', operation.restaurantId).is('deleted_at', null).select('id').single(),
     15000, 'The details could not sync yet. Reconnect and retry.');
+    if (error && payload?.verdict !== undefined && isMissingColumnError(error, 'verdict')) {
+      state.dishVerdictReady = false;
+      const { verdict: _ignored, ...fallbackPayload } = payload;
+      const hasSubstantiveFields = Object.keys(fallbackPayload).some((key) => key !== 'updated_at' && key !== 'updated_by');
+      if (hasSubstantiveFields) {
+        ({ data, error } = await withTimeout(client.from('dishes').update(fallbackPayload)
+          .eq('id', operation.entityId).eq('restaurant_id', operation.restaurantId).is('deleted_at', null).select('id').single(),
+        15000, 'The details could not sync yet. Reconnect and retry.'));
+      } else {
+        throw Object.assign(new Error('Dish tags need the latest database update before saving online.'), {
+          code: 'FOODLOG_VERDICT_COLUMN_MISSING'
+        });
+      }
+    }
     if (error) throw error;
     return data.id;
   }
@@ -4272,11 +4339,13 @@ function filteredRestaurants() {
       (playlist === "__none__" ? playlistsValue.length === 0 : playlistsValue.includes(playlist));
     const visitMatch = state.visitFilter === "all" || restaurantVisitStatus(restaurant) === state.visitFilter;
     const wantToGoMatch = !state.wantToGoFilter || !isWantToGoVisible() || isWantToGo(restaurant);
+    const needsDetailsMatch = !state.needsDetailsFilter || restaurantNeedsDetails(restaurant) || !restaurantPrimaryMedia(restaurant);
     return (
       (!query || searchText.includes(query)) &&
       playlistMatch &&
       visitMatch &&
       wantToGoMatch &&
+      needsDetailsMatch &&
       (location === "all" || locations.some(entry => sameLookupValue(entry.location, location, catalogs.location))) &&
       (cuisine === "all" || sameLookupValue(restaurant.cuisine, cuisine, catalogs.cuisine)) &&
       (price === "all" || restaurant.price === price) &&
@@ -4468,6 +4537,8 @@ function clearNarrowingBrowseFilters() {
   els.ratingFilter.value = "0";
   state.visitFilter = "all";
   state.wantToGoFilter = false;
+  state.needsDetailsFilter = false;
+  if (els.needsDetailsFilter) els.needsDetailsFilter.checked = false;
 }
 
 function updatePlaylistManageControls() {
@@ -4856,22 +4927,40 @@ function renderVisitFilter() {
 
 function renderWantToGoFilter() {
   const button = els.wantToGoFilterButton;
-  if (!button) return;
   const pending = isAccessPending();
   const visible = isWantToGoVisible() || pending;
-  button.hidden = !visible;
-  button.disabled = pending;
-  button.setAttribute('aria-busy', String(pending));
-  if (!visible) {
-    button.classList.remove("active");
-    button.setAttribute("aria-pressed", "false");
-    return;
-  }
   const count = pending || state.loading ? '–' : wantToGoCount();
-  const isActive = Boolean(state.wantToGoFilter);
-  button.classList.toggle("active", isActive);
-  button.setAttribute("aria-pressed", String(isActive));
-  button.innerHTML = `<svg class="visit-chip-icon" viewBox="0 0 24 24" fill="${isActive ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">${count}</span>`;
+  const isActive = Boolean(state.wantToGoFilter) && visible;
+  if (button) {
+    button.hidden = !visible;
+    button.disabled = pending;
+    button.setAttribute('aria-busy', String(pending));
+    if (!visible) {
+      button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
+    } else {
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+      button.innerHTML = `<svg class="visit-chip-icon" viewBox="0 0 24 24" fill="${isActive ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">${count}</span>`;
+    }
+  }
+  if (els.mobileDockNav) {
+    els.mobileDockNav.hidden = !visible;
+  }
+  if (els.mobileDockFeedButton) {
+    const feedActive = !isActive;
+    els.mobileDockFeedButton.classList.toggle("active", feedActive);
+    els.mobileDockFeedButton.setAttribute("aria-pressed", String(feedActive));
+  }
+  if (els.mobileDockSavedButton) {
+    els.mobileDockSavedButton.disabled = pending;
+    els.mobileDockSavedButton.setAttribute('aria-busy', String(pending));
+    els.mobileDockSavedButton.classList.toggle("active", isActive);
+    els.mobileDockSavedButton.setAttribute("aria-pressed", String(isActive));
+  }
+  if (els.mobileDockSavedCount) {
+    els.mobileDockSavedCount.textContent = String(count);
+  }
 }
 
 function appliedFilterChips() {
@@ -4917,6 +5006,9 @@ function appliedFilterChips() {
   if (state.wantToGoFilter && isWantToGoVisible()) {
     chips.push({ key: "wantgo", label: "Bookmarks", clearLabel: "Remove Bookmarks filter" });
   }
+  if (state.needsDetailsFilter) {
+    chips.push({ key: "needsDetails", label: "Needs details", clearLabel: "Remove Needs details filter" });
+  }
   return chips;
 }
 
@@ -4932,6 +5024,10 @@ function clearAppliedFilter(key) {
   if (key === "rating") els.ratingFilter.value = "0";
   if (key === "visit") state.visitFilter = "all";
   if (key === "wantgo") state.wantToGoFilter = false;
+  if (key === "needsDetails") {
+    state.needsDetailsFilter = false;
+    if (els.needsDetailsFilter) els.needsDetailsFilter.checked = false;
+  }
   saveFilterPrefs();
   render();
 }
@@ -5849,51 +5945,44 @@ function matchedDishHint(restaurant) {
 }
 
 function restaurantRowInnerHtml(restaurant) {
+  const locations = restaurantLocations(restaurant);
+  const primaryArea = locations[0]?.location || String(restaurant.location ?? "").trim();
+  const branchExtra = locations.length > 1 ? locations.length - 1 : 0;
+  const cuisineTags = String(restaurant.cuisine ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  const priceLabel = restaurantPriceLabel(restaurant.price);
+  const primaryMetaSegments = [
+    primaryArea ? escapeHtml(primaryArea) : "",
+    cuisineTags[0] ? escapeHtml(cuisineTags[0]) : ""
+  ].filter(Boolean);
+  const priceMarkup = priceLabel ? `<span class="pill price"><span class="pill-label">${escapeHtml(priceLabel)}</span></span>` : "";
+  const avg = averageRating(restaurant);
+  const count = restaurantRatings(restaurant).length;
   return `
-          ${restaurantTicketMedia(restaurant)}
+          ${restaurantTicketMedia(restaurant, { avg, count })}
           <div class="restaurant-main">
             <div class="restaurant-row-heading">
-            <div class="restaurant-name-line">
-              ${isWantToGo(restaurant) ? wantToGoMarkHtml() : ""}
-              <h3>${escapeHtml(restaurant.name)}</h3>
-              ${visitStatusMarkup(restaurant)}
-              ${restaurantNeedsDetails(restaurant) ? '<span class="needs-details-badge">Needs details</span>' : ""}
-              ${restaurant.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
-            </div>
-          <div class="restaurant-row-end">
-            ${(() => {
-            const avg = averageRating(restaurant);
-            const count = restaurantRatings(restaurant).length;
-            if (avg === null) {
-              return `<div class="rating-badge rating-badge--none" aria-label="No rating yet">
-            <span class="rating-badge-value">–</span>
-            <span class="rating-badge-sub">Not rated</span>
-          </div>`;
-            }
-            return `<div class="rating-badge" aria-label="Average rating ${formatRating(avg)} out of 5 from ${count} ${count === 1 ? "person" : "people"}">
-            <span class="rating-badge-star" aria-hidden="true">★</span>
-            <span class="rating-badge-value">${formatRating(avg)}</span>
-            <span class="rating-badge-scale" aria-hidden="true">/ 5</span>
-            <span class="rating-badge-sub" aria-hidden="true">${count} ${count === 1 ? "rating" : "ratings"}</span>
-          </div>`;
-          })()}
-          </div>
+              <div class="restaurant-name-line">
+                ${isWantToGo(restaurant) ? wantToGoMarkHtml() : ""}
+                <h3>${escapeHtml(restaurant.name)}</h3>
+                ${branchExtra ? `<span class="restaurant-branch-pill" aria-label="${locations.length} locations">+${branchExtra}</span>` : ""}
+                ${restaurantNeedsDetails(restaurant) ? '<span class="needs-details-badge">Needs details</span>' : ""}
+                ${restaurant.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
+              </div>
+              <div class="restaurant-row-end">
+                ${avg === null
+                  ? `<div class="rating-badge rating-badge--none" aria-label="No rating yet"><span class="rating-badge-value">–</span><span class="rating-badge-sub">Not rated</span></div>`
+                  : `<div class="rating-badge" aria-label="Average rating ${formatRating(avg)} out of 5 from ${count} ${count === 1 ? "person" : "people"}"><span class="rating-badge-star" aria-hidden="true">★</span><span class="rating-badge-value">${formatRating(avg)}</span><span class="rating-badge-scale" aria-hidden="true">/ 5</span><span class="rating-badge-sub" aria-hidden="true">${count} ${count === 1 ? "rating" : "ratings"}</span></div>`}
+              </div>
             </div>
             ${matchedDishHint(restaurant)}
-            <div class="meta-row">
-              ${metaPill("location", restaurantLocationSummary(restaurant))}
-              ${metaPill("cuisine", restaurant.cuisine)}
-            </div>
-            <div class="meta-row meta-row--collection">
-              ${restaurantPricePill(restaurant.price)}
-              ${activeRecords(restaurant.dishes ?? []).length ? metaPill("dishes", `${activeRecords(restaurant.dishes ?? []).length} dish${activeRecords(restaurant.dishes ?? []).length === 1 ? "" : "es"}`) : ""}
-              ${[...(restaurant.playlists ?? [])].sort((a, b) => a.localeCompare(b)).map((name) => metaPill("playlist", name)).join("")}
+            <div class="restaurant-card-meta-line">
+              ${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}
             </div>
           </div>`;
 }
 
 function rowFingerprint(restaurant) {
-  return els.searchInput.value.trim().toLowerCase() + "|" + restaurantRowFingerprint(restaurant, {
+  return els.searchInput.value.trim().toLowerCase() + "|" + (state.canEdit || !canUseSupabase ? "1" : "0") + "|" + (isWantToGoVisible() ? "1" : "0") + "|" + restaurantRowFingerprint(restaurant, {
     visitStatus: restaurantVisitStatus(restaurant),
     wantToGo: isWantToGo(restaurant),
     rating: averageRating(restaurant),
@@ -5918,14 +6007,38 @@ function updateListSelection() {
   });
 }
 
-function restaurantTicketMedia(restaurant) {
+function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), count = restaurantRatings(restaurant).length } = {}) {
   const media = restaurantPrimaryMedia(restaurant);
+  const canQuickPhoto = state.canEdit || !canUseSupabase;
+  const bookmarked = isWantToGo(restaurant);
+  const showBookmark = isWantToGoVisible();
+  const isVisited = restaurantVisitStatus(restaurant) === "been";
+  const visitOverlay = `<span class="card-media-pill card-media-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? '<span class="card-visit-check" aria-hidden="true">✓</span> Visited' : "Not visited"}</span>`;
+  const bookmarkOverlay = showBookmark
+    ? `<button type="button" class="card-media-bookmark${bookmarked ? " is-active" : ""}" data-action="card-toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? `Remove ${escapeHtml(restaurant.name)} from Bookmarks` : `Bookmark ${escapeHtml(restaurant.name)}`}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="${bookmarked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>`
+    : "";
+  const ratingOverlay = avg !== null
+    ? `<span class="card-media-pill card-media-rating" aria-hidden="true"><span class="card-rating-star">★</span> ${formatRating(avg)}</span>`
+    : "";
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
-    return `<div class="restaurant-ticket-media"><img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360" loading="lazy" decoding="async" /></div>`;
+    return `<div class="restaurant-ticket-media">
+      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360" loading="lazy" decoding="async" />
+      <div class="card-media-scrim" aria-hidden="true"></div>
+      <div class="card-media-top">${visitOverlay}${bookmarkOverlay}</div>
+      ${ratingOverlay ? `<div class="card-media-bottom">${ratingOverlay}</div>` : ""}
+    </div>`;
   }
-  const initials = restaurantInitials(restaurant);
-  return `<div class="restaurant-ticket-media restaurant-ticket-placeholder" aria-hidden="true">${escapeHtml(initials)}</div>`;
+  return `<div class="restaurant-ticket-media restaurant-ticket-media--empty">
+    <div class="restaurant-ticket-placeholder" aria-hidden="true">
+      <span class="placeholder-utensil-badge">${dishPlaceholderIcon}</span>
+    </div>
+    <div class="card-media-top">${visitOverlay}${bookmarkOverlay}</div>
+    ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">+ Add photo</button>` : ""}
+    ${ratingOverlay ? `<div class="card-media-bottom">${ratingOverlay}</div>` : ""}
+  </div>`;
 }
 
 function restaurantPrimaryMedia(restaurant) {
@@ -6356,8 +6469,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   const detailHeroMedia = primaryMedia
     ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" decoding="async" />`
     : `<div class="detail-hero-placeholder">
-        <div class="detail-hero-fallback-badge" aria-hidden="true">${cameraFallbackIcon}</div>
-        <span class="detail-hero-fallback-initials" aria-hidden="true">${escapeHtml(restaurantInitials(restaurant))}</span>
+        <div class="detail-hero-fallback-badge" aria-hidden="true">${dishPlaceholderIcon}</div>
         <p class="detail-hero-fallback-label">${canContribute ? "No cover photo yet" : escapeHtml(restaurant.name)}</p>
         ${canContribute ? `<button class="detail-hero-add-photo" type="button" data-action="add-cover-photo">+ Add cover photo</button>` : ""}
       </div>`;
@@ -6442,8 +6554,14 @@ function renderDetail({ preserveScroll = false } = {}) {
     : "";
 
   const sectionView = detailSectionState();
-  const hasTopRatedDishes = activeDishes.length >= 3 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
-  const currentDishFilter = hasTopRatedDishes && sectionView?.dishFilter === "top" ? "top" : "all";
+  const hasMustOrderDishes = activeDishes.some((dish) => normalizeDishVerdict(dish.verdict) === "must_order");
+  const hasTopRatedDishes = activeDishes.length >= 2 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
+  const showDishToolbar = hasMustOrderDishes || hasTopRatedDishes;
+  const requestedDishFilter = sectionView?.dishFilter ?? "all";
+  const currentDishFilter =
+    requestedDishFilter === "must_order" && hasMustOrderDishes ? "must_order"
+      : requestedDishFilter === "top" && hasTopRatedDishes ? "top"
+        : "all";
   if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
   const visibleDishes = filterDetailDishes(activeDishes, currentDishFilter);
 
@@ -6499,12 +6617,12 @@ function renderDetail({ preserveScroll = false } = {}) {
     </nav>
     <section class="detail-dishes-view" id="detail-dishes-panel" role="tabpanel" aria-labelledby="detail-tab-dishes" tabindex="0">
     ${pendingSyncNotice}
-    ${hasTopRatedDishes ? `<div class="dishes-toolbar">
+    ${showDishToolbar ? `<div class="dishes-toolbar">
       <div class="dishes-filter-pills" role="group" aria-label="Filter dishes">
         <button type="button" class="dishes-filter-pill${currentDishFilter === 'all' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="all" aria-pressed="${currentDishFilter === 'all'}">All</button>
-        <button type="button" class="dishes-filter-pill${currentDishFilter === 'top' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="top" aria-pressed="${currentDishFilter === 'top'}">Top rated</button>
+        ${hasMustOrderDishes ? `<button type="button" class="dishes-filter-pill${currentDishFilter === 'must_order' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="must_order" aria-pressed="${currentDishFilter === 'must_order'}"><svg class="dishes-filter-icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.7 2.4c.5 2.7-.8 4.4-2.1 5.8-1.4 1.5-2.6 2.9-2.6 5.4a4 4 0 0 0 8 0c0-1.9-.9-3.6-2-4.8-.1 1.3-.8 2.2-1.7 2.6.6-2.1 1.6-4.7.4-9Z"/></svg><span>Must order</span></button>` : ""}
+        ${hasTopRatedDishes ? `<button type="button" class="dishes-filter-pill${currentDishFilter === 'top' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="top" aria-pressed="${currentDishFilter === 'top'}"><span class="dishes-filter-star" aria-hidden="true">★</span><span>Top rated</span></button>` : ""}
       </div>
-      ${canContribute ? `<button class="dishes-inline-add" type="button" data-action="add-dish">+ Add</button>` : ""}
     </div>` : ""}
 
     <div class="dish-grid">
@@ -6549,7 +6667,13 @@ function renderDetail({ preserveScroll = false } = {}) {
   if (restaurantReviewsActive()) { restaurantReviewsId = restaurant.id; renderRestaurantReviewsSheet(); }
   if (els.dishReviewsSheet?.open && dishReviewsDishId) {
     const activeDish = dishById(dishReviewsDishId);
-    if (activeDish) renderDishDetailSheet(activeDish);
+    if (activeDish) {
+      if (skipDishSheetRebuildForId === activeDish.id) {
+        syncDishSheetVerdictButtons(activeDish.id, activeDish.verdict);
+      } else {
+        renderDishDetailSheet(activeDish);
+      }
+    }
     else closeDishReviewsSheet({ restoreFocus: false });
   }
   restoreDetailViewState(restaurant.id, { useAnchor: !preserveScroll });
@@ -6813,7 +6937,17 @@ dishLikesPopover.addEventListener('toggle', event => {
   }
 });
 
+function renderDishVerdictBadge(verdict) {
+  const key = normalizeDishVerdict(verdict);
+  const label = dishVerdictLabel(key);
+  if (!key || !label) return "";
+  return `<span class="dish-verdict-badge dish-verdict-badge--${key}">${escapeHtml(label)}</span>`;
+}
+
 function filterDetailDishes(dishes, filter) {
+  if (filter === "must_order") {
+    return dishes.filter((dish) => normalizeDishVerdict(dish.verdict) === "must_order");
+  }
   if (filter !== "top") return dishes;
   return dishes
     .map((dish, index) => ({
@@ -6843,6 +6977,7 @@ function renderDish(dish) {
   const leadReview = ratings.find((rating) => rating.notes?.trim()) ?? ratings[0] ?? null;
   const snippetText = leadReview?.notes?.trim() ?? "";
   const leadAuthor = leadReview ? ratingLabelFor(leadReview) : "";
+  const verdictMarkup = renderDishVerdictBadge(dish.verdict);
   const thumbMarkup = firstPhoto
     ? `<div class="dish-thumb-wrap">
         <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="112px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="224" height="224" />
@@ -6866,6 +7001,7 @@ function renderDish(dish) {
           ${avg !== null
             ? `<span class="dish-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong>${count > 1 ? `<span class="dish-score-count">(${count})</span>` : ""}</span>`
             : `<span class="dish-unrated-label">${canReview ? "Tap to rate" : "Not rated yet"}</span>`}
+          ${verdictMarkup}
           ${leadAuthor ? `<span class="dish-author-meta">${escapeHtml(leadAuthor)}</span>` : ""}
           ${likesCount > 0 ? `<span class="dish-likes-meta" aria-label="${likesCount} ${likesCount === 1 ? "like" : "likes"}">♥ ${likesCount}</span>` : ""}
         </div>
@@ -6965,6 +7101,7 @@ function render() {
       state.playlistFilter,
       state.visitFilter,
       state.wantToGoFilter,
+      state.needsDetailsFilter,
       state.canEdit,
       isAccessPending(),
       state.loading,
@@ -6998,6 +7135,9 @@ function render() {
       state.playlistFilter,
       state.visitFilter,
       state.wantToGoFilter,
+      state.needsDetailsFilter,
+      state.canEdit,
+      isWantToGoVisible(),
       restaurants.map((restaurant) => restaurant.id).join(),
       restaurants.map((restaurant) => restaurantRowFingerprint(restaurant, {
         visitStatus: restaurantVisitStatus(restaurant),
@@ -7035,8 +7175,11 @@ function render() {
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
   const showMobileCreate = window.innerWidth <= 980 && !focusedMobileDetail && (state.canEdit || !canUseSupabase || isAccessPending());
+  const showMobileDock = window.innerWidth <= 980 && !focusedMobileDetail && (showMobileCreate || isWantToGoVisible() || isAccessPending());
   if (els.dockAddButton) els.dockAddButton.hidden = !showMobileCreate;
-  document.body.classList.toggle("has-mobile-create", showMobileCreate);
+  if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = !showMobileDock;
+  document.body.classList.toggle("has-mobile-create", showMobileDock);
+  updateDetailFab();
   setMobileDetailUnderlay(focusedMobileDetail);
   if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
   const showHero = showPlaces && !focusedMobileDetail && !state.loading && (!canUseSupabase || state.remoteReady) && activeRecords(state.data).length === 0;
@@ -8109,9 +8252,134 @@ function dishDraftKey() {
   return `${DISH_DRAFT_PREFIX}${currentRestaurant()?.id ?? "unknown"}`;
 }
 
+function setVerdictPickerValue(picker, input, value) {
+  const normalized = normalizeDishVerdict(value);
+  if (input) input.value = normalized;
+  if (!picker) return;
+  picker.querySelectorAll("[data-verdict-choice]").forEach((button) => {
+    const selected = button.dataset.verdictChoice === normalized;
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+function bindVerdictPicker(picker, input, onChange = null) {
+  picker?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-verdict-choice]");
+    if (!button || button.disabled) return;
+    const choice = normalizeDishVerdict(button.dataset.verdictChoice);
+    const current = normalizeDishVerdict(input?.value);
+    const next = current === choice ? "" : choice;
+    setVerdictPickerValue(picker, input, next);
+    onChange?.(next);
+  });
+}
+
+function syncDishSheetVerdictButtons(dishId, verdict) {
+  if (!els.dishReviewsBody) return;
+  const bar = els.dishReviewsBody.querySelector(".dish-sheet-verdict-bar");
+  if (!bar) return;
+  const normalized = normalizeDishVerdict(verdict);
+  bar.querySelectorAll(`[data-action="quick-dish-verdict"][data-dish-id="${dishId}"]`).forEach((btn) => {
+    const selected = normalizeDishVerdict(btn.dataset.verdict) === normalized;
+    btn.classList.toggle("is-selected", selected);
+    btn.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+async function quickUpdateDishVerdict(dishId, choice) {
+  if (!requireEditor()) return;
+  const dish = dishById(dishId);
+  const restaurant = currentRestaurant();
+  if (!dish || !restaurant || !canManageDish(dish)) return;
+  const remoteActive = Boolean(canUseSupabase && client && state.session && state.canEdit);
+  if (remoteActive && !state.dishVerdictReady) {
+    showToast("Dish tags need the latest database update before saving online.");
+    return;
+  }
+  const normalizedChoice = normalizeDishVerdict(choice);
+  const previous = normalizeDishVerdict(dish.verdict);
+  const next = previous === normalizedChoice ? "" : normalizedChoice;
+  const seq = (dishVerdictSeq.get(dish.id) ?? 0) + 1;
+  dishVerdictSeq.set(dish.id, seq);
+
+  dish.verdict = next;
+  dish.updatedAt = Date.now();
+  restaurant.updatedAt = Date.now();
+  saveLocalData();
+  syncDishSheetVerdictButtons(dish.id, next);
+  skipDishSheetRebuildForId = dish.id;
+  try {
+    render();
+  } finally {
+    skipDishSheetRebuildForId = null;
+  }
+  const label = dishVerdictLabel(next);
+  if (!remoteActive) {
+    showToast(label ? `Tagged as ${label}` : "Dish tag cleared");
+    return;
+  }
+
+  const bar = els.dishReviewsBody?.querySelector(".dish-sheet-verdict-bar");
+  if (bar) bar.setAttribute("aria-busy", "true");
+  let operation = null;
+  try {
+    const payload = {
+      verdict: next,
+      updated_at: new Date().toISOString(),
+      updated_by: editorDisplayName()
+    };
+    operation = queueReliableSave({
+      kind: "dish-details",
+      restaurantId: restaurant.id,
+      entityId: dish.id,
+      payload,
+      create: false
+    });
+    if (!navigator.onLine) {
+      if (dishVerdictSeq.get(dish.id) === seq) {
+        showToast("Saved offline — will sync when connected.");
+      }
+      return;
+    }
+    if (operation) {
+      await executeReliableSave(operation);
+      acknowledgeReliableSave(operation);
+    }
+    if (dishVerdictSeq.get(dish.id) === seq) {
+      showToast(label ? `Tagged as ${label}` : "Dish tag cleared");
+    }
+  } catch (error) {
+    console.warn("Could not sync dish verdict", error);
+    if (error?.code === "FOODLOG_VERDICT_COLUMN_MISSING" || isMissingColumnError(error, "verdict")) {
+      state.dishVerdictReady = false;
+      if (operation) acknowledgeReliableSave(operation);
+      if (dishVerdictSeq.get(dish.id) === seq) {
+        dish.verdict = previous;
+        saveLocalData();
+        syncDishSheetVerdictButtons(dish.id, previous);
+        skipDishSheetRebuildForId = dish.id;
+        try {
+          render();
+        } finally {
+          skipDishSheetRebuildForId = null;
+        }
+        showToast("Dish tags need the latest database update before saving online.");
+      }
+    } else if (dishVerdictSeq.get(dish.id) === seq) {
+      showToast("Could not sync dish tag yet — saved to retry.");
+    }
+  } finally {
+    if (bar && dishVerdictSeq.get(dish.id) === seq) {
+      bar.removeAttribute("aria-busy");
+    }
+  }
+}
+
 function dishDraftPayload() {
   return {
     name: els.dishNameInput.value,
+    verdict: normalizeDishVerdict(els.dishVerdictInput?.value),
     rating: els.dishRatingInput.value,
     likedBy: splitPeople(els.dishLikedByInput.value),
     notes: els.dishNotesInput.value,
@@ -8125,6 +8393,7 @@ function saveDishDraft() {
   const draft = dishDraftPayload();
   const hasContent = Boolean(
     draft.name.trim() ||
+    draft.verdict ||
     draft.rating !== "none" ||
     draft.likedBy.length ||
     draft.notes.trim() ||
@@ -8199,6 +8468,7 @@ function resetDishFields({ keepStatus = false } = {}) {
   clearPhotoQueue(dishPhotoQueue);
   state.editingDishId = null;
   els.dishNameInput.value = "";
+  setVerdictPickerValue(els.dishVerdictPicker, els.dishVerdictInput, "");
   setDishRatingValue(null);
   els.dishLikedByInput.value = "";
   els.dishNotesInput.value = "";
@@ -8226,6 +8496,7 @@ function openDishDetails(dishId, opener = document.activeElement) {
   const form = document.querySelector('#dishDetailsForm');
   form.reset();
   document.querySelector('#dishDetailsName').value = dish.name;
+  setVerdictPickerValue(els.dishDetailsVerdictPicker, els.dishDetailsVerdictInput, dish.verdict ?? "");
   document.querySelector('#dishDetailsContext').textContent = currentRestaurant()?.name ?? '';
   document.querySelector('#dishDetailsDuplicate').hidden = true;
   clearFormValidation(form, document.querySelector('#dishDetailsError'));
@@ -8259,13 +8530,20 @@ async function saveDishDetails(event) {
       document.querySelector('#dishDetailsDuplicate').hidden = !matches.length;
       document.querySelector('#dishDetailsDuplicateText').textContent = `Similar dish: ${matches.map(item => item.dish.name).join(', ')}. Keep its name or confirm this is separate.`;
       if (matches.length && !document.querySelector('#dishDetailsSeparate').checked) throw new Error('Check the similar dish before saving.');
-      const payload = { name, updated_at: new Date().toISOString(), updated_by: editorDisplayName() };
+      const verdict = normalizeDishVerdict(els.dishDetailsVerdictInput?.value);
+      const verdictChanged = verdict !== normalizeDishVerdict(dish.verdict);
+      const payload = {
+        name,
+        ...(verdictChanged && state.dishVerdictReady !== false ? { verdict } : {}),
+        updated_at: new Date().toISOString(),
+        updated_by: editorDisplayName()
+      };
       const operation = queueReliableSave({ kind: 'dish-details', restaurantId: restaurant.id, entityId: dish.id, payload, create: false });
       if (operation && navigator.onLine) {
         await executeReliableSave(operation);
         acknowledgeReliableSave(operation);
       }
-      Object.assign(dishById(dish.id) ?? dish, { name, updatedAt: Date.now(), ...(operation && !navigator.onLine ? { pendingSync: true } : {}) });
+      Object.assign(dishById(dish.id) ?? dish, { name, verdict, updatedAt: Date.now(), ...(operation && !navigator.onLine ? { pendingSync: true } : {}) });
       restaurant.updatedAt = Date.now();
       recordLocalActivity('edit', 'dish', dish.id, { restaurantId: restaurant.id });
       saveLocalData();
@@ -8307,6 +8585,7 @@ function openDishModal(id = null, { fresh = false } = {}) {
   els.dishModalEyebrow.hidden = false;
   els.saveDishAndAnotherButton.hidden = Boolean(dish);
   els.dishNameInput.value = dish?.name ?? draft?.name ?? "";
+  setVerdictPickerValue(els.dishVerdictPicker, els.dishVerdictInput, dish ? dish.verdict : draft?.verdict ?? "");
   setDishRatingValue(
     dish
       ? myDishRatingFor(dish)
@@ -8465,6 +8744,7 @@ async function saveDish(event) {
   }
   const payload = {
     name: els.dishNameInput.value.trim(),
+    verdict: normalizeDishVerdict(els.dishVerdictInput?.value),
     likedBy: splitPeople(els.dishLikedByInput.value),
     photo: state.pendingPhoto,
     photoPath: existing?.photoPath ?? ""
@@ -8611,10 +8891,10 @@ async function saveDish(event) {
   }
 }
 
-async function addRestaurantPhotos(files) {
+async function addRestaurantPhotos(files, targetRestaurantId = null) {
   if (!files.length || !requireEditor()) return;
 
-  const restaurant = currentRestaurant();
+  const restaurant = targetRestaurantId ? restaurantById(targetRestaurantId) : currentRestaurant();
   if (!restaurant) return;
 
   try {
@@ -10627,6 +10907,7 @@ function updateFilterResultAction(count) {
 // Filter bottom sheet.
 function openFilterSheet() {
   if (els.sortFilter) els.sortFilter.value = state.sort;
+  if (els.needsDetailsFilter) els.needsDetailsFilter.checked = Boolean(state.needsDetailsFilter);
   // Active advanced choices stay visible when returning from saved/deep-linked filters.
   document.querySelector('#filterRefinements').open = els.ratingFilter.value !== '0' || state.sort !== 'recent';
   updateFilterResultAction(filteredRestaurants().length);
@@ -10657,6 +10938,146 @@ bindSheetSwipe(els.dishReviewsSheet, {
   enabled: () => window.innerWidth <= 980,
   onDismiss: () => closeDishReviewsSheet()
 });
+bindSheetSwipe(els.restaurantModal, {
+  handleSelector: ".sheet-handle, .capture-header",
+  surfaceSelector: ".capture-card",
+  scrollSelector: "#restaurantEditorBody",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("restaurant"),
+  onDismiss: () => closeRestaurantModal()
+});
+bindSheetSwipe(els.dishModal, {
+  handleSelector: ".sheet-handle, .capture-header",
+  surfaceSelector: ".capture-card",
+  scrollSelector: "#dishForm .capture-scroll",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish"),
+  onDismiss: () => closeDishModal()
+});
+bindSheetSwipe(els.restaurantRatingModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("restaurant-rating"),
+  onDismiss: () => closeRestaurantRatingModal()
+});
+bindSheetSwipe(els.dishReviewModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-review"),
+  onDismiss: () => closeDishReviewModal()
+});
+bindSheetSwipe(document.querySelector("#photoContributionModal"), {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-photos"),
+  onDismiss: () => document.querySelector("#photoContributionModal")?.close()
+});
+
+let pendingQuickCardPhotoRestaurantId = null;
+els.quickCardPhotoInput?.addEventListener("change", async (event) => {
+  const files = Array.from(event.target.files ?? []);
+  event.target.value = "";
+  const restaurantId = pendingQuickCardPhotoRestaurantId;
+  pendingQuickCardPhotoRestaurantId = null;
+  if (!files.length || !restaurantId) return;
+  await addRestaurantPhotos(files, restaurantId);
+});
+
+bindVerdictPicker(els.dishVerdictPicker, els.dishVerdictInput, () => {
+  dirtyForms.add(els.dishForm);
+  saveDishDraft();
+});
+bindVerdictPicker(els.dishDetailsVerdictPicker, els.dishDetailsVerdictInput);
+
+els.needsDetailsFilter?.addEventListener("change", () => {
+  state.needsDetailsFilter = Boolean(els.needsDetailsFilter.checked);
+  browseOrder.accept();
+  saveFilterPrefs();
+  render();
+});
+
+els.mobileDockFeedButton?.addEventListener("click", () => {
+  if (state.wantToGoFilter) {
+    state.wantToGoFilter = false;
+    browseOrder.accept();
+    saveFilterPrefs();
+    render();
+  }
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+});
+
+els.mobileDockSavedButton?.addEventListener("click", () => {
+  if (!isWantToGoVisible()) return;
+  if (!state.wantToGoFilter) {
+    state.wantToGoFilter = true;
+    browseOrder.accept();
+    saveFilterPrefs();
+    render();
+  }
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+});
+
+function updateDetailFab() {
+  const fab = els.detailFab;
+  if (!fab) return;
+  const icons = {
+    dishes: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    reviews: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    photos: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
+  };
+  const restaurant = currentRestaurant();
+  const canContribute = state.canEdit || !canUseSupabase;
+  const isPhone = window.innerWidth <= 980;
+  const visible = Boolean(
+    restaurant &&
+    canContribute &&
+    !state.loading &&
+    (isPhone ? state.mobileDetailOpen : state.activeSurface === "places")
+  );
+  fab.hidden = !visible;
+  document.body.classList.toggle("has-detail-fab", visible);
+  if (!visible) return;
+  const section = currentDetailSection();
+  const myReview = myRestaurantRatingEntry(restaurant);
+  let label = "New dish";
+  if (section === "reviews") label = myReview ? "Edit review" : "Write review";
+  else if (section === "photos") label = "Add photos";
+  const prevSection = fab.dataset.fabSection;
+  fab.dataset.fabSection = section;
+  if (els.detailFabLabel) els.detailFabLabel.textContent = label;
+  if (els.detailFabIcon) els.detailFabIcon.innerHTML = icons[section] ?? icons.dishes;
+  fab.setAttribute("aria-label", label);
+  if (prevSection && prevSection !== section && !prefersReducedMotion() && typeof fab.animate === "function") {
+    fab.animate(
+      [{ transform: "scale(0.94)", opacity: 0.84 }, { transform: "scale(1)", opacity: 1 }],
+      { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }
+}
+
+els.detailFab?.addEventListener("click", () => {
+  const restaurant = currentRestaurant();
+  if (!restaurant || !requireEditor()) return;
+  const section = els.detailFab.dataset.fabSection || currentDetailSection();
+  if (section === "reviews") {
+    openRestaurantRatingModal(restaurant.id);
+    return;
+  }
+  if (section === "photos") {
+    document.querySelector("#photoLibraryInput")?.click();
+    return;
+  }
+  openDishModal();
+});
+
+const topRailEl = document.querySelector(".top-rail");
+let topRailScrollFrame = 0;
+function syncTopRailScrolled() {
+  topRailScrollFrame = 0;
+  topRailEl?.classList.toggle("is-scrolled", window.scrollY > 18);
+}
+window.addEventListener("scroll", () => {
+  if (!topRailScrollFrame) topRailScrollFrame = requestAnimationFrame(syncTopRailScrolled);
+}, { passive: true });
+syncTopRailScrolled();
 
 els.closePlaceActionSheet?.addEventListener("click", closePlaceActionSheet);
 bindBackdropDismiss(els.placeActionSheet, closePlaceActionSheet);
@@ -10720,6 +11141,9 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
       const dish = dishById(dishReviewsDishId);
       if (dish) updateDishReviewList(dish);
     }
+  }
+  if (action === "quick-dish-verdict") {
+    void quickUpdateDishVerdict(target.dataset.dishId || dishReviewsDishId, target.dataset.verdict);
   }
   if (action === "dish-gallery") {
     openDishGallery(target.dataset.dishId || dishReviewsDishId, target.dataset.photoId, () =>
@@ -10809,6 +11233,7 @@ els.approvedList?.addEventListener("click", (event) => {
 });
 
 els.restaurantList.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("button, a, input")) return;
   const row = event.target.closest(".restaurant-row");
   if (!row || event.button !== 0) return;
   handledClosingTap = null;
@@ -10866,6 +11291,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 els.restaurantList.addEventListener("contextmenu", (event) => {
+  if (event.target.closest("button, a, input")) return;
   const row = event.target.closest(".restaurant-row");
   if (!row || !isWantToGoVisible()) return;
   event.preventDefault();
@@ -10887,6 +11313,24 @@ els.restaurantList.addEventListener("click", (event) => {
       syncSearchClearButton();
     } else clearNarrowingBrowseFilters();
     saveFilterPrefs(); render(); els.searchInput.focus(); return;
+  }
+  const quickPhotoBtn = event.target.closest('[data-action="quick-add-photo"]');
+  if (quickPhotoBtn) {
+    event.stopPropagation();
+    const restaurantId = quickPhotoBtn.dataset.restaurantId;
+    if (!restaurantId || !requireEditor()) return;
+    pendingQuickCardPhotoRestaurantId = restaurantId;
+    els.quickCardPhotoInput?.click();
+    return;
+  }
+  const cardBookmarkBtn = event.target.closest('[data-action="card-toggle-want"]');
+  if (cardBookmarkBtn) {
+    event.stopPropagation();
+    const restaurantId = cardBookmarkBtn.dataset.restaurantId;
+    if (!restaurantId) return;
+    const pointerActivated = event.detail !== 0 && document.documentElement.dataset.overlayInput !== "keyboard";
+    void toggleWantToGo(restaurantId, { animate: pointerActivated });
+    return;
   }
   const row = event.target.closest(".restaurant-row");
   const heldRow = suppressedRestaurantRow;
@@ -10960,6 +11404,7 @@ for (const type of ["touchend", "touchcancel"]) els.detailPanel.addEventListener
 
 els.restaurantList.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target.closest("button, a, input")) return;
   const row = event.target.closest(".restaurant-row");
   if (!row) return;
   event.preventDefault();
@@ -11015,9 +11460,11 @@ function applyDetailSection() {
     panel.style.minHeight = `${minimum + (panel.id === `detail-${selected}-panel` ? (detailSectionState()?.extents[selected] ?? 0) : 0)}px`;
     panel.hidden = panel.id !== `detail-${selected}-panel`;
   }
+  updateDetailFab();
 }
 els.detailPanel.addEventListener('scroll', rememberDetailSectionPosition, {passive:true});
 window.addEventListener('resize', () => {
+  updateDetailFab();
   if (detailResizeFrame) return;
   detailResizeFrame = requestAnimationFrame(() => {
     detailResizeFrame = 0;
@@ -11134,7 +11581,7 @@ els.detailPanel.addEventListener("click", (event) => {
     const view = detailSectionState();
     const filter = target.dataset.dishFilter;
     const grid = target.closest("#detail-dishes-panel")?.querySelector(".dish-grid");
-    if (view && grid && ["all", "top"].includes(filter) && view.dishFilter !== filter) {
+    if (view && grid && ["all", "must_order", "top"].includes(filter) && view.dishFilter !== filter) {
       view.dishFilter = filter;
       const dishes = filterDetailDishes(activeRecords(currentRestaurant().dishes ?? []), filter);
       updateDetailResults(() => updateDishGrid(grid, dishes.map(renderDish).join(""), filter));

@@ -1,0 +1,209 @@
+import { test, expect } from "@playwright/test";
+
+const SAMPLE_DATA = [
+  {
+    id: "place-hailong",
+    name: "Hailong",
+    location: "Madenet Nasr",
+    cuisine: "Chinese",
+    price: "$$",
+    playlists: ["Asian", "John's Picks"],
+    visited: ["Dany", "Mina"],
+    notes: "Credit cards accepted · Ask for Engy",
+    maps: "https://maps.google.com/?q=30.05,31.34",
+    photos: [
+      {
+        id: "p1",
+        photo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='400'%3E%3Crect width='640' height='400' fill='%230b434e'/%3E%3C/svg%3E",
+        isCover: true
+      }
+    ],
+    ratings: [
+      { email: "you@example.com", name: "Dany", rating: 5, notes: "Authentic home-style cooking.", updatedAt: 100 }
+    ],
+    dishes: [
+      {
+        id: "dish-eggplant",
+        name: "Sizzling Eggplant",
+        verdict: "must_order",
+        ratings: [{ email: "you@example.com", name: "Dany", rating: 4.5, notes: "Sweet smoky glaze.", updatedAt: 90 }],
+        likedBy: [],
+        likes: [],
+        photos: [],
+        updatedAt: 90
+      },
+      {
+        id: "dish-tofu",
+        name: "Hot Tofu",
+        verdict: "solid",
+        ratings: [{ email: "you@example.com", name: "Dany", rating: 4, notes: "Portion was small.", updatedAt: 80 }],
+        likedBy: [],
+        likes: [],
+        photos: [],
+        updatedAt: 80
+      },
+      {
+        id: "dish-salad",
+        name: "Cucumber Salad",
+        verdict: "skip",
+        ratings: [{ email: "you@example.com", name: "Dany", rating: 2.5, notes: "Too salty.", updatedAt: 70 }],
+        likedBy: [],
+        likes: [],
+        photos: [],
+        updatedAt: 70
+      }
+    ],
+    updatedAt: 300
+  },
+  {
+    id: "place-dainties",
+    name: "Dainties",
+    location: "New Cairo",
+    cuisine: "",
+    price: "$",
+    playlists: ["John's Picks"],
+    visited: [],
+    notes: "",
+    maps: "",
+    photos: [],
+    ratings: [],
+    dishes: [],
+    updatedAt: 200
+  }
+];
+
+async function boot(page, theme = "light") {
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort()
+  );
+  await page.goto("/");
+  await page.evaluate(({ data, theme }) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem("plate-log-data-v1", JSON.stringify(data));
+    localStorage.setItem("foodlog-detail-swipe-hint-seen-v1", "1");
+    localStorage.setItem("plate-log-theme", theme);
+  }, { data: SAMPLE_DATA, theme });
+  await page.reload();
+  await expect(page.locator(".restaurant-row")).toHaveCount(2);
+}
+
+test("dish tags (Must order / Solid / Skip) render, filter, quick-toggle, and pass Axe contrast in light and dark", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await boot(page, theme);
+    await page.locator('.restaurant-row[data-id="place-hailong"]').click();
+    const detail = page.locator("#detailPanel");
+
+    await expect(detail.locator('.dish-card[data-dish-id="dish-eggplant"] .dish-verdict-badge--must_order')).toHaveText("Must order");
+    await expect(detail.locator('.dish-card[data-dish-id="dish-tofu"] .dish-verdict-badge--solid')).toHaveText("Solid");
+    await expect(detail.locator('.dish-card[data-dish-id="dish-salad"] .dish-verdict-badge--skip')).toHaveText("Skip");
+
+    // Filter by Must order
+    const mustOrderBtn = detail.locator('[data-dish-filter="must_order"]');
+    await expect(mustOrderBtn).toBeVisible();
+    await mustOrderBtn.click();
+    await expect(detail.locator(".dish-card")).toHaveCount(1);
+    await expect(detail.locator('.dish-card[data-dish-id="dish-eggplant"]')).toBeVisible();
+
+    // Reset back to All
+    await detail.locator('[data-dish-filter="all"]').click();
+    await expect(detail.locator(".dish-card")).toHaveCount(3);
+
+    // Quick-toggle verdict in Dish Detail sheet preserves focus & persists across reload
+    await detail.locator('.dish-card[data-dish-id="dish-tofu"] [data-action="open-dish-reviews"]').click();
+    const sheet = page.locator("#dishReviewsSheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(".dish-sheet-verdict-label")).toHaveText("Dish tag");
+    const mustChip = sheet.locator('[data-action="quick-dish-verdict"][data-verdict="must_order"]');
+    await mustChip.focus();
+    await mustChip.click();
+    await expect(mustChip).toHaveAttribute("aria-pressed", "true");
+    await expect(mustChip).toBeFocused();
+    await page.locator("#closeDishReviewsSheet").click();
+    await expect(detail.locator('.dish-card[data-dish-id="dish-tofu"] .dish-verdict-badge--must_order')).toHaveText("Must order");
+
+    if (theme === "light") {
+      await page.reload();
+      await expect(detail.locator('.dish-card[data-dish-id="dish-tofu"] .dish-verdict-badge--must_order')).toHaveText("Must order");
+    }
+
+    // Axe contrast check on badges
+    await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
+    const violations = await page.evaluate(async () => {
+      const results = await window.axe.run(document.querySelector("#detail-dishes-panel"), {
+        runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] }
+      });
+      return results.violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id);
+    });
+    expect(violations).toEqual([]);
+  }
+});
+
+test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail FAB, imageless texture, and no dice button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page, "light");
+
+  // No dice / Pick for me anywhere
+  await expect(page.getByText(/pick for me/i)).toHaveCount(0);
+
+  // Floating dock (Feed | Saved) + circular '+' FAB
+  await expect(page.locator("#mobileFloatingDock")).toBeVisible();
+  await expect(page.locator("#mobileDockFeedButton")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#dockAddButton")).toBeVisible();
+  const fabBox = await page.locator("#dockAddButton").boundingBox();
+  expect(fabBox.width).toBeCloseTo(52, 0);
+  expect(fabBox.height).toBeCloseTo(52, 0);
+
+  // Imageless card has dotted texture + quick "+ Add photo" button
+  const imagelessCard = page.locator('.restaurant-row[data-id="place-dainties"]');
+  const bgImage = await imagelessCard.locator(".restaurant-ticket-media--empty").evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(bgImage).toContain("radial-gradient");
+  await expect(imagelessCard.locator('[data-action="quick-add-photo"]')).toBeVisible();
+
+  // Add restaurant bottom sheet opens at opacity 1 and does NOT cover full screen on phone
+  await page.locator("#dockAddButton").click();
+  const modal = page.locator("#restaurantModal");
+  await expect(modal).toBeVisible();
+  await expect.poll(() => modal.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect(modal.locator(".sheet-handle")).toBeVisible();
+  await expect(modal.locator("#modalTitle")).toBeVisible();
+  const cardBox = await page.locator("#restaurantForm").boundingBox();
+  expect(cardBox.height).toBeLessThan(844 * 0.9);
+  expect(cardBox.y).toBeGreaterThan(40);
+  await page.locator("#closeRestaurantModal").click();
+  await expect(modal).toBeHidden();
+
+  // Context-aware Detail FAB sits above .detail-panel, opens opaque non-fullscreen sheets, and adapts across tabs
+  await page.locator('.restaurant-row[data-id="place-hailong"]').click();
+  const detailFab = page.locator("#detailFab");
+  await expect(detailFab).toBeVisible();
+  await expect(detailFab).toContainText("New dish");
+  const fabHitId = await detailFab.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit?.closest("#detailFab")?.id ?? hit?.id ?? hit?.className ?? "";
+  });
+  expect(fabHitId).toBe("detailFab");
+
+  // Add dish bottom sheet opens visibly at opacity 1
+  await detailFab.click();
+  const dishModal = page.locator("#dishModal");
+  await expect(dishModal).toBeVisible();
+  await expect.poll(() => dishModal.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  const dishBox = await page.locator("#dishForm").boundingBox();
+  expect(dishBox.height).toBeLessThan(844 * 0.9);
+  await page.locator("#closeDishModal").click();
+  await expect(dishModal).toBeHidden();
+
+  await page.locator("#detail-tab-reviews").click();
+  await expect(detailFab).toContainText("Write review");
+  await detailFab.click();
+  const ratingModal = page.locator("#restaurantRatingModal");
+  await expect(ratingModal).toBeVisible();
+  await expect.poll(() => ratingModal.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await page.locator("#closeRestaurantRatingModal").click();
+  await expect(ratingModal).toBeHidden();
+
+  await page.locator("#detail-tab-photos").click();
+  await expect(detailFab).toContainText("Add photos");
+});

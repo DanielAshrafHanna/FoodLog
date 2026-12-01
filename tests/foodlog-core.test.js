@@ -1,16 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  DISH_VERDICTS,
   activeRecords,
   applyGoogleMapsDetails,
   canManageContribution,
   createSubmissionGate,
   createTrailingRefreshQueue,
   dishReviewDraftKey,
+  dishVerdictLabel,
   findRestaurantDuplicates,
   findSimilarDishes,
   findSimilarLookupValues,
   findSimilarRestaurants,
   mergePendingRestaurants,
+  normalizeDishVerdict,
   normalizeLookupValue,
   normalizeRestaurantName,
   formatReleaseLabel,
@@ -392,5 +395,18 @@ describe("request stability", () => {
       )
     ).rejects.toThrow("database failed");
     expect(cleaned).toEqual(["new-upload.jpg"]);
+  });
+
+  it("normalizes and labels dish verdict tags (Must order / Solid / Skip)", () => {
+    expect(DISH_VERDICTS.map((v) => v.value)).toEqual(["must_order", "solid", "skip"]);
+    expect(normalizeDishVerdict("Must Order")).toBe("must_order");
+    expect(normalizeDishVerdict("must-order")).toBe("must_order");
+    expect(normalizeDishVerdict("SOLID")).toBe("solid");
+    expect(normalizeDishVerdict(" skip ")).toBe("skip");
+    expect(normalizeDishVerdict("unknown")).toBe("");
+    expect(dishVerdictLabel("must_order")).toBe("Must order");
+    expect(dishVerdictLabel("solid")).toBe("Solid");
+    expect(dishVerdictLabel("skip")).toBe("Skip");
+    expect(dishVerdictLabel("")).toBe("");
   });
 });

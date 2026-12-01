@@ -81,6 +81,7 @@ __MODULE_PRELOADS__
 
         <div class="action-row top-search">
           <div class="search-field">
+            <svg class="search-field-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <label class="visually-hidden" for="searchInput">Search restaurants</label>
             <input
               id="searchInput"
@@ -94,13 +95,14 @@ __MODULE_PRELOADS__
               <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>
             </button>
           </div>
+          <span class="top-search-divider" aria-hidden="true"></span>
           <button class="filter-button" id="filterButton" type="button" aria-label="Open filters" aria-haspopup="dialog" aria-controls="filterSheet">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="6" x2="20" y2="6"></line>
               <line x1="7" y1="12" x2="17" y2="12"></line>
               <line x1="10" y1="18" x2="14" y2="18"></line>
             </svg>
-            <span>Filters</span>
+            <span class="filter-button-label">Filters</span>
             <span class="filter-badge is-unavailable" id="filterBadge" aria-hidden="true">0</span>
           </button>
         </div>
@@ -163,12 +165,32 @@ __MODULE_PRELOADS__
         </div>
       </header>
 
-      <button class="mobile-create-action" id="dockAddButton" type="button" aria-label="Add restaurant" aria-haspopup="dialog" aria-controls="restaurantModal" disabled aria-busy="true">
-        <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M10 4.5v11M4.5 10h11" />
-        </svg>
-        <span>Add restaurant</span>
+      <div class="mobile-floating-dock" id="mobileFloatingDock">
+        <nav class="mobile-dock-pill" id="mobileDockNav" aria-label="Feed view">
+          <button class="mobile-dock-tab active" id="mobileDockFeedButton" type="button" data-mobile-dock="feed" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            <span>Feed</span>
+          </button>
+          <button class="mobile-dock-tab" id="mobileDockSavedButton" type="button" data-mobile-dock="saved" aria-pressed="false" disabled aria-busy="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
+            <span>Saved</span>
+            <span class="mobile-dock-count" id="mobileDockSavedCount" aria-hidden="true">0</span>
+          </button>
+        </nav>
+        <button class="mobile-create-action" id="dockAddButton" type="button" aria-label="Add restaurant" title="Add restaurant" aria-haspopup="dialog" aria-controls="restaurantModal" disabled aria-busy="true">
+          <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <path d="M10 4.5v11M4.5 10h11" />
+          </svg>
+          <span class="mobile-create-label">Add restaurant</span>
+        </button>
+      </div>
+
+      <button class="detail-floating-fab" id="detailFab" type="button" hidden aria-label="New dish">
+        <span class="detail-fab-icon" id="detailFabIcon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        <span id="detailFabLabel">New dish</span>
       </button>
+
+      <input id="quickCardPhotoInput" type="file" accept="image/*" multiple hidden aria-hidden="true" tabindex="-1" />
 
       <main class="content" id="mainContent" tabindex="-1">
         <section class="guest-access" id="guestAccess" aria-label="Account access" hidden>
@@ -470,11 +492,16 @@ __MODULE_PRELOADS__
                 <select id="sortFilter" name="sortFilter">
                   <option value="recent">Recent</option>
                   <option value="rating">Top rated</option>
+                  <option value="price_asc">Price ↑</option>
                   <option value="name">A-Z</option>
                 </select>
               </label>
             </div>
           </details>
+          <label class="switch-row filter-needs-details-row" id="needsDetailsFilterRow">
+            <span><strong>Needs details</strong><small>Missing cuisine or cover photo</small></span>
+            <input id="needsDetailsFilter" name="needsDetailsFilter" type="checkbox" />
+          </label>
         </div>
         <div class="sheet-footer">
           <button class="secondary-action" id="clearFiltersButton" type="button">Reset filters and sort</button>
@@ -557,6 +584,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal dish-photos-modal" id="photoContributionModal" aria-labelledby="photoContributionTitle">
       <form class="modal-card" id="photoContributionForm">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header"><h2 id="photoContributionTitle">Add your photos</h2><button type="button" class="icon-button ghost" id="closePhotoContribution" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <p id="photoContributionIdentity"></p>
         <div class="photo-contribution-sources">
@@ -586,6 +614,7 @@ __MODULE_PRELOADS__
     </dialog>
     <dialog class="modal t-modal capture-modal" id="restaurantModal" aria-labelledby="modalTitle">
       <form method="dialog" class="modal-card capture-card" id="restaurantForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header capture-header">
           <div>
             <h2 id="modalTitle">Add restaurant</h2>
@@ -878,6 +907,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal capture-modal" id="dishModal" aria-labelledby="dishModalTitle">
       <form method="dialog" class="modal-card capture-card capture-card--dish" id="dishForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header capture-header">
           <div>
             <h2 id="dishModalTitle">Add dish</h2>
@@ -918,6 +948,16 @@ __MODULE_PRELOADS__
               <span>I checked — save this as a separate dish.</span>
             </label>
           </section>
+
+          <div class="dish-verdict-field">
+            <span class="field-label" id="dishVerdictLabel">Dish tag <span class="optional-label">(optional)</span></span>
+            <div class="verdict-picker" id="dishVerdictPicker" role="group" aria-labelledby="dishVerdictLabel">
+              <button type="button" class="verdict-choice verdict-choice--must_order" data-verdict-choice="must_order" aria-pressed="false">Must order</button>
+              <button type="button" class="verdict-choice verdict-choice--solid" data-verdict-choice="solid" aria-pressed="false">Solid</button>
+              <button type="button" class="verdict-choice verdict-choice--skip" data-verdict-choice="skip" aria-pressed="false">Skip</button>
+            </div>
+            <input type="hidden" id="dishVerdictInput" name="dishVerdict" value="" />
+          </div>
 
           <div class="rating-field">
             <span class="field-label">Your rating <span class="optional-label">(optional)</span></span>
@@ -1013,6 +1053,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal restaurant-rating-modal" id="restaurantRatingModal" aria-labelledby="restaurantRatingTitle">
       <form method="dialog" class="modal-card dish-review-card" id="restaurantRatingForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
             <h2 id="restaurantRatingTitle">Add your review</h2>
@@ -1064,6 +1105,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal dish-review-modal" id="dishReviewModal" aria-labelledby="dishReviewTitle">
       <form method="dialog" class="modal-card dish-review-card" id="dishReviewForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
             <h2 id="dishReviewTitle">Add your review</h2>
@@ -1201,6 +1243,15 @@ __MODULE_PRELOADS__
         <p class="muted" id="dishDetailsContext"></p>
         <div class="form-error-summary" id="dishDetailsError" role="alert" tabindex="-1" hidden></div>
         <label>Dish name<input id="dishDetailsName" required autocomplete="off" /></label>
+        <div class="dish-verdict-field">
+          <span class="field-label" id="dishDetailsVerdictLabel">Dish tag <span class="optional-label">(optional)</span></span>
+          <div class="verdict-picker" id="dishDetailsVerdictPicker" role="group" aria-labelledby="dishDetailsVerdictLabel">
+            <button type="button" class="verdict-choice verdict-choice--must_order" data-verdict-choice="must_order" aria-pressed="false">Must order</button>
+            <button type="button" class="verdict-choice verdict-choice--solid" data-verdict-choice="solid" aria-pressed="false">Solid</button>
+            <button type="button" class="verdict-choice verdict-choice--skip" data-verdict-choice="skip" aria-pressed="false">Skip</button>
+          </div>
+          <input type="hidden" id="dishDetailsVerdictInput" name="dishDetailsVerdict" value="" />
+        </div>
         <div id="dishDetailsDuplicate" class="duplicate-warning" hidden><p id="dishDetailsDuplicateText"></p><label class="checkbox-label"><input id="dishDetailsSeparate" type="checkbox" />This is a separate dish</label></div>
         <p class="field-help">Your reviews, photos, and likes stay as they are. Like a dish directly on its card.</p>
         <div class="dish-focused-actions"><button class="primary-action" type="submit">Save details</button></div>

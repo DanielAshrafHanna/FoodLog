@@ -1207,8 +1207,8 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   const addPlaceBox = await addPlace.boundingBox();
   await expect(places).toHaveCount(0);
   await expect(page.locator('.primary-nav')).toBeHidden();
-  expect(addPlaceBox?.width).toBeGreaterThanOrEqual(68);
-  expect(addPlaceBox?.height).toBeGreaterThanOrEqual(44);
+  expect(addPlaceBox?.width).toBeGreaterThanOrEqual(48);
+  expect(addPlaceBox?.height).toBeGreaterThanOrEqual(48);
   expect(addPlaceBox.x + addPlaceBox.width).toBeLessThanOrEqual(page.viewportSize().width - 15);
   expect(addPlaceBox.y + addPlaceBox.height).toBeLessThanOrEqual(page.viewportSize().height - 15);
   await page.getByRole("button", { name: "Open account menu", exact: true }).click();
@@ -1272,11 +1272,7 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
     expect(surface.fill).not.toBe("rgba(0, 0, 0, 0)");
   }
   expect(Math.abs(mobileVisualContract.rowGap - 12)).toBeLessThanOrEqual(1);
-  expect(mobileVisualContract.metadataPill).not.toBeNull();
-  expect(mobileVisualContract.metadataPill?.fill).toBe("rgba(0, 0, 0, 0)");
-  expect(Number.parseFloat(mobileVisualContract.metadataPill?.borderWidth ?? "0")).toBeGreaterThanOrEqual(1);
-  expect(Number.parseFloat(mobileVisualContract.metadataPill?.radius ?? "0")).toBeGreaterThanOrEqual(20);
-  expect(mobileVisualContract.metadataPill?.minHeight ?? 0).toBeGreaterThanOrEqual(28);
+  await expect(page.locator(".restaurant-row .restaurant-card-meta-line").first()).toBeVisible();
   expect(mobileVisualContract.rating).not.toBeNull();
   expect(mobileVisualContract.rating?.fill).toBe("rgba(0, 0, 0, 0)");
   expect(mobileVisualContract.rating?.depth).toBe("none");

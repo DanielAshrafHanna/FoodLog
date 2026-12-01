@@ -14551,3 +14551,1258 @@ html.dark-theme .detail-photos-view .photo-library-filter button[aria-pressed="t
     transform: none;
   }
 }
+
+/* ==========================================================================
+   2026-12-02 — Main Menu Redesign, Non-Fullscreen Bottom Sheets, Floating
+   Dock & Context FABs, Dish Verdict Tags (Must order / Solid / Skip),
+   Dotted Imageless Texture + Quick Photo, and Spring Motion System
+   ========================================================================== */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --verdict-must-bg: #dcfce7;
+  --verdict-must-ink: #14532d;
+  --verdict-must-border: #bbf7d0;
+  --verdict-solid-bg: #fef3c7;
+  --verdict-solid-ink: #92400e;
+  --verdict-solid-border: #fde68a;
+  --verdict-skip-bg: #ffe4e6;
+  --verdict-skip-ink: #9f1239;
+  --verdict-skip-border: #fecdd3;
+  --imageless-bg: #ebeae2;
+  --imageless-dot-primary: rgb(11 67 78 / 17%);
+  --imageless-dot-secondary: rgb(11 67 78 / 10%);
+  --dock-glass: rgb(255 255 255 / 88%);
+  --dock-shadow: 0 10px 30px -8px rgb(11 35 40 / 20%), 0 2px 6px rgb(11 35 40 / 8%);
+  --fab-shadow: 0 10px 26px -5px rgb(7 61 74 / 42%), 0 2px 8px rgb(7 61 74 / 18%);
+}
+
+html.dark-theme {
+  --verdict-must-bg: rgb(34 197 94 / 16%);
+  --verdict-must-ink: #86efac;
+  --verdict-must-border: rgb(134 239 172 / 26%);
+  --verdict-solid-bg: rgb(245 158 11 / 16%);
+  --verdict-solid-ink: #fcd34d;
+  --verdict-solid-border: rgb(252 211 77 / 26%);
+  --verdict-skip-bg: rgb(244 63 94 / 17%);
+  --verdict-skip-ink: #fda4af;
+  --verdict-skip-border: rgb(253 164 175 / 26%);
+  --imageless-bg: #1e2122;
+  --imageless-dot-primary: rgb(124 196 210 / 22%);
+  --imageless-dot-secondary: rgb(124 196 210 / 12%);
+  --dock-glass: rgb(36 34 32 / 90%);
+  --dock-shadow: 0 14px 36px -10px rgb(0 0 0 / 68%), 0 2px 8px rgb(0 0 0 / 35%);
+  --fab-shadow: 0 12px 28px -6px rgb(0 0 0 / 62%), 0 2px 10px rgb(0 0 0 / 32%);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Critically-damped smooth spring curve on the compositor thread */
+    --ease-spring: linear(
+      0, 0.012 1%, 0.049 2.2%, 0.194 4.8%, 0.457 9.4%, 0.677 14.2%,
+      0.831 19.6%, 0.927 25.8%, 0.976 33%, 0.996 41.5%, 1.003 52%, 1
+    );
+  }
+}
+
+/* 1. Unified Search + Filter Pill & Sticky Header Polish */
+html .top-rail {
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+html .top-rail.is-scrolled {
+  background: var(--panel-glass);
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  border-bottom-color: var(--separator);
+}
+html .top-search {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 46px;
+  padding: 2px 4px 2px 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgb(11 35 40 / 4%);
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+html.dark-theme .top-search {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 24%);
+}
+html .top-search:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-ring) 18%, transparent);
+}
+html .top-search .search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html .top-search .search-field-icon {
+  color: var(--muted);
+  flex: none;
+  pointer-events: none;
+}
+html .top-search .search-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 34px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14.5px;
+}
+html .top-search .search-pill:focus,
+html .top-search .search-pill:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+}
+html .top-search .search-clear {
+  right: 0;
+}
+.top-search-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--separator);
+  flex: none;
+}
+html .top-search .filter-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 13.5px;
+  font-weight: 650;
+  flex: none;
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+html .top-search .filter-button:hover {
+  background: var(--panel-soft);
+}
+html .top-search .filter-button:active {
+  transform: scale(0.95);
+}
+html .top-search .filter-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+@media (max-width: 980px) {
+  html .top-search .filter-button {
+    width: 40px;
+    padding: 0;
+  }
+  html .top-search .filter-button .filter-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html .top-search .filter-button .filter-badge:not(.is-unavailable) {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+}
+
+/* 2. Main Menu / Browse Controls — Clean Playlists + 3-Way Segmented Status Pill */
+html .list-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html .list-header .playlist-bar {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-width: 0;
+}
+html .list-header .playlist-bar-head {
+  display: contents;
+}
+html .list-header .playlist-bar-title {
+  display: contents;
+}
+html .list-header .playlist-manage-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+html .list-header .playlist-manage-btn.is-unavailable {
+  visibility: hidden;
+  pointer-events: none;
+}
+html .list-header .playlist-bar-tip {
+  display: none;
+}
+html .list-header .playlist-bar-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+}
+@media (min-width: 981px) {
+  html .list-header .playlist-bar-scroll {
+    flex: 0 1 auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+html .list-header .playlist-bar-scroll::-webkit-scrollbar {
+  display: none;
+}
+html .list-header .playlist-switcher {
+  padding-inline: 2px;
+  gap: 7px;
+}
+html .list-header .playlist-chip {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgb(11 35 40 / 3%);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+html .list-header .playlist-chip:active {
+  transform: scale(0.96);
+}
+html .list-header .playlist-chip.active {
+  background: var(--action-bg);
+  border-color: transparent;
+  color: var(--action-ink);
+  box-shadow: 0 2px 8px rgb(7 61 74 / 16%);
+}
+html .list-header .playlist-chip.active .playlist-chip-count {
+  color: inherit;
+  opacity: 0.92;
+}
+html .list-header .playlist-create-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+html .list-header .playlist-create-button:active {
+  transform: scale(0.95);
+}
+
+html .list-header .list-header-chips {
+  order: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+html .list-header .visit-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 4px rgb(11 35 40 / 4%);
+}
+html .list-header .visit-filter .visit-chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  box-shadow: none;
+  gap: 5px;
+  transition: background-color 160ms var(--ease-spring), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+html .list-header .visit-filter .visit-chip:active {
+  transform: scale(0.96);
+}
+html .list-header .visit-filter .visit-chip.active {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  box-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+}
+html .list-header .visit-filter .visit-chip .visit-chip-count {
+  font-size: 11px;
+  opacity: 0.9;
+  color: inherit;
+}
+html .list-header .browse-heading {
+  order: 3;
+}
+html .list-header .filter-summary {
+  order: 4;
+}
+html #applyBrowseOrder[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html .filter-needs-details-row {
+  margin-top: 12px;
+}
+@media (min-width: 981px) {
+  html .list-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+    align-items: center;
+  }
+  html .list-header .playlist-bar {
+    grid-column: 1;
+    grid-row: 1;
+    order: initial;
+  }
+  html .list-header .list-header-chips {
+    grid-column: 2;
+    grid-row: 1;
+    order: initial;
+    justify-content: flex-end;
+  }
+  html .list-header .browse-heading {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    order: initial;
+  }
+  html .list-header .filter-summary {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    order: initial;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 980px) {
+  html .guest-access {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  html .filter-bar :is(.filter-chip, .visit-chip--want-to-go) {
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 13.5px;
+  }
+}
+
+/* 3. Photo-Led Large Feed Cards & Dotted Imageless Texture */
+html .restaurant-row {
+  border: 0;
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: 0 2px 12px rgb(17 24 39 / 5%), 0 1px 2px rgb(17 24 39 / 4%);
+  overflow: hidden;
+  transition: transform 160ms var(--ease-spring), box-shadow 180ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+html.dark-theme .restaurant-row {
+  box-shadow: 0 4px 16px rgb(0 0 0 / 32%);
+}
+html .restaurant-row:active {
+  transform: scale(0.988);
+}
+@media (hover: hover) and (pointer: fine) {
+  html .restaurant-row:hover {
+    box-shadow: 0 8px 24px -6px rgb(17 24 39 / 11%), 0 2px 6px rgb(17 24 39 / 5%);
+  }
+  html.dark-theme .restaurant-row:hover {
+    box-shadow: 0 10px 28px -6px rgb(0 0 0 / 52%);
+  }
+}
+
+html .restaurant-ticket-media {
+  position: relative;
+  overflow: hidden;
+}
+html .restaurant-ticket-media > img {
+  transition: transform 420ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  html .restaurant-row:hover .restaurant-ticket-media > img {
+    transform: scale(1.03);
+  }
+}
+.card-media-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 22%) 0%,
+    transparent 38%,
+    transparent 62%,
+    rgb(0 0 0 / 34%) 100%
+  );
+  pointer-events: none;
+}
+.card-media-top {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  right: 11px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.card-media-bottom {
+  position: absolute;
+  right: 11px;
+  bottom: 11px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.card-media-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgb(17 24 39 / 64%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+.card-visit-check {
+  color: #34d399;
+  font-weight: 800;
+}
+.card-media-rating .card-rating-star {
+  color: #f5b959;
+}
+.card-media-bookmark {
+  pointer-events: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(17 24 39 / 58%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-spring), background-color 150ms var(--ease-out);
+}
+.card-media-bookmark::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.card-media-bookmark.is-active {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  box-shadow: 0 2px 10px rgb(7 61 74 / 32%);
+}
+.card-media-bookmark:active {
+  transform: scale(0.9);
+}
+.card-media-bookmark:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Dotted geometric texture for imageless restaurant cards & Place Detail hero */
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 42px;
+  background-color: var(--imageless-bg);
+  background-image:
+    radial-gradient(var(--imageless-dot-primary) 1.35px, transparent 1.35px),
+    radial-gradient(var(--imageless-dot-secondary) 1.35px, transparent 1.35px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+}
+@media (max-width: 980px) {
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
+    padding-bottom: 0;
+  }
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    transform: none;
+  }
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo:active {
+    transform: scale(0.95);
+  }
+}
+@media (min-width: 981px) {
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
+    padding: 40px 8px 12px;
+    gap: 8px;
+  }
+  html .restaurant-row .card-media-bottom {
+    display: none;
+  }
+}
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .restaurant-ticket-placeholder {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  background-image: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.placeholder-utensil-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 92%);
+  color: #073d4a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgb(11 35 40 / 8%);
+}
+html.dark-theme .placeholder-utensil-badge {
+  background: rgb(40 38 36 / 92%);
+  color: var(--accent-text);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+}
+.card-quick-add-photo {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--accent-text);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(11 35 40 / 8%);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-spring), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+.card-quick-add-photo::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.card-quick-add-photo:hover {
+  border-color: var(--accent);
+}
+.card-quick-add-photo:active {
+  transform: scale(0.95);
+}
+.card-quick-add-photo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Place Detail imageless hero uses matching warm dotted texture */
+html .detail-title .detail-hero--placeholder .detail-hero-placeholder {
+  background-color: var(--imageless-bg);
+  background-image:
+    radial-gradient(var(--imageless-dot-primary) 1.35px, transparent 1.35px),
+    radial-gradient(var(--imageless-dot-secondary) 1.35px, transparent 1.35px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+  color: var(--ink);
+}
+html .detail-title .detail-hero--placeholder .detail-hero-fallback-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 90%);
+  color: #073d4a;
+  box-shadow: 0 2px 10px rgb(11 35 40 / 10%);
+}
+html.dark-theme .detail-title .detail-hero--placeholder .detail-hero-fallback-badge {
+  background: rgb(40 38 36 / 92%);
+  color: var(--accent-text);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+}
+html .detail-title .detail-hero--placeholder .detail-hero-fallback-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+html .detail-title .detail-hero--placeholder .detail-hero-add-photo {
+  background: var(--panel);
+  color: var(--accent-text);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 12px rgb(11 35 40 / 10%);
+}
+html.dark-theme .detail-title .detail-hero--placeholder .detail-hero-add-photo {
+  background: var(--panel);
+  color: var(--accent-text);
+  border-color: var(--line-strong);
+}
+
+/* Ultra-clean 2-line restaurant card footer */
+html .restaurant-row .restaurant-main {
+  padding: 13px 15px 14px;
+  gap: 4px;
+}
+html .restaurant-row .restaurant-name-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+html .restaurant-row .restaurant-name-line h3 {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: normal;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin: 0;
+}
+.restaurant-branch-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  flex: none;
+}
+.restaurant-card-meta-line {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html .restaurant-row .restaurant-card-meta-line .meta-row--inline {
+  display: inline;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+html .restaurant-row .restaurant-card-meta-line .pill.price {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  box-shadow: none;
+}
+html .restaurant-row .restaurant-card-meta-line .pill.price .pill-label {
+  display: inline;
+  font: inherit;
+  color: var(--muted);
+  font-variant-numeric: normal;
+}
+@media (max-width: 980px) {
+  html .restaurant-row .restaurant-ticket-media {
+    aspect-ratio: 16 / 9;
+    max-height: 260px;
+    border-radius: 0;
+  }
+  html .restaurant-row .restaurant-row-end {
+    display: none;
+  }
+}
+
+/* 4. Phone Floating Bottom Dock (Feed | Saved) + Circular '+' FAB */
+.mobile-floating-dock {
+  display: none;
+}
+@media (max-width: 980px) {
+  .mobile-floating-dock:not([hidden]) {
+    position: fixed;
+    left: calc(16px + env(safe-area-inset-left));
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: var(--z-dock);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-spring);
+  }
+  .mobile-floating-dock:has(.mobile-dock-pill[hidden]) {
+    justify-content: flex-end;
+  }
+  .mobile-dock-pill:not([hidden]) {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--dock-glass);
+    border: 1px solid var(--menu-glass-line);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: var(--dock-shadow);
+  }
+  .mobile-dock-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background-color 180ms var(--ease-spring), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .mobile-dock-tab:active {
+    transform: scale(0.95);
+  }
+  .mobile-dock-tab.active {
+    background: var(--action-bg);
+    color: var(--action-ink);
+    font-weight: 700;
+  }
+  .mobile-dock-tab:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .mobile-dock-tab:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .mobile-dock-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    color: var(--accent-text);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .mobile-dock-tab.active .mobile-dock-count {
+    background: rgb(255 255 255 / 20%);
+    color: inherit;
+  }
+  html.dark-theme .mobile-dock-tab.active .mobile-dock-count {
+    background: rgb(0 0 0 / 16%);
+    color: inherit;
+  }
+  html .mobile-floating-dock .mobile-create-action:not([hidden]) {
+    position: static;
+    pointer-events: auto;
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--action-bg);
+    color: var(--action-ink);
+    box-shadow: var(--fab-shadow);
+    flex: none;
+    transition: transform 150ms var(--ease-spring), background-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
+  html .mobile-floating-dock .mobile-create-action .mobile-create-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html .mobile-floating-dock .mobile-create-action .primary-nav-icon {
+    width: 24px;
+    height: 24px;
+  }
+  html .mobile-floating-dock .mobile-create-action:active {
+    transform: scale(0.93);
+  }
+  body.mobile-detail-view .mobile-floating-dock,
+  body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .mobile-floating-dock {
+    display: none;
+  }
+}
+
+/* 5. Context-Aware Place Detail Lower-Right Floating Pill FAB */
+.detail-floating-fab:not([hidden]) {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--fab-shadow);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-spring), background-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+@media (min-width: 981px) {
+  .detail-floating-fab:not([hidden]) {
+    right: max(32px, calc((100vw - 1480px) / 2 + 32px));
+    bottom: 24px;
+  }
+}
+.detail-floating-fab:hover {
+  background: var(--action-hover);
+}
+.detail-floating-fab:active {
+  transform: scale(0.95);
+}
+.detail-floating-fab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.detail-fab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .detail-floating-fab {
+  display: none;
+}
+@media (max-width: 980px) {
+  body:not(.mobile-detail-view) .detail-floating-fab {
+    display: none;
+  }
+}
+body.has-detail-fab .detail-panel {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+/* 6. Dish Verdict Tags (Must order / Solid / Skip) — Badges, Filters & Segmented Picker */
+html .detail-panel .dish-compact-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+html .detail-panel .dish-compact-head h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dish-verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex: none;
+  border: 1px solid transparent;
+}
+.dish-verdict-badge--must_order {
+  background: var(--verdict-must-bg);
+  color: var(--verdict-must-ink);
+  border-color: var(--verdict-must-border);
+}
+.dish-verdict-badge--solid {
+  background: var(--verdict-solid-bg);
+  color: var(--verdict-solid-ink);
+  border-color: var(--verdict-solid-border);
+}
+.dish-verdict-badge--skip {
+  background: var(--verdict-skip-bg);
+  color: var(--verdict-skip-ink);
+  border-color: var(--verdict-skip-border);
+}
+.dishes-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dishes-filter-icon {
+  color: #ea580c;
+  flex: none;
+}
+.dishes-filter-pill.is-active .dishes-filter-icon,
+.dishes-filter-pill.is-active .dishes-filter-star {
+  color: currentColor;
+}
+.dishes-filter-star {
+  color: var(--star-color);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.dish-verdict-field {
+  display: grid;
+  gap: 8px;
+}
+.dish-sheet-verdict-section {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.dish-sheet-verdict-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.verdict-picker,
+.dish-sheet-verdict-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dish-sheet-verdict-bar[aria-busy="true"] {
+  opacity: 0.78;
+}
+.dish-sheet-verdict-readonly {
+  margin-top: 8px;
+}
+.verdict-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-spring), color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.verdict-choice::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.verdict-choice:active {
+  transform: scale(0.95);
+}
+.verdict-choice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.verdict-choice--must_order.is-selected,
+.verdict-choice--must_order[aria-pressed="true"] {
+  background: var(--verdict-must-bg);
+  color: var(--verdict-must-ink);
+  border-color: var(--verdict-must-border);
+}
+.verdict-choice--solid.is-selected,
+.verdict-choice--solid[aria-pressed="true"] {
+  background: var(--verdict-solid-bg);
+  color: var(--verdict-solid-ink);
+  border-color: var(--verdict-solid-border);
+}
+.verdict-choice--skip.is-selected,
+.verdict-choice--skip[aria-pressed="true"] {
+  background: var(--verdict-skip-bg);
+  color: var(--verdict-skip-ink);
+  border-color: var(--verdict-skip-border);
+}
+
+/* 7. Non-Fullscreen Add Restaurant & Capture Bottom Sheets + Smooth Spring Motion */
+dialog.capture-modal .sheet-handle,
+dialog.restaurant-rating-modal .sheet-handle,
+dialog.dish-review-modal .sheet-handle,
+dialog.dish-photos-modal .sheet-handle {
+  display: none;
+}
+
+@media (min-width: 681px) {
+  dialog.capture-modal,
+  dialog.restaurant-rating-modal,
+  dialog.dish-review-modal,
+  dialog.dish-photos-modal {
+    width: min(540px, calc(100vw - 32px));
+    max-width: min(540px, calc(100vw - 32px));
+    max-height: min(86dvh, 780px);
+    border-radius: 24px;
+    box-shadow: 0 24px 64px -16px rgb(11 35 40 / 34%);
+  }
+  dialog.capture-modal > .capture-card {
+    max-height: min(86dvh, 780px);
+    border-radius: 24px;
+  }
+  dialog.capture-modal::backdrop,
+  dialog.restaurant-rating-modal::backdrop,
+  dialog.dish-review-modal::backdrop,
+  dialog.dish-photos-modal::backdrop {
+    background: rgb(12 18 22 / 46%);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+}
+
+@media (max-width: 680px) {
+  html #restaurantModal,
+  html #dishModal,
+  html #restaurantRatingModal,
+  html #dishReviewModal,
+  html #photoContributionModal,
+  dialog.capture-modal,
+  dialog.restaurant-rating-modal,
+  dialog.dish-review-modal,
+  dialog.dish-photos-modal {
+    position: fixed;
+    inset: auto 0 0 0;
+    top: auto;
+    bottom: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: auto;
+    max-height: min(84dvh, 720px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 28px 28px 0 0;
+    background: transparent;
+    overflow: visible;
+    transition:
+      transform 240ms var(--ease-spring),
+      opacity 180ms var(--ease-out),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+  html #restaurantModal:not([open]),
+  html #dishModal:not([open]),
+  html #restaurantRatingModal:not([open]),
+  html #dishReviewModal:not([open]),
+  html #photoContributionModal:not([open]),
+  dialog.capture-modal:not([open]),
+  dialog.restaurant-rating-modal:not([open]),
+  dialog.dish-review-modal:not([open]),
+  dialog.dish-photos-modal:not([open]) {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+  html #restaurantModal[open],
+  html #dishModal[open],
+  html #restaurantRatingModal[open],
+  html #dishReviewModal[open],
+  html #photoContributionModal[open],
+  dialog.capture-modal[open],
+  dialog.restaurant-rating-modal[open],
+  dialog.dish-review-modal[open],
+  dialog.dish-photos-modal[open] {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  @starting-style {
+    html #restaurantModal[open],
+    html #dishModal[open],
+    html #restaurantRatingModal[open],
+    html #dishReviewModal[open],
+    html #photoContributionModal[open],
+    dialog.capture-modal[open],
+    dialog.restaurant-rating-modal[open],
+    dialog.dish-review-modal[open],
+    dialog.dish-photos-modal[open] {
+      transform: translateY(28px);
+      opacity: 0;
+    }
+  }
+  dialog.capture-modal::backdrop,
+  dialog.restaurant-rating-modal::backdrop,
+  dialog.dish-review-modal::backdrop,
+  dialog.dish-photos-modal::backdrop {
+    background: rgb(12 18 22 / 48%);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.7);
+    transition: opacity 200ms var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete;
+  }
+  dialog.capture-modal.is-swipe-closing,
+  dialog.restaurant-rating-modal.is-swipe-closing,
+  dialog.dish-review-modal.is-swipe-closing,
+  dialog.dish-photos-modal.is-swipe-closing {
+    transition-duration: 0s;
+  }
+  html #restaurantModal #restaurantForm,
+  html #dishModal #dishForm,
+  dialog.capture-modal > .capture-card,
+  dialog.restaurant-rating-modal > .modal-card,
+  dialog.dish-review-modal > .modal-card,
+  dialog.dish-photos-modal > .modal-card {
+    height: auto;
+    max-height: min(84dvh, 720px);
+    border-radius: 28px 28px 0 0;
+    background: var(--bg);
+    box-shadow: 0 -12px 44px -10px rgb(0 0 0 / 28%);
+    overflow: hidden;
+  }
+  dialog.capture-modal .sheet-handle,
+  dialog.restaurant-rating-modal .sheet-handle,
+  dialog.dish-review-modal .sheet-handle,
+  dialog.dish-photos-modal .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 2px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    flex: none;
+  }
+  dialog.capture-modal .capture-header {
+    padding: 8px var(--capture-gutter) 12px;
+  }
+  dialog.restaurant-rating-modal > .modal-card,
+  dialog.dish-review-modal > .modal-card,
+  dialog.dish-photos-modal > .modal-card {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Soft tinted Google Maps Link card inside Add/Edit Restaurant (matching screenshot 11.18.17 PM) */
+#restaurantForm .maps-capture-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--accent-soft) 72%, var(--panel));
+  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--line));
+}
+html.dark-theme #restaurantForm .maps-capture-card {
+  background: color-mix(in oklab, var(--accent-soft) 55%, var(--panel));
+  border-color: color-mix(in oklab, var(--accent-text) 24%, var(--line));
+}
+#restaurantForm .maps-capture-card label {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Smooth spring transition for Place Detail tab indicator */
+html .detail-tab-indicator {
+  transition: transform 240ms var(--ease-spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-floating-dock,
+  .mobile-dock-tab,
+  .detail-floating-fab,
+  .card-media-bookmark,
+  .card-quick-add-photo,
+  .verdict-choice,
+  html .restaurant-row,
+  html .restaurant-ticket-media > img,
+  html .top-rail,
+  dialog.capture-modal,
+  dialog.restaurant-rating-modal,
+  dialog.dish-review-modal,
+  dialog.dish-photos-modal,
+  html .detail-tab-indicator {
+    transition: none;
+  }
+  html .restaurant-row:active,
+  .card-media-bookmark:active,
+  .card-quick-add-photo:active,
+  .verdict-choice:active,
+  .mobile-dock-tab:active,
+  .detail-floating-fab:active {
+    transform: none;
+  }
+}
+html[data-overlay-input="keyboard"] :is(
+  #restaurantModal,
+  #dishModal,
+  #restaurantRatingModal,
+  #dishReviewModal,
+  #photoContributionModal,
+  dialog.capture-modal,
+  dialog.restaurant-rating-modal,
+  dialog.dish-review-modal,
+  dialog.dish-photos-modal
+) {
+  transition-duration: 0s;
+}
