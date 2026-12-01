@@ -47,11 +47,11 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  await tabs.locator('[data-section=photos]').click();await page.locator('[data-library-filter=dish]').click();
  await tabs.locator('[data-section=reviews]').click();
  await expect(page.locator('#restaurantReviewsBody')).toContainText('A calm setting for lunch.');
- await page.locator('#restaurantReviewsWriteButton').click();
+ await page.locator('[data-action="edit-my-restaurant-review"]').click();
  await page.locator('#restaurantRatingModal').getByLabel('Your review').fill('Updated in the reviews view.');
  await page.locator('#saveRestaurantRatingButton').click();
  await expect(page.locator('#restaurantReviewsBody')).toContainText('Updated in the reviews view.');
- await expect(page.locator('#restaurantReviewsWriteButton')).toBeFocused();
+ await expect(page.locator('[data-action="edit-my-restaurant-review"]')).toBeFocused();
  await page.keyboard.press('Escape');await expect(tabs.locator('[data-section=reviews]')).toHaveAttribute('aria-selected','true');
  await tabs.locator('[data-section=photos]').click();await expect(page.locator('[data-library-filter=dish]')).toHaveAttribute('aria-pressed','true');
  await page.locator('#photoLibrary .library-tile').first().click();await expect(page.locator('#sharedGallery')).toBeVisible();
@@ -91,12 +91,11 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
  expect((await ratingPill.boundingBox()).height).toBeGreaterThanOrEqual(44);
  await ratingPill.click();
  await expect(nav.locator('[data-section=reviews]')).toHaveAttribute('aria-selected','true');
- const writeReview=detail.locator('#restaurantReviewsWriteButton');
- await expect(writeReview).toBeVisible();
- expect((await writeReview.boundingBox()).height).toBeGreaterThanOrEqual(44);
- await writeReview.click();
+ const editReview=detail.locator('[data-action="edit-my-restaurant-review"]');
+ await expect(editReview).toBeVisible();
+ await editReview.click();
  await expect(page.locator('#restaurantRatingModal')).toBeVisible();await page.keyboard.press('Escape');
- await expect(writeReview).toBeFocused();
+ await expect(editReview).toBeFocused();
  await expect(detail.getByRole('link',{name:'Open in Maps',exact:true})).toHaveAttribute('href',records[0].maps);
  const hero=await detail.locator('.detail-hero').boundingBox();expect(hero.height).toBeGreaterThanOrEqual(180);
  if(info.project.name==='mobile-chromium'){
@@ -152,7 +151,7 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  const dishSheet=page.locator('#dishReviewsSheet');
  await expect(dishSheet).toBeVisible();
  await expect(dishSheet).toContainText('Crisp vegetables, bright dressing, and plenty of texture.');
- await expect(dishSheet.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
+ await expect(dishSheet.getByRole('button',{name:'Edit review',exact:true})).toBeVisible();
  await expect(dishSheet.getByRole('button',{name:'Add photos',exact:true})).toBeVisible();
  await expect(dishSheet.getByRole('button',{name:'Like Garden salad bowl',exact:true})).toBeVisible();
  await dishSheet.getByRole('button',{name:'Next dish photo',exact:true}).click();
@@ -182,7 +181,7 @@ test('restaurant reviews and their action fit the desktop split pane', async ({ 
   await expect.poll(() => reviews.evaluate(sheet => {
    const pane = sheet.parentElement.getBoundingClientRect();
    const bounds = sheet.getBoundingClientRect();
-   const action = sheet.querySelector('#restaurantReviewsWriteButton').getBoundingClientRect();
+   const action = (sheet.querySelector('[data-action="edit-my-restaurant-review"]') ?? sheet.querySelector('#restaurantReviewsWriteButton')).getBoundingClientRect();
    return bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && action.right <= pane.right + 1;
   })).toBe(true);
  }

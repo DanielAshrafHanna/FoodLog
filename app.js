@@ -847,6 +847,10 @@ const els = {
   restaurantReviewsBody: document.querySelector("#restaurantReviewsBody"),
   dishReviewsSheet: document.querySelector("#dishReviewsSheet"),
   dishReviewsCard: document.querySelector("#dishReviewsCard"),
+  dishSheetMiniHeader: document.querySelector("#dishSheetMiniHeader"),
+  dishMiniTitle: document.querySelector("#dishMiniTitle"),
+  dishMiniRating: document.querySelector("#dishMiniRating"),
+  closeDishMiniHeader: document.querySelector("#closeDishMiniHeader"),
   dishDetailMoreButton: document.querySelector("#dishDetailMoreButton"),
   dishReviewsBody: document.querySelector("#dishReviewsBody"),
   dishDetailFooter: document.querySelector("#dishDetailFooter"),
@@ -1288,12 +1292,31 @@ function formatUpdatedTime(value) {
   }).format(date);
 }
 
+function formatReviewDate(value) {
+  const timestamp = Number(value);
+  const date = new Date(Number.isFinite(timestamp) ? timestamp : value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  if (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  ) {
+    return "Today";
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  }).format(date);
+}
+
 function reviewTimestampMarkup(value) {
   const timestamp = Number(value);
   const date = new Date(Number.isFinite(timestamp) ? timestamp : value);
-  const label = formatUpdatedTime(value);
+  const label = formatReviewDate(value);
   if (Number.isNaN(date.getTime()) || !label) return "";
-  return `<time class="review-updated-time" datetime="${escapeHtml(date.toISOString())}">Updated ${escapeHtml(label)}</time>`;
+  return `<time class="review-updated-time" datetime="${escapeHtml(date.toISOString())}">${escapeHtml(label)}</time>`;
 }
 
 function myDishReviewEntry(dish) {
@@ -2488,6 +2511,59 @@ function openDishActionMenu(dishId, opener = document.activeElement) {
   navigator.vibrate?.(12);
 }
 
+const reviewFilters = new Map();
+const expandedReviewKeys = new Set();
+const expandedGoodToKnow = new Set();
+
+function getReviewFilter(scopeKey) {
+  return reviewFilters.get(scopeKey) ?? "all";
+}
+
+function setReviewFilter(scopeKey, filter) {
+  reviewFilters.set(scopeKey, filter);
+}
+
+function reviewDistributionCounts(ratings) {
+  const counts = [0, 0, 0, 0, 0]; // 5★ down to 1★
+  for (const entry of ratings) {
+    const idx = Math.max(0, Math.min(4, 5 - Math.round(Number(entry.rating) || 0)));
+    counts[idx] += 1;
+  }
+  return counts;
+}
+
+function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, filter, includeHighest = false }) {
+  if (ratings.length < 3 || avg === null) return "";
+  const counts = reviewDistributionCounts(ratings);
+  const bars = [5, 4, 3, 2, 1].map((star, idx) => {
+    const c = counts[idx];
+    const pct = ratings.length ? Math.round((c / ratings.length) * 100) : 0;
+    return `<div class="rating-dist-row">
+      <span class="rating-dist-star">${star}</span>
+      <span class="rating-dist-track" aria-hidden="true"><span class="rating-dist-fill" style="width:${pct}%"></span></span>
+      <span class="rating-dist-count">${c}</span>
+    </div>`;
+  }).join("");
+  const pills = [
+    ["all", `All ${ratings.length}`],
+    ["written", `Written ${writtenCount}`],
+    ["recent", "Recent"],
+    ...(includeHighest ? [["highest", "Highest"]] : [])
+  ].map(([key, label]) => `<button type="button" class="review-filter-pill${filter === key ? " is-active" : ""}" data-action="set-review-filter" data-review-scope="${escapeHtml(scopeKey)}" data-review-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join("");
+
+  return `
+    <div class="rating-snapshot-card">
+      <div class="rating-snapshot-left">
+        <strong class="reviews-overview-number">${formatRating(avg)}</strong>
+        ${starsMarkup(avg)}
+        <span class="rating-snapshot-sub">${ratings.length} ratings · ${writtenCount} written</span>
+      </div>
+      <div class="rating-snapshot-bars" aria-label="Rating breakdown">${bars}</div>
+    </div>
+    <div class="review-filter-pills" role="group" aria-label="Filter reviews">${pills}</div>
+  `;
+}
+
 let restaurantReviewsId = null;
 function renderRestaurantReviewsSheet() {
   const restaurant = restaurantById(restaurantReviewsId);
@@ -2500,15 +2576,18 @@ function renderRestaurantReviewsSheet() {
   const mine = myRestaurantRatingEntry(restaurant);
 
   if (els.restaurantReviewsOverview && els.restaurantReviewsSummary) {
-    els.restaurantReviewsOverview.hidden = ratings.length === 0;
-    if (ratings.length > 0 && avg !== null) {
-      els.restaurantReviewsSummary.innerHTML = `
-        <strong class="reviews-overview-number">${formatRating(avg)}</strong>
-        <div class="reviews-overview-meta">
-          ${starsMarkup(avg)}
-          <span>${ratings.length} ${ratings.length === 1 ? "rating" : "ratings"} · ${writtenCount} written</span>
-        </div>
-      `;
+    // Only render standalone summary banner when >= 3 ratings; < 3 already shows ★ in Place Header.
+    els.restaurantReviewsOverview.hidden = ratings.length < 3;
+    if (ratings.length >= 3 && avg !== null) {
+      const scopeKey = `restaurant:${restaurant.id}`;
+      els.restaurantReviewsSummary.innerHTML = renderRatingSnapshotMarkup({
+        avg,
+        ratings,
+        writtenCount,
+        scopeKey,
+        filter: getReviewFilter(scopeKey),
+        includeHighest: true
+      });
     } else {
       els.restaurantReviewsSummary.innerHTML = "";
     }
@@ -2516,8 +2595,9 @@ function renderRestaurantReviewsSheet() {
 
   const write = document.querySelector("#restaurantReviewsWriteButton");
   if (write) {
-    write.hidden = !canReview || ratings.length === 0;
-    write.textContent = mine ? "Edit your review" : "Write a review";
+    // Eliminate duplicate Edit trigger when user's own review card is already below.
+    write.hidden = !canReview || ratings.length === 0 || Boolean(mine);
+    write.textContent = "+ Write a review";
   }
 
   const markup = renderRatingsBreakdown(restaurant);
@@ -2536,11 +2616,32 @@ function openRestaurantReviewsSheet(opener = document.activeElement, animate = t
 }
 function closeRestaurantReviewsSheet() { selectDetailSection('dishes'); }
 
+function syncDishSheetScrollState() {
+  const card = els.dishReviewsCard;
+  const body = els.dishReviewsBody;
+  const mini = els.dishSheetMiniHeader;
+  const miniClose = els.closeDishMiniHeader;
+  if (!card || !body) return;
+  const scrolled = body.scrollTop > 220;
+  card.classList.toggle("is-dish-sheet-scrolled", scrolled);
+  if (mini) {
+    mini.setAttribute("aria-hidden", String(!scrolled));
+    mini.classList.toggle("is-visible", scrolled);
+  }
+  if (miniClose) {
+    miniClose.tabIndex = scrolled ? 0 : -1;
+  }
+}
+
 function closeDishReviewsSheet({restoreFocus = true} = {}) {
   const dishId = dishReviewsDishId;
   const target = dishReviewsReturnFocus;
   dishReviewsDishId = null;
   dishReviewsReturnFocus = null;
+  els.dishReviewsCard?.classList.remove("is-dish-sheet-scrolled");
+  els.dishSheetMiniHeader?.classList.remove("is-visible");
+  els.dishSheetMiniHeader?.setAttribute("aria-hidden", "true");
+  if (els.closeDishMiniHeader) els.closeDishMiniHeader.tabIndex = -1;
   els.dishReviewsSheet?.close();
   if (!restoreFocus) return;
   afterDialogFocusRestore(() => {
@@ -2549,6 +2650,12 @@ function closeDishReviewsSheet({restoreFocus = true} = {}) {
 }
 
 const dishPhotoPositions = new Map();
+
+function dishPhotoContributorName(photo) {
+  const name = String(photo?.contributorName ?? "").trim();
+  if (!name || name === "Contributor unknown") return "";
+  return name;
+}
 
 function restoreDishDetailPhotoPosition(dishId) {
   const track = els.dishReviewsBody?.querySelector(".dish-photo-track");
@@ -2564,13 +2671,27 @@ function restoreDishDetailPhotoPosition(dishId) {
 function renderDishDetailSheet(dish) {
   if (!dish || !els.dishReviewsSheet) return;
   const photos = galleryPhotos(dish);
+  const ratings = dishRatings(dish);
   const avg = averageDishRating(dish);
-  const count = dishRatings(dish).length;
+  const count = ratings.length;
+  const writtenCount = ratings.filter((entry) => entry.notes?.trim()).length;
   const canReview = state.canEdit || !canUseSupabase;
   const canOpenMore = canManageDish(dish);
   const hasPhotos = photos.length > 0;
+  const myReview = myDishReviewEntry(dish);
 
   els.dishReviewsCard?.classList.toggle("has-dish-photo", hasPhotos);
+
+  if (els.dishMiniTitle) els.dishMiniTitle.textContent = dish.name;
+  if (els.dishMiniRating) {
+    if (avg !== null) {
+      els.dishMiniRating.textContent = `★ ${formatRating(avg)} (${count})`;
+      els.dishMiniRating.hidden = false;
+    } else {
+      els.dishMiniRating.textContent = "";
+      els.dishMiniRating.hidden = true;
+    }
+  }
 
   if (els.dishDetailMoreButton) {
     els.dishDetailMoreButton.hidden = !canOpenMore;
@@ -2578,19 +2699,34 @@ function renderDishDetailSheet(dish) {
     els.dishDetailMoreButton.setAttribute("aria-label", `More actions for ${dish.name}`);
   }
 
+  const savedPhotoIndex = Math.max(0, Math.min(photos.length - 1, dishPhotoPositions.get(dish.id) ?? 0));
+  const initialContributor = hasPhotos ? dishPhotoContributorName(photos[savedPhotoIndex] ?? photos[0]) : "";
+
   const photoCarousel = hasPhotos
     ? `<div class="dish-carousel dish-detail-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
-        <div class="dish-photo-track">${photos.map((photo, index) => `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-credit="${escapeHtml(photoAttribution(photo, { compact: true }))}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`).join("")}</div>
-        ${photos.length > 1 ? `<div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ""}
+        <div class="dish-photo-track">${photos.map((photo, index) => {
+          const contributor = dishPhotoContributorName(photo);
+          return `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-contributor="${escapeHtml(contributor)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`;
+        }).join("")}</div>
+        <span class="dish-photo-contributor-chip" data-dish-photo-chip${initialContributor ? "" : " hidden"}>${initialContributor ? `Photo · ${escapeHtml(initialContributor)}` : ""}</span>
+        ${photos.length > 1 ? `<div class="dish-photo-dots" aria-hidden="true">${photos.map((_, idx) => `<span class="dish-photo-dot${idx === savedPhotoIndex ? " is-active" : ""}"></span>`).join("")}</div>
+        <div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ""}
       </div>`
     : "";
 
   const scorePill = avg !== null
-    ? `<span class="dish-sheet-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong>${count > 1 ? `<span class="dish-score-count">(${count})</span>` : ""}</span>`
-    : `<span class="dish-sheet-score-pill dish-sheet-score-pill--empty">Unrated</span>`;
+    ? `<span class="dish-sheet-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong><span class="dish-score-count">(${count})</span></span>`
+    : `<span class="dish-sheet-score-pill dish-sheet-score-pill--empty">No ratings</span>`;
 
-  const savedPhotoIndex = Math.max(0, Math.min(photos.length - 1, dishPhotoPositions.get(dish.id) ?? 0));
-  const initialCredit = hasPhotos ? photoAttribution(photos[savedPhotoIndex] ?? photos[0], { compact: true }) : "";
+  const scopeKey = `dish:${dish.id}`;
+  const snapshotMarkup = renderRatingSnapshotMarkup({
+    avg,
+    ratings,
+    writtenCount,
+    scopeKey,
+    filter: getReviewFilter(scopeKey),
+    includeHighest: false
+  });
   const likesMarkup = renderDishLikes(dish);
   const reviewsMarkup = renderDishRatingsFullList(dish);
   const previousTrack = els.dishReviewsBody?.querySelector(".dish-photo-track");
@@ -2599,6 +2735,7 @@ function renderDishDetailSheet(dish) {
   }
 
   if (els.dishReviewsBody) {
+    const prevScroll = dishReviewsDishId === dish.id ? els.dishReviewsBody.scrollTop : 0;
     els.dishReviewsBody.innerHTML = `
       ${photoCarousel}
       <div class="dish-sheet-identity">
@@ -2606,40 +2743,46 @@ function renderDishDetailSheet(dish) {
           <h2 id="dishReviewsTitle">${escapeHtml(dish.name)}</h2>
           ${scorePill}
         </div>
-        ${initialCredit ? `<p class="dish-sheet-photo-credit" data-dish-photo-credit>${escapeHtml(initialCredit)}</p>` : ""}
       </div>
       ${likesMarkup ? `<div class="dish-detail-likes-wrap">${likesMarkup}</div>` : ""}
-      <div class="dish-detail-reviews-wrap${count === 1 ? " is-single-review" : ""}">
-        ${count > 1 ? `<h3 class="dish-detail-section-label">${count} reviews</h3>` : ""}
+      ${snapshotMarkup ? `<div class="dish-sheet-snapshot-wrap">${snapshotMarkup}</div>` : ""}
+      <div class="dish-detail-reviews-wrap">
         ${reviewsMarkup}
       </div>
     `;
     mountDishCarousels(els.dishReviewsBody);
     const nextTrack = els.dishReviewsBody.querySelector(".dish-photo-track");
-    const creditEl = els.dishReviewsBody.querySelector("[data-dish-photo-credit]");
+    const chipEl = els.dishReviewsBody.querySelector("[data-dish-photo-chip]");
+    const dots = [...els.dishReviewsBody.querySelectorAll(".dish-photo-dot")];
     if (nextTrack) {
       const syncPhotoMeta = () => {
         if (nextTrack.clientWidth <= 0) return;
         const idx = Math.max(0, Math.min(nextTrack.children.length - 1, Math.round(nextTrack.scrollLeft / nextTrack.clientWidth)));
         dishPhotoPositions.set(dish.id, idx);
         const activeBtn = nextTrack.children[idx];
-        if (creditEl && activeBtn?.dataset?.photoCredit) {
-          creditEl.textContent = activeBtn.dataset.photoCredit;
+        const contributor = activeBtn?.dataset?.photoContributor ?? "";
+        if (chipEl) {
+          chipEl.textContent = contributor ? `Photo · ${contributor}` : "";
+          chipEl.hidden = !contributor;
         }
+        dots.forEach((dot, i) => dot.classList.toggle("is-active", i === idx));
       };
       nextTrack.addEventListener("scroll", syncPhotoMeta, { passive: true });
       restoreDishDetailPhotoPosition(dish.id);
       syncPhotoMeta();
     }
+    if (prevScroll > 0) els.dishReviewsBody.scrollTop = prevScroll;
+    syncDishSheetScrollState();
   }
 
   if (els.dishReviewsWriteButton) {
     els.dishReviewsWriteButton.hidden = !canReview;
-    els.dishReviewsWriteButton.textContent = myDishReviewEntry(dish) ? "Edit your review" : "Add your review";
+    els.dishReviewsWriteButton.textContent = myReview ? "Edit review" : "Rate dish";
+    els.dishReviewsWriteButton.classList.toggle("is-tonal-review", Boolean(myReview));
   }
   if (els.dishDetailSecondaryActions) {
     els.dishDetailSecondaryActions.innerHTML = canReview
-      ? `${renderDishLikeAction(dish, { showCount: true })}<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal"><span>Add photos</span></button>`
+      ? `${renderDishLikeAction(dish, { compactCount: true })}<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal" aria-label="Add photos"><span>Add photo</span></button>`
       : "";
   }
   if (els.dishDetailFooter) {
@@ -2651,12 +2794,15 @@ function openDishReviewsSheet(dishId, opener = document.activeElement) {
   const dish = dishById(dishId);
   if (!dish) return;
 
+  const isDifferentDish = dishReviewsDishId !== dishId;
   dishReviewsDishId = dishId;
   dishReviewsReturnFocus = opener;
   renderDishDetailSheet(dish);
   if (!els.dishReviewsSheet?.open) {
+    if (isDifferentDish && els.dishReviewsBody) els.dishReviewsBody.scrollTop = 0;
     els.dishReviewsSheet?.showModal();
     restoreDishDetailPhotoPosition(dish.id);
+    syncDishSheetScrollState();
     navigator.vibrate?.(12);
   }
 }
@@ -2696,9 +2842,10 @@ function closeRestaurantRatingModal() {
   if (restaurantReviewsActive()) {
     afterDialogFocusRestore(() => {
       const writeBtn = document.querySelector("#restaurantReviewsWriteButton");
-      const target = writeBtn && !writeBtn.hidden
-        ? writeBtn
-        : els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
+      const target = (writeBtn && !writeBtn.hidden ? writeBtn : null)
+        ?? els.restaurantReviewsBody?.querySelector('[data-action="edit-my-restaurant-review"]')
+        ?? els.restaurantReviewsBody?.querySelector('[data-own-review] [data-action="review-actions"]')
+        ?? els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
       target?.focus({ preventScroll: true });
     });
   }
@@ -5724,11 +5871,176 @@ const starActionIcon = '<svg class="btn-icon" viewBox="0 0 24 24" width="15" hei
 const dishPlaceholderIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
 const cameraFallbackIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
 
-function renderRatingsBreakdown(restaurant) {
+function reviewUpdatedMs(entry) {
+  const numeric = Number(entry?.updatedAt);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  const parsed = Date.parse(entry?.updatedAt ?? "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function applyReviewFilter(orderedRatings, filter) {
+  if (filter === "written") {
+    return orderedRatings.filter((entry) => Boolean(entry.notes?.trim()));
+  }
+  if (filter === "recent") {
+    return [...orderedRatings].sort((a, b) => reviewUpdatedMs(b) - reviewUpdatedMs(a));
+  }
+  if (filter === "highest") {
+    return [...orderedRatings].sort((a, b) => {
+      const diff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+      if (Math.abs(diff) > 0.001) return diff;
+      const aHasNotes = a.notes?.trim() ? 1 : 0;
+      const bHasNotes = b.notes?.trim() ? 1 : 0;
+      if (bHasNotes !== aHasNotes) return bHasNotes - aHasNotes;
+      return reviewUpdatedMs(b) - reviewUpdatedMs(a);
+    });
+  }
+  return orderedRatings;
+}
+
+function renderAdaptiveReviewsMarkup({
+  mode,
+  entityId,
+  entityName,
+  rawRatings,
+  canReview
+}) {
   const { email: myEmail } = currentRaterIdentity();
-  const ratings = orderReviewsForViewer(restaurantRatings(restaurant), myEmail);
+  const ordered = orderReviewsForViewer(rawRatings, myEmail);
+  const isDish = mode === "dish";
+  const scopeKey = `${mode}:${entityId}`;
+  const activeFilter = ordered.length >= 3 ? getReviewFilter(scopeKey) : "all";
+  const filtered = applyReviewFilter(ordered, activeFilter);
+  const canModerate = isSuperuser();
+  const rowBaseClass = isDish ? "dish-rating-row" : "rating-row";
+  const mineClass = isDish ? "dish-rating-row--mine" : "rating-row--mine";
+  const listClass = isDish ? "dish-ratings-list dish-ratings-list--full" : "ratings-list";
+
+  const writtenEntries = filtered.filter((entry) => Boolean(entry.notes?.trim()));
+  const starOnlyEntries = activeFilter === "written"
+    ? []
+    : filtered.filter((entry) => !entry.notes?.trim());
+
+  const renderWrittenRow = (entry) => {
+    const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
+    const displayName = ratingLabelFor(entry);
+    const notesText = String(entry.notes ?? "").trim();
+    const reviewKey = `${scopeKey}:${entry.email.toLowerCase()}`;
+    const isLong = notesText.length > 180 || (notesText.match(/\n/g)?.length ?? 0) >= 3;
+    const isExpanded = expandedReviewKeys.has(reviewKey);
+    const removeBtn = canModerate && !isMine
+      ? isDish
+        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+        : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+      : "";
+    const inlineEditBtn = !isDish && isMine && canReview
+      ? `<button class="review-inline-edit" type="button" data-action="edit-my-restaurant-review" aria-label="Edit your review">Edit</button>`
+      : "";
+    const inlineDate = reviewTimestampMarkup(entry.updatedAt);
+
+    return `
+      <li class="${rowBaseClass} editorial-review-card${isMine ? ` ${mineClass}` : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && canReview ? `data-own-review data-review-type="${mode}" data-review-id="${escapeHtml(entityId)}" data-review-email="${escapeHtml(entry.email)}"` : ""}>
+        <div class="${rowBaseClass}-head editorial-review-head">
+          <div class="editorial-review-author">
+            <span class="editorial-review-avatar${isMine ? " is-mine" : ""}" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
+            <div class="editorial-review-identity">
+              <span class="${rowBaseClass}-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+              <span class="${rowBaseClass}-score editorial-review-stars">
+                ${starsMarkup(entry.rating)}
+                <strong>${formatRating(entry.rating)}</strong>
+                ${isDish && inlineDate ? `<span class="review-date-dot" aria-hidden="true">·</span>${inlineDate}` : ""}
+              </span>
+            </div>
+          </div>
+          <span class="editorial-review-controls">
+            ${inlineEditBtn}
+            ${removeBtn}
+            ${isMine && canReview ? reviewActionsButton(mode, entityId, entry.email) : ""}
+          </span>
+        </div>
+        <p class="${isDish ? "dish-rating-review " : ""}editorial-review-prose${isLong && !isExpanded ? " editorial-review-prose--clamped" : ""}">${escapeHtml(notesText)}</p>
+        ${isLong ? `<button type="button" class="review-read-more" data-action="toggle-review-expand" data-review-key="${escapeHtml(reviewKey)}" aria-expanded="${isExpanded}">${isExpanded ? "Show less" : "Read more"}</button>` : ""}
+        ${!isDish ? inlineDate : ""}
+      </li>`;
+  };
+
+  const renderStarOnlyRow = (entry) => {
+    const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
+    const displayName = ratingLabelFor(entry);
+    const removeBtn = canModerate && !isMine
+      ? isDish
+        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+        : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+      : "";
+    const addNoteBtn = isMine && canReview
+      ? isDish
+        ? `<button type="button" class="also-rated-add-note" data-action="write-dish-review" data-dish-id="${escapeHtml(entityId)}">+ Add a note</button>`
+        : `<button type="button" class="also-rated-add-note" data-action="edit-my-restaurant-review">+ Add a note</button>`
+      : "";
+    const dateEl = reviewTimestampMarkup(entry.updatedAt);
+
+    return `
+      <li class="${rowBaseClass} also-rated-row${isMine ? ` ${mineClass}` : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && canReview ? `data-own-review data-review-type="${mode}" data-review-id="${escapeHtml(entityId)}" data-review-email="${escapeHtml(entry.email)}"` : ""}>
+        <div class="also-rated-person">
+          <span class="also-rated-avatar${isMine ? " is-mine" : ""}" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
+          <span class="${rowBaseClass}-name also-rated-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+        </div>
+        <div class="also-rated-meta">
+          ${addNoteBtn || dateEl}
+          <span class="also-rated-score" aria-label="Rated ${formatRating(entry.rating)} out of 5"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(entry.rating)}</strong></span>
+          ${removeBtn}
+          ${isMine && canReview ? reviewActionsButton(mode, entityId, entry.email) : ""}
+        </div>
+      </li>`;
+  };
+
+  if (activeFilter === "written" && !writtenEntries.length) {
+    return `<div class="reviews-filter-empty">
+      <p>No written reviews yet.</p>
+      <button type="button" class="review-filter-reset" data-action="set-review-filter" data-review-scope="${escapeHtml(scopeKey)}" data-review-filter="all">Show all ratings</button>
+    </div>`;
+  }
+
+  const parts = [];
+  if (writtenEntries.length) {
+    if (isDish) {
+      parts.push(`<h3 class="reviews-subsection-label">Written reviews · ${writtenEntries.length}</h3>`);
+    }
+    parts.push(`<ul class="${listClass}">${writtenEntries.map(renderWrittenRow).join("")}</ul>`);
+  }
+
+  if (starOnlyEntries.length) {
+    if (!writtenEntries.length) {
+      const mine = ordered.find((entry) => entry.email.toLowerCase() === myEmail.toLowerCase());
+      const nudgeCopy = isDish
+        ? "Share what stood out — flavor, texture, or portion size."
+        : `Share what stood out about ${escapeHtml(entityName)} — vibe, service, or tips.`;
+      const nudgeBtn = canReview
+        ? isDish
+          ? `<button type="button" class="reviews-nudge-action" data-action="write-dish-review" data-dish-id="${escapeHtml(entityId)}">${mine ? "+ Add a note" : "Write a review"}</button>`
+          : `<button type="button" class="reviews-nudge-action" data-action="write-restaurant-rating">${mine ? "+ Add a note" : "Write a review"}</button>`
+        : "";
+      parts.push(`<div class="reviews-star-only-nudge">
+        <div class="reviews-star-only-copy">
+          <strong>No written notes yet</strong>
+          <span>${nudgeCopy}</span>
+        </div>
+        ${nudgeBtn}
+      </div>`);
+    }
+    parts.push(`<div class="also-rated-section">
+      <h3 class="reviews-subsection-label">Also rated by · ${starOnlyEntries.length}</h3>
+      <ul class="also-rated-list">${starOnlyEntries.map(renderStarOnlyRow).join("")}</ul>
+    </div>`);
+  }
+
+  return parts.join("");
+}
+
+function renderRatingsBreakdown(restaurant) {
+  const ratings = restaurantRatings(restaurant);
+  const canReview = state.canEdit || !canUseSupabase;
   if (!ratings.length) {
-    const canReview = state.canEdit || !canUseSupabase;
     return `
     <div class="ratings-breakdown">
       <div class="detail-empty-card detail-empty-card--reviews">
@@ -5740,41 +6052,15 @@ function renderRatingsBreakdown(restaurant) {
     </div>`;
   }
 
-  const canModerate = isSuperuser();
-  const rows = ratings
-    .map((entry) => {
-      const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
-      const displayName = ratingLabelFor(entry);
-      const removeBtn = canModerate && !isMine
-        ? `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
-        : "";
-      return `
-      <li class="rating-row editorial-review-card${isMine ? " rating-row--mine" : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="restaurant" data-review-id="${escapeHtml(restaurant.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
-        <div class="rating-row-head editorial-review-head">
-          <div class="editorial-review-author">
-            <span class="editorial-review-avatar" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
-            <div class="editorial-review-identity">
-              <span class="rating-row-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
-              <span class="rating-row-score editorial-review-stars">
-                ${starsMarkup(entry.rating)}
-                <strong>${formatRating(entry.rating)}</strong>
-              </span>
-            </div>
-          </div>
-          <span class="editorial-review-controls">
-            ${removeBtn}
-            ${isMine && (state.canEdit || !canUseSupabase) ? reviewActionsButton("restaurant", restaurant.id, entry.email) : ""}
-          </span>
-        </div>
-        ${entry.notes ? `<p class="editorial-review-prose">${escapeHtml(entry.notes)}</p>` : ""}
-        ${reviewTimestampMarkup(entry.updatedAt)}
-      </li>`;
-    })
-    .join("");
-
   return `
     <div class="ratings-breakdown">
-      <ul class="ratings-list">${rows}</ul>
+      ${renderAdaptiveReviewsMarkup({
+        mode: "restaurant",
+        entityId: restaurant.id,
+        entityName: restaurant.name,
+        rawRatings: ratings,
+        canReview
+      })}
     </div>`;
 }
 
@@ -5982,18 +6268,39 @@ function renderDetail() {
     ? `<button class="hero-photos-button" type="button" data-action="open-photo-library" aria-label="See all ${photoEntries.length} photos">${libraryGridIcon}<span>${photoPillText}</span></button>`
     : "";
 
-  // Unified scannable metadata (location + price)
-  const metaParts = [];
-  const locationLabel = locations.length > 1 ? restaurantLocationSummary(restaurant) : String(restaurant.location ?? "").trim();
-  if (locationLabel) metaParts.push(locationLabel);
-  const priceLabel = restaurantPriceLabel(restaurant.price);
-  if (priceLabel) metaParts.push(priceLabel);
-
-  // Clean compact chips (cuisines, playlists, visited-by people)
   const cuisineTags = String(restaurant.cuisine ?? "")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+  const primaryCuisine = cuisineTags[0] ?? "";
+  const extraCuisines = cuisineTags.slice(1);
+
+  // Unified scannable metadata (location · primary cuisine · price)
+  const metaParts = [];
+  const locationLabel = locations.length > 1 ? restaurantLocationSummary(restaurant) : String(restaurant.location ?? "").trim();
+  if (locationLabel) metaParts.push(locationLabel);
+  if (primaryCuisine) metaParts.push(primaryCuisine);
+  const priceLabel = restaurantPriceLabel(restaurant.price);
+  if (priceLabel) metaParts.push(priceLabel);
+
+  // Disambiguated visited-by facepile (distinct from playlists & extra cuisine tags)
+  const visitedPeople = (restaurant.visited ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
+  const peopleLabel = visitedPeople.length === 1
+    ? visitedPeople[0]
+    : visitedPeople.length === 2
+      ? `${visitedPeople[0]} & ${visitedPeople[1]}`
+      : visitedPeople.length === 3
+        ? `${visitedPeople[0]}, ${visitedPeople[1]} & ${visitedPeople[2]}`
+        : visitedPeople.length > 3
+          ? `${visitedPeople[0]}, ${visitedPeople[1]} & ${visitedPeople.length - 2} others`
+          : "";
+  const peopleFacepileMarkup = visitedPeople.length
+    ? `<div class="detail-people-facepile" aria-label="Visited by ${escapeHtml(visitedPeople.join(", "))}">
+        <span class="detail-people-avatars" aria-hidden="true">${visitedPeople.slice(0, 3).map((person, idx) => `<span class="detail-people-avatar detail-people-avatar--${idx % 3}">${escapeHtml(likeInitials(person))}</span>`).join("")}</span>
+        <span class="detail-people-text">Visited by ${escapeHtml(peopleLabel)}</span>
+      </div>`
+    : "";
+
   const quickAdds = [
     locations.length <= 1 && !restaurant.location && canManagePlace
       ? '<button class="inline-detail-action" type="button" data-action="quick-add-location" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add location</button>'
@@ -6002,6 +6309,24 @@ function renderDetail() {
       ? '<button class="inline-detail-action" type="button" data-action="quick-add-cuisine" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add cuisine</button>'
       : ""
   ].filter(Boolean);
+
+  const placeNotes = String(restaurant.notes ?? "").trim();
+  const goodToKnowLong = placeNotes.length > 110 || (placeNotes.match(/\n/g)?.length ?? 0) >= 2;
+  const goodToKnowExpanded = expandedGoodToKnow.has(restaurant.id);
+  const goodToKnowMarkup = placeNotes
+    ? `<div class="detail-good-to-know${goodToKnowLong && !goodToKnowExpanded ? " is-clamped" : ""}">
+        <span class="detail-good-to-know-icon" aria-hidden="true">✦</span>
+        <div class="detail-good-to-know-body">
+          <div class="detail-good-to-know-copy">
+            <strong class="detail-good-to-know-label">Good to know</strong>
+            <span class="detail-good-to-know-sep" aria-hidden="true">·</span>
+            <span class="restaurant-description">${escapeHtml(placeNotes)}</span>
+          </div>
+          ${goodToKnowLong ? `<button type="button" class="detail-good-to-know-more" data-action="toggle-good-to-know" data-restaurant-id="${restaurant.id}" aria-expanded="${goodToKnowExpanded}">${goodToKnowExpanded ? "Show less" : "Read more"}</button>` : ""}
+        </div>
+        ${canManagePlace ? `<button type="button" class="detail-good-to-know-edit" data-action="edit-restaurant" aria-label="Edit good to know note">Edit</button>` : ""}
+      </div>`
+    : "";
 
   const visitPillMarkup = isVisited
     ? `<span class="visit-pill visit-pill--visited visit-status visit-status--been"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Visited</span></span>`
@@ -6022,8 +6347,23 @@ function renderDetail() {
   const currentDishFilter = hasTopRatedDishes && sectionView?.dishFilter === "top" ? "top" : "all";
   if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
   const visibleDishes = currentDishFilter === "top"
-    ? activeDishes.filter((dish) => (averageDishRating(dish) ?? 0) >= 4)
+    ? activeDishes
+        .map((dish, index) => ({
+          dish,
+          index,
+          avg: averageDishRating(dish) ?? 0,
+          count: dishRatings(dish).length
+        }))
+        .filter((entry) => entry.avg >= 4)
+        .sort((a, b) => {
+          if (Math.abs(b.avg - a.avg) > 0.001) return b.avg - a.avg;
+          if (b.count !== a.count) return b.count - a.count;
+          return a.index - b.index;
+        })
+        .map((entry) => entry.dish)
     : activeDishes;
+
+  const hasSecondaryTags = extraCuisines.length || (restaurant.playlists ?? []).length || quickAdds.length;
 
   const detailMarkup = `
       <div class="detail-mobile-nav">
@@ -6048,12 +6388,15 @@ function renderDetail() {
           ${visitPillMarkup}
           ${metaParts.length ? `<span class="detail-meta-line">${escapeHtml(metaParts.join(" · "))}</span>` : ""}
         </div>
-        ${cuisineTags.length || (restaurant.playlists ?? []).length || (restaurant.visited ?? []).length || quickAdds.length ? `<div class="detail-chips-row">
-          ${cuisineTags.map((tag) => `<span class="detail-chip">${escapeHtml(tag)}</span>`).join("")}
-          ${(restaurant.playlists ?? []).map((name) => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("")}
-          ${(restaurant.visited ?? []).map((person) => `<span class="detail-chip detail-chip--person">${PILL_ICONS.person}<span>${escapeHtml(person)}</span></span>`).join("")}
-          ${quickAdds.join("")}
+        ${peopleFacepileMarkup || hasSecondaryTags ? `<div class="detail-context-row">
+          ${peopleFacepileMarkup}
+          ${hasSecondaryTags ? `<div class="detail-chips-row">
+            ${extraCuisines.map((tag) => `<span class="detail-chip detail-chip--cuisine">${escapeHtml(tag)}</span>`).join("")}
+            ${(restaurant.playlists ?? []).map((name) => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("")}
+            ${quickAdds.join("")}
+          </div>` : ""}
         </div>` : ""}
+        ${goodToKnowMarkup}
         ${primaryActionControl || mapsControl ? `<div class="detail-actions">
           ${primaryActionControl}
           ${mapsControl}
@@ -6098,8 +6441,6 @@ function renderDetail() {
               </div>`
       }
     </div>
-
-    ${restaurant.notes ? `<section class="restaurant-description" aria-label="Restaurant description"><h3>About this place</h3><p class="notes">${escapeHtml(restaurant.notes)}</p></section>` : ""}
 
     ${canUseSupabase && !state.session ? `<div class="detail-guest-access"><button class="google-action" type="button" data-action="sign-in-google">${document.querySelector('#guestGoogleSignInButton').innerHTML}</button><p class="muted">Sign in to request editing access.</p></div>` : ''}
     </section>
@@ -6224,25 +6565,69 @@ const heartIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" s
 function dishLikeUserId() { return state.session?.user?.id ?? (!canUseSupabase ? 'local:you' : ''); }
 const dishReviewIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/><path d="M8 10h8M8 14h5"/></svg>';
 const dishCameraIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>';
-function renderDishLikeAction(dish, { showCount = false } = {}) {
-  const likes = activeDishLikes(dish);
-  const mine = likes.some(like => like.userId === dishLikeUserId());
+function unifiedDishLikes(dish) {
+  const myId = dishLikeUserId();
+  const active = activeDishLikes(dish).sort((a, b) => Number(b.userId === myId) - Number(a.userId === myId));
+  const seenNames = new Set();
+  const list = [];
+  for (const like of active) {
+    const isMine = Boolean(myId && like.userId === myId);
+    const rawName = String(like.name ?? "").trim() || (isMine ? "You" : "Friend");
+    const norm = rawName.toLowerCase();
+    seenNames.add(norm);
+    list.push({
+      name: rawName,
+      label: isMine ? "You" : rawName,
+      initials: likeInitials(rawName),
+      isMine,
+      isLegacy: false
+    });
+  }
+  for (const legacyRaw of dish.likedBy ?? []) {
+    const rawName = String(legacyRaw ?? "").trim();
+    if (!rawName) continue;
+    const norm = rawName.toLowerCase();
+    if (seenNames.has(norm)) continue;
+    seenNames.add(norm);
+    list.push({
+      name: rawName,
+      label: rawName,
+      initials: likeInitials(rawName),
+      isMine: false,
+      isLegacy: true
+    });
+  }
+  return list;
+}
+
+function renderDishLikeAction(dish, { showCount = false, compactCount = false } = {}) {
+  const activeLikes = activeDishLikes(dish);
+  const totalCount = unifiedDishLikes(dish).length;
+  const mine = activeLikes.some(like => like.userId === dishLikeUserId());
   const busy = state.submitting.has(`dish-like:${dish.id}`);
-  const countSuffix = showCount && likes.length > 0 ? ` (${likes.length})` : "";
+  if (compactCount) {
+    return `<button type="button" class="dish-command dish-like-toggle dish-like-toggle--compact${mine ? ' is-liked' : ''}" data-action="toggle-dish-like" data-dish-id="${dish.id}" aria-label="Like ${escapeHtml(dish.name)}" aria-pressed="${mine}" title="${mine ? 'Remove your like' : 'Add your like'}"${busy ? ' disabled aria-busy="true"' : ''}>${heartIcon}<span class="dish-like-count">${busy ? "…" : totalCount}</span></button>`;
+  }
+  const countSuffix = showCount && totalCount > 0 ? ` (${totalCount})` : "";
   const label = busy ? "Saving…" : mine ? `Liked${countSuffix}` : `Like${countSuffix}`;
   return `<button type="button" class="dish-command dish-like-toggle${mine ? ' is-liked' : ''}" data-action="toggle-dish-like" data-dish-id="${dish.id}" aria-label="Like ${escapeHtml(dish.name)}" aria-pressed="${mine}" title="${mine ? 'Remove your like' : 'Add your like'}"${busy ? ' disabled aria-busy="true"' : ''}>${heartIcon}<span>${label}</span></button>`;
 }
+
 function renderDishLikes(dish) {
-  const likes = activeDishLikes(dish).sort((a, b) => Number(b.userId === dishLikeUserId()) - Number(a.userId === dishLikeUserId()));
-  const names = likes.map(like => like.userId === dishLikeUserId() ? 'You' : like.name || 'Friend');
-  const label = names.length <= 2 ? names.join(' and ') : `${names[0]}, ${names[1]} +${names.length - 2}`;
-  const legacy = (dish.likedBy ?? []).filter(Boolean);
-  if (!likes.length && !legacy.length && !dishLikeErrors.has(dish.id)) return '';
+  const likes = unifiedDishLikes(dish);
+  if (!likes.length && !dishLikeErrors.has(dish.id)) return '';
+  const names = likes.map((entry) => entry.label);
+  const summary = names.length === 1
+    ? names[0]
+    : names.length === 2
+      ? `${names[0]} & ${names[1]}`
+      : `${names[0]}, ${names[1]} & ${names.length - 2} ${names.length - 2 === 1 ? "other" : "others"}`;
   return `<div class="dish-likes" aria-label="Likes for ${escapeHtml(dish.name)}">
-    <div class="dish-likes-row">
-      ${likes.length ? `<button type="button" class="dish-like-people" data-action="show-dish-likes" data-dish-id="${dish.id}" aria-controls="dishLikesPopover" aria-expanded="false" aria-label="See everyone who liked ${escapeHtml(dish.name)}"><span class="dish-like-avatars" aria-hidden="true">${likes.slice(0, 3).map(like => `<span>${escapeHtml(likeInitials(like.name))}</span>`).join('')}</span><span><strong>${escapeHtml(label)}</strong><small>${likes.length} ${likes.length === 1 ? 'like' : 'likes'} · See everyone</small></span></button>` : ''}
-    </div>
-    ${legacy.length ? `<p class="dish-legacy-likes">Earlier likes: ${legacy.map(escapeHtml).join(', ')}</p>` : ''}
+    ${likes.length ? `<button type="button" class="dish-like-people dish-likes-facepile" data-action="show-dish-likes" data-dish-id="${dish.id}" aria-controls="dishLikesPopover" aria-expanded="false" aria-label="See everyone who liked ${escapeHtml(dish.name)}">
+      <span class="dish-like-avatars" aria-hidden="true">${likes.slice(0, 3).map((entry, idx) => `<span class="dish-like-avatar--${idx % 3}${entry.isMine ? " is-mine" : ""}">${escapeHtml(entry.initials)}</span>`).join("")}</span>
+      <span class="dish-likes-summary-text">Liked by ${escapeHtml(summary)}</span>
+      <svg class="dish-likes-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>` : ""}
     ${dishLikeErrors.has(dish.id) ? `<p class="dish-like-error" role="alert">${escapeHtml(dishLikeErrors.get(dish.id))}</p>` : ''}
   </div>`;
 }
@@ -6320,7 +6705,7 @@ function openDishLikes(dishId, opener) {
   if (dishLikesPopover.matches(':popover-open')) dishLikesPopover.hidePopover();
   dishLikesContext = { dishId, opener };
   document.querySelector('#dishLikesContext').textContent = dish.name;
-  document.querySelector('#dishLikesList').innerHTML = activeDishLikes(dish).map(like => `<li><span class="dish-like-person-initial" aria-hidden="true">${escapeHtml(likeInitials(like.name))}</span><span>${escapeHtml(like.name || 'Friend')}${like.userId === dishLikeUserId() && like.name !== 'You' ? '<small>You</small>' : ''}</span></li>`).join('');
+  document.querySelector('#dishLikesList').innerHTML = unifiedDishLikes(dish).map(entry => `<li><span class="dish-like-person-initial" aria-hidden="true">${escapeHtml(entry.initials)}</span><span>${escapeHtml(entry.name)}${entry.isMine && entry.name !== 'You' ? '<small>You</small>' : ''}</span></li>`).join('');
   positionDishLikesPopover(opener);
   dishLikesPopover.showPopover();
   positionDishLikesPopover(opener);
@@ -6350,7 +6735,7 @@ function renderDish(dish) {
   const avg = averageDishRating(dish);
   const ratings = orderReviewsForViewer(dishRatings(dish), currentRaterIdentity().email);
   const count = ratings.length;
-  const likesCount = activeDishLikes(dish).length;
+  const likesCount = unifiedDishLikes(dish).length;
   const canReview = state.canEdit || !canUseSupabase;
   const canOpenMore = canManageDish(dish);
   const hasActions = canReview || count > 0;
@@ -6399,45 +6784,22 @@ function renderDishRatingsPreview(dish) {
 }
 
 function renderDishRatingsFullList(dish) {
-  const { email: myEmail } = currentRaterIdentity();
-  const ratings = orderReviewsForViewer(dishRatings(dish), myEmail);
+  const ratings = dishRatings(dish);
+  const canReview = state.canEdit || !canUseSupabase;
   if (!ratings.length) {
-    return `<p class="dish-ratings-empty muted">No reviews yet. Be the first to rate this dish.</p>`;
+    return `<div class="dish-empty-reviews-card">
+      <strong>No reviews yet</strong>
+      <p>${canReview ? "Be the first to rate this dish and share what stood out." : "No one has rated this dish yet."}</p>
+    </div>`;
   }
 
-  const canModerate = isSuperuser();
-  const rows = ratings
-    .map((entry) => {
-      const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
-      const displayName = ratingLabelFor(entry);
-      const removeBtn = canModerate && !isMine
-        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(dish.id)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
-        : "";
-      return `
-      <li class="dish-rating-row editorial-review-card${isMine ? " dish-rating-row--mine" : ""}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="dish" data-review-id="${escapeHtml(dish.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
-        <div class="dish-rating-row-head editorial-review-head">
-          <div class="editorial-review-author">
-            <span class="editorial-review-avatar" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
-            <div class="editorial-review-identity">
-              <span class="dish-rating-row-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
-              <span class="dish-rating-row-score editorial-review-stars">
-                ${starsMarkup(entry.rating)}
-                <strong>${formatRating(entry.rating)}</strong>
-              </span>
-            </div>
-          </div>
-          <span class="editorial-review-controls">
-            ${removeBtn}
-            ${isMine && (state.canEdit || !canUseSupabase) ? reviewActionsButton("dish", dish.id, entry.email) : ""}
-          </span>
-        </div>
-        ${entry.notes ? `<p class="dish-rating-review editorial-review-prose">${escapeHtml(entry.notes)}</p>` : ""}
-        ${reviewTimestampMarkup(entry.updatedAt)}
-      </li>`;
-    })
-    .join("");
-
-  return `<ul class="dish-ratings-list dish-ratings-list--full">${rows}</ul>`;
+  return renderAdaptiveReviewsMarkup({
+    mode: "dish",
+    entityId: dish.id,
+    entityName: dish.name,
+    rawRatings: ratings,
+    canReview
+  });
 }
 
 function setActiveSurface(surface) {
@@ -10182,7 +10544,7 @@ els.clearFiltersButton?.addEventListener("click", () => {
 bindBackdropDismiss(els.filterSheet, closeFilterSheet);
 bindSheetSwipe(els.filterSheet, { onDismiss: closeFilterSheet });
 bindSheetSwipe(els.dishReviewsSheet, {
-  handleSelector: ".sheet-handle, .dish-sheet-topbar, .dish-sheet-identity",
+  handleSelector: ".sheet-handle, .dish-sheet-topbar, .dish-sheet-mini-header, .dish-sheet-identity",
   enabled: () => window.innerWidth <= 980,
   onDismiss: () => closeDishReviewsSheet()
 });
@@ -10194,6 +10556,8 @@ els.placeActionSheet?.addEventListener("cancel", (event) => {
   closePlaceActionSheet();
 });
 els.closeDishReviewsSheet?.addEventListener("click", closeDishReviewsSheet);
+els.closeDishMiniHeader?.addEventListener("click", closeDishReviewsSheet);
+els.dishReviewsBody?.addEventListener("scroll", syncDishSheetScrollState, { passive: true });
 els.closeDishActionSheet?.addEventListener("click", () => closeDishActionSheet());
 bindBackdropDismiss(els.dishActionSheet, () => closeDishActionSheet());
 els.dishActionSheet?.addEventListener("cancel", (event) => {
@@ -10234,6 +10598,25 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
   if (action === "contribute-dish-photos") openDishPhotoContribution(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId || dishReviewsDishId, target, { animate: pointerActivated });
   if (action === "show-dish-likes") openDishLikes(target.dataset.dishId || dishReviewsDishId, target);
+  if (action === "write-dish-review") openDishReviewModal(target.dataset.dishId || dishReviewsDishId, target);
+  if (action === "set-review-filter") {
+    const scope = target.dataset.reviewScope;
+    const filter = target.dataset.reviewFilter;
+    if (scope && filter) {
+      setReviewFilter(scope, filter);
+      const dish = dishById(dishReviewsDishId);
+      if (dish) renderDishDetailSheet(dish);
+    }
+  }
+  if (action === "toggle-review-expand") {
+    const key = target.dataset.reviewKey;
+    if (key) {
+      if (expandedReviewKeys.has(key)) expandedReviewKeys.delete(key);
+      else expandedReviewKeys.add(key);
+      const dish = dishById(dishReviewsDishId);
+      if (dish) renderDishDetailSheet(dish);
+    }
+  }
   if (action === "dish-gallery") {
     openDishGallery(target.dataset.dishId || dishReviewsDishId, target.dataset.photoId, () =>
       els.dishReviewsSheet?.querySelector(`[data-action="dish-gallery"][data-photo-id="${CSS.escape(target.dataset.photoId ?? "")}"]`)
@@ -10256,38 +10639,10 @@ els.restaurantRatingModal?.addEventListener("cancel", (event) => {
   closeRestaurantRatingModal();
 });
 
-els.detailPanel.addEventListener("pointerdown", (event) => {
-  if (event.target.closest("[data-own-review]")) return;
-  const card = event.target.closest(".dish-card[data-has-actions]");
-  if (!card || event.button !== 0) return;
-  startDishLongPress(card, event);
-});
 els.detailPanel.addEventListener("pointerdown", startDetailSwipe);
-
-els.detailPanel.addEventListener("pointermove", (event) => {
-  if (!dishLongPressOrigin || event.pointerId !== dishLongPressOrigin.pointerId) return;
-  if (moveCancelsDishLongPress(event)) clearDishLongPress();
-});
 els.detailPanel.addEventListener("pointermove", moveDetailSwipe, { passive: false });
-
-els.detailPanel.addEventListener("pointerup", (event) => {
-  if (dishLongPressOrigin?.pointerId === event.pointerId) clearDishLongPress();
-});
 els.detailPanel.addEventListener("pointerup", (event) => finishDetailSwipe(event));
-
-els.detailPanel.addEventListener("pointercancel", (event) => {
-  if (dishLongPressOrigin?.pointerId === event.pointerId) clearDishLongPress();
-});
 els.detailPanel.addEventListener("pointercancel", (event) => finishDetailSwipe(event, true));
-
-els.detailPanel.addEventListener("contextmenu", (event) => {
-  const card = event.target.closest(".dish-card[data-has-actions]");
-  const review = event.target.closest("[data-action='open-dish-reviews']");
-  if (!card || (event.target.closest("[data-action]") && !review)) return;
-  event.preventDefault();
-  if (review) { openDishReviewsSheet(card.dataset.dishId, review); return; }
-  openDishActionMenu(card.dataset.dishId, card.querySelector(".dish-more-action") ?? card);
-});
 
 els.placeActionWantToGo?.addEventListener("click", async () => {
   const id = placeActionRestaurantId;
@@ -10616,6 +10971,14 @@ els.detailPanel.addEventListener("click", (event) => {
   }
   if (action === "open-place-actions") openPlaceActionMenu(currentRestaurant()?.id, target);
   if (action === "edit-restaurant") openRestaurantModal(currentRestaurant()?.id);
+  if (action === "toggle-good-to-know") {
+    const id = target.dataset.restaurantId || currentRestaurant()?.id;
+    if (id) {
+      if (expandedGoodToKnow.has(id)) expandedGoodToKnow.delete(id);
+      else expandedGoodToKnow.add(id);
+      renderDetail();
+    }
+  }
   if (action === "quick-add-location" || action === "quick-add-cuisine") openQuickMetadata(action === "quick-add-location" ? "location" : "cuisine", target);
   if (action === "write-restaurant-rating") openRestaurantRatingModal(currentRestaurant()?.id);
   if (action === "back-to-list") {
@@ -11696,9 +12059,29 @@ boot();
 els.restaurantReviewsSheet.addEventListener('click', event => {
   event.stopPropagation();
   const target = event.target.closest('[data-action]');
-  if (target?.dataset.action === 'write-restaurant-rating') openRestaurantRatingModal(restaurantReviewsId ?? currentRestaurant()?.id);
-  if (target?.dataset.action === 'review-actions') openOwnReviewActions(target);
-  if (target?.dataset.action === 'remove-rating') removeRating(target.dataset.email);
+  if (!target) return;
+  const action = target.dataset.action;
+  if (action === 'write-restaurant-rating' || action === 'edit-my-restaurant-review') {
+    openRestaurantRatingModal(restaurantReviewsId ?? currentRestaurant()?.id);
+  }
+  if (action === 'review-actions') openOwnReviewActions(target);
+  if (action === 'remove-rating') removeRating(target.dataset.email);
+  if (action === 'set-review-filter') {
+    const scope = target.dataset.reviewScope;
+    const filter = target.dataset.reviewFilter;
+    if (scope && filter) {
+      setReviewFilter(scope, filter);
+      renderRestaurantReviewsSheet();
+    }
+  }
+  if (action === 'toggle-review-expand') {
+    const key = target.dataset.reviewKey;
+    if (key) {
+      if (expandedReviewKeys.has(key)) expandedReviewKeys.delete(key);
+      else expandedReviewKeys.add(key);
+      renderRestaurantReviewsSheet();
+    }
+  }
 });
 els.restaurantReviewsBody.tabIndex = -1;
 document.querySelector('#restaurantReviewsWriteButton').onclick = () => openRestaurantRatingModal(restaurantReviewsId);

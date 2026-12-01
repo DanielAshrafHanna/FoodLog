@@ -18,7 +18,7 @@ for(const theme of ['light','dark'])test(`${theme} restaurant identity and dish 
  await expect(card.getByRole('button',{name:'Edit dish details',exact:true})).toHaveCount(0);
  await card.locator('[data-action="open-dish-reviews"]').click();
  const sheet=page.locator('#dishReviewsSheet');
- const review=sheet.getByRole('button',{name:'Edit your review',exact:true}),photos=sheet.getByRole('button',{name:'Add photos',exact:true}),like=sheet.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
+ const review=sheet.getByRole('button',{name:'Edit review',exact:true}),photos=sheet.getByRole('button',{name:'Add photos',exact:true}),like=sheet.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
  const bounds=await Promise.all([review,photos,like].map(el=>el.boundingBox()));
  for(const box of bounds){expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeLessThanOrEqual(56);}
  if(info.project.name==='mobile-chromium')await expect(like).toBeInViewport();

@@ -14,17 +14,19 @@ const fixture = [
     price: '$$$',
     maps: 'https://www.google.com/maps?q=YIWAN',
     playlists: ['Date night'],
-    visited: ['Daniel Hanna'],
+    visited: ['Daniel Hanna', 'Jano'],
+    notes: 'Credit cards accepted · Ask for Engy.',
     updatedBy: 'Daniel Hanna',
     updatedAt: 300,
     photos: [{ id: 'p1', photo, thumb, isCover: true, contributorName: 'Daniel Hanna' }],
     ratings: [
       { email: 'you', name: 'Daniel Hanna', rating: 4, notes: "Great food but hate that it's in Rehab.", updatedAt: '2026-11-01T12:00:00Z' },
-      { email: 'maya@example.com', name: 'Maya Mansour', rating: 5, notes: 'The Biangbiang noodles and sizzling eggplant are unreal.', updatedAt: '2026-11-05T19:30:00Z' }
+      { email: 'maya@example.com', name: 'Maya Mansour', rating: 5, notes: 'The Biangbiang noodles and sizzling eggplant are unreal.', updatedAt: '2026-11-05T19:30:00Z' },
+      { email: 'jano@example.com', name: 'Jano Alaa', rating: 5, notes: '', updatedAt: '2026-11-06T19:30:00Z' }
     ],
     dishes: [
       { id: 'd1', name: 'Hot Tofu', photos: [{ id: 'dp1', photo, thumb, contributorName: 'Daniel' }], ratings: [{ email: 'you', name: 'Daniel', rating: 4.5, notes: 'Rich numbing chili oil, silky tofu cubes.' }], likes: [{ userId: 'local:you', name: 'Daniel' }], likedBy: [] },
-      { id: 'd2', name: 'Sizzling Eggplant', photos: [{ id: 'dp2', photo, thumb, contributorName: 'Daniel' }], ratings: [{ email: 'you', name: 'Daniel', rating: 4.5, notes: 'Caramelized glaze with toasted sesame.' }], likes: [], likedBy: [] },
+      { id: 'd2', name: 'Sizzling Eggplant', photos: [{ id: 'dp2', photo, thumb, contributorName: null }], ratings: [{ email: 'you', name: 'Daniel', rating: 5, notes: 'Caramelized glaze with toasted sesame.' }], likes: [], likedBy: [] },
       { id: 'd3', name: 'Lanzhou Noodles', photos: [], ratings: [{ email: 'you', name: 'Daniel', rating: 3.5, notes: 'Chewy hand-pulled noodles.' }], likes: [], likedBy: [] }
     ]
   },
@@ -102,18 +104,28 @@ for (const theme of ['light', 'dark']) {
     const detail = page.locator('#detailPanel');
     await expect(detail.locator('.detail-name-row h2')).toHaveText('YIWAN');
     await expect(detail.locator('.visit-pill--visited')).toContainText('Visited');
-    await expect(detail.locator('.rating-summary-pill')).toContainText('4.5');
+    await expect(detail.locator('.rating-summary-pill')).toContainText('4.7');
+    await expect(detail.locator('.detail-meta-line')).toContainText('Chinese');
+    await expect(detail.locator('.detail-people-facepile')).toContainText('Visited by Daniel Hanna & Jano');
+    await expect(detail.locator('.detail-good-to-know')).toContainText('Credit cards accepted');
+    const heroOverlap = await detail.evaluate(el => {
+      const img = el.querySelector('.detail-hero > img').getBoundingClientRect();
+      const sheet = el.querySelector('.detail-sheet').getBoundingClientRect();
+      return img.bottom - sheet.top;
+    });
+    expect(heroOverlap).toBeGreaterThanOrEqual(16);
     await expect(detail.locator('.detail-primary-cta')).toHaveText('Add dish');
     await expect(detail.getByRole('link', { name: 'Open in Maps', exact: true })).toHaveClass(/secondary-action/);
     await expect(detail.locator('[data-section="dishes"]')).toHaveText('Dishes 3');
-    await expect(detail.locator('[data-section="reviews"]')).toHaveText('Reviews 2');
+    await expect(detail.locator('[data-section="reviews"]')).toHaveText('Reviews 3');
     await expect(detail.locator('[data-section="photos"]')).toHaveText('Photos 3');
     await expect(detail.locator('.updated-by-line')).toHaveCount(0);
 
-    // Filter pills on populated dishes
+    // Filter pills on populated dishes — Top rated filters >= 4 AND sorts highest rating first
     await expect(detail.locator('.dish-card')).toHaveCount(3);
     await detail.locator('[data-dish-filter="top"]').click();
     await expect(detail.locator('.dish-card')).toHaveCount(2);
+    await expect(detail.locator('.dish-card .dish-card-open')).toHaveText(['Sizzling Eggplant', 'Hot Tofu']);
     await detail.locator('[data-dish-filter="all"]').click();
     await expect(detail.locator('.dish-card')).toHaveCount(3);
     await checkAxe();
@@ -155,11 +167,18 @@ for (const theme of ['light', 'dark']) {
     expect(sheetViolations).toEqual([]);
     await page.keyboard.press('Escape');
 
-    // Reviews tab: single contextual edit action, no form-like "Review" label
+    // Reviews tab (>= 3 ratings): histogram + filter pills, written first + compact star-only, inline Edit on own card
     await detail.locator('#detail-tab-reviews').click();
     await expect(page.locator('#restaurantReviewsOverview')).toBeVisible();
-    await expect(page.locator('#restaurantReviewsWriteButton')).toHaveText('Edit your review');
+    await expect(page.locator('#restaurantReviewsOverview .rating-dist-row')).toHaveCount(5);
+    await expect(page.locator('#restaurantReviewsWriteButton')).toBeHidden();
+    await expect(page.locator('#restaurantReviewsBody [data-action="edit-my-restaurant-review"]')).toBeVisible();
     await expect(page.locator('#restaurantReviewsBody .editorial-review-card')).toHaveCount(2);
+    await expect(page.locator('#restaurantReviewsBody .also-rated-row')).toHaveCount(1);
+    await page.locator('#restaurantReviewsOverview [data-review-filter="written"]').click();
+    await expect(page.locator('#restaurantReviewsBody .also-rated-row')).toHaveCount(0);
+    await page.locator('#restaurantReviewsOverview [data-review-filter="all"]').click();
+    await expect(page.locator('#restaurantReviewsBody .also-rated-row')).toHaveCount(1);
     await expect(page.locator('#restaurantReviewsBody .restaurant-rating-review')).toHaveCount(0);
     await checkAxe();
 

@@ -508,7 +508,7 @@ test("shows dishes before empty restaurant ratings on a phone", async ({ page })
   await expect(page.locator(".dish-card").getByRole("heading", { name: "Hand pulled noodles" })).toBeVisible();
 });
 
-test("keeps dish creation beside the dish list and opens compact dish actions by click or hold", async ({ page }) => {
+test("keeps dish creation beside the dish list and opens dish reviews on tap while More opens actions", async ({ page }) => {
   await page.locator(".restaurant-row").filter({ hasText: "Silkroad" }).click();
 
   const ratings = page.locator(".ratings-breakdown");
@@ -527,6 +527,7 @@ test("keeps dish creation beside the dish list and opens compact dish actions by
   await actions.getByRole("button", { name: "Close dish actions" }).click();
   await expect(more).toBeFocused();
 
+  // Long-press on dish card no longer pops up the old action menu; tap opens dish reviews instead.
   await dish.dispatchEvent("pointerdown", {
     button: 0,
     pointerId: 41,
@@ -535,8 +536,10 @@ test("keeps dish creation beside the dish list and opens compact dish actions by
     clientX: 24,
     clientY: 24
   });
-  await page.waitForTimeout(600);
-  await expect(actions).toBeVisible();
+  await page.waitForTimeout(550);
+  await expect(actions).toBeHidden();
+  await dish.locator('[data-action="open-dish-reviews"]').click();
+  await expect(page.locator("#dishReviewsSheet")).toBeVisible();
 });
 
 test("turns an empty dish section into a clear first-dish action", async ({ page }) => {
@@ -589,10 +592,11 @@ test("adds, edits, trashes, and restores a focused restaurant rating", async ({ 
   await ratingDialog.getByRole("button", { name: "Save my review" }).click();
   await expect(page.locator(".rating-summary-pill")).toBeVisible();
   await page.locator(".rating-summary-pill").click();
-  await expect(page.locator("#restaurantReviewsWriteButton")).toHaveText("Edit your review");
+  await expect(page.locator("#restaurantReviewsWriteButton")).toBeHidden();
+  await expect(page.locator("#restaurantReviewsBody .rating-row--mine [data-action='edit-my-restaurant-review']")).toBeVisible();
   await expect(page.locator("#restaurantReviewsBody .rating-row--mine")).toContainText("Warm room, gracious service");
 
-  await page.locator("#restaurantReviewsWriteButton").click();
+  await page.locator("#restaurantReviewsBody .rating-row--mine [data-action='edit-my-restaurant-review']").click();
   ratingDialog = page.getByRole("dialog", { name: "Edit your review" });
   await expect(ratingDialog.getByLabel("Your review")).toHaveValue("Warm room, gracious service, and a table worth returning to.");
   await ratingDialog.getByRole("button", { name: "Increase restaurant rating by half a star" }).click();
@@ -602,7 +606,7 @@ test("adds, edits, trashes, and restores a focused restaurant rating", async ({ 
   await expect(page.locator("#restaurantReviewsBody .rating-row--mine")).toContainText("2");
   await expect(page.locator("#restaurantReviewsBody .rating-row--mine")).toContainText("Warm room and polished service.");
 
-  await page.locator("#restaurantReviewsWriteButton").click();
+  await page.locator("#restaurantReviewsBody .rating-row--mine [data-action='edit-my-restaurant-review']").click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Move my review to Trash" }).click();
   await expect(page.locator("#restaurantReviewsSheet").getByRole("button", { name: "Write a review", exact: true })).toBeVisible();
@@ -616,7 +620,7 @@ test("adds, edits, trashes, and restores a focused restaurant rating", async ({ 
     await page.locator(".restaurant-row").filter({ has: page.getByRole("heading", { name: restaurantName, exact: true }) }).click();
   }
   await page.locator("#detail-tab-reviews").click();
-  await expect(page.locator("#restaurantReviewsWriteButton")).toHaveText("Edit your review");
+  await expect(page.locator("#restaurantReviewsBody .rating-row--mine [data-action='edit-my-restaurant-review']")).toBeVisible();
 });
 
 test("keeps each restaurant review separate from the shared description", async ({ page }) => {
@@ -683,7 +687,7 @@ test("restores a dish-review draft, shows the current review first, and keeps Tr
   await page.locator(".restaurant-row").first().click();
   const dish = page.locator('.dish-card[data-dish-id="draft-review-dish"]');
   await dish.locator('[data-action="open-dish-reviews"]').click();
-  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Add your review" }).click();
+  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Rate dish" }).click();
   let reviewDialog = page.getByRole("dialog", { name: "Add your review" });
   await reviewDialog.getByRole("button", { name: "Increase review rating by half a star" }).click();
   await reviewDialog.getByRole("button", { name: "Increase review rating by half a star" }).click();
@@ -692,7 +696,7 @@ test("restores a dish-review draft, shows the current review first, and keeps Tr
   await reviewDialog.getByRole("button", { name: "Close review", exact: true }).click();
 
   await dish.locator('[data-action="open-dish-reviews"]').click();
-  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Add your review" }).click();
+  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Rate dish" }).click();
   reviewDialog = page.getByRole("dialog", { name: "Add your review" });
   const reviewDraftNotice = reviewDialog.locator(".draft-notice");
   await expect(reviewDraftNotice.getByText("Draft restored from this tab")).toBeVisible();
@@ -712,8 +716,8 @@ test("restores a dish-review draft, shows the current review first, and keeps Tr
   await expect(dish.locator("time")).toHaveCount(0);
 
   await dish.locator('[data-action="open-dish-reviews"]').click();
-  await expect(page.locator('#dishReviewsSheet .dish-rating-row').first().locator('time')).toContainText('Updated');
-  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Edit your review" }).click();
+  await expect(page.locator('#dishReviewsSheet .dish-rating-row').first().locator('time')).toHaveText('Today');
+  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Edit review" }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Move my review to Trash" }).click();
   await expect(dish.locator('[data-action="open-dish-reviews"]')).toBeVisible();
@@ -761,7 +765,7 @@ test("keeps separate ratings and reviews from multiple people on one dish", asyn
   await expect(dish.locator(".dish-score-pill")).toContainText("4.5");
   await expect(dish.locator(".dish-score-pill")).toContainText("(2)");
   await dish.locator('[data-action="open-dish-reviews"]').click();
-  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Add your review" }).click();
+  await page.locator("#dishReviewsSheet").getByRole("button", { name: "Rate dish" }).click();
 
   let reviewDialog = page.getByRole("dialog", { name: "Add your review" });
   await expect(reviewDialog.getByText(/Posting as You/)).toBeVisible();
@@ -798,7 +802,7 @@ test("keeps separate ratings and reviews from multiple people on one dish", asyn
   await expect(reviewsSheet).toContainText("Deep chili flavor.");
   await expect(reviewsSheet).toContainText("Great texture.");
   await expect(reviewsSheet).toContainText("Bright heat and a clean finish.");
-  await reviewsSheet.getByRole("button", { name: "Edit your review" }).click();
+  await reviewsSheet.getByRole("button", { name: "Edit review" }).click();
 
   reviewDialog = page.getByRole("dialog", { name: "Edit your review" });
   await expect(reviewDialog.locator("#dishReviewRatingReadout")).toHaveText("3 / 5");

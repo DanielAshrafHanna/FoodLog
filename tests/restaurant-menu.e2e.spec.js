@@ -26,8 +26,9 @@ for (const theme of ['light','dark']) test(`${theme} dishes lead and photo-led e
   await expect(detail.locator('[role=tab]')).toHaveCount(3);
   await expect(detail.locator('.rating-summary-pill')).toContainText('(2)');
   await detail.locator('[data-action=open-restaurant-reviews]').first().click();
-  await expect(page.locator('#restaurantReviewsSummary')).toContainText('2 ratings · 1 written');
-  await expect(page.locator('#restaurantReviewsSheet .ratings-list .rating-row')).toHaveCount(2);
+  await expect(page.locator('#restaurantReviewsOverview')).toBeHidden();
+  await expect(page.locator('#restaurantReviewsSheet .ratings-list .rating-row')).toHaveCount(1);
+  await expect(page.locator('#restaurantReviewsSheet .also-rated-list .also-rated-row')).toHaveCount(1);
   await detail.locator('#detail-tab-dishes').click();
   const thumbSize=await first.locator('.dish-thumb').boundingBox();
   expect(thumbSize.width).toBeGreaterThanOrEqual(96);

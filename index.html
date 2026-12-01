@@ -1234,14 +1234,21 @@ __MODULE_PRELOADS__
         <p class="restaurant-reviews-place" id="restaurantReviewsPlace" hidden></p>
         <div class="reviews-overview-banner" id="restaurantReviewsOverview" hidden>
           <div class="reviews-overview-score" id="restaurantReviewsSummary"></div>
-          <button class="secondary-action compact place-section-action" id="restaurantReviewsWriteButton" type="button" hidden>Write a review</button>
         </div>
+        <button class="secondary-action compact place-section-action reviews-write-cta" id="restaurantReviewsWriteButton" type="button" hidden>+ Write a review</button>
         <div class="sheet-body dish-reviews-body" id="restaurantReviewsBody"></div>
       </div>
     </section>
 
     <dialog class="sheet dish-reviews-sheet" id="dishReviewsSheet" aria-labelledby="dishReviewsTitle">
       <div class="sheet-card dish-reviews-card" id="dishReviewsCard">
+        <header class="dish-sheet-mini-header" id="dishSheetMiniHeader" aria-hidden="true">
+          <div class="dish-sheet-mini-meta">
+            <span class="dish-sheet-mini-title" id="dishMiniTitle"></span>
+            <span class="dish-sheet-mini-rating" id="dishMiniRating" hidden></span>
+          </div>
+          <button class="icon-button dish-sheet-circle-btn dish-sheet-mini-close" type="button" id="closeDishMiniHeader" aria-label="Close dish details" tabindex="-1"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+        </header>
         <div class="dish-sheet-topbar">
           <div class="sheet-handle" aria-hidden="true"></div>
           <div class="dish-sheet-header-actions">
@@ -1254,7 +1261,7 @@ __MODULE_PRELOADS__
         </div>
         <div class="sheet-actions dish-reviews-actions" id="dishDetailFooter">
           <div class="dish-detail-secondary-actions" id="dishDetailSecondaryActions"></div>
-          <button class="primary-action compact" id="dishReviewsWriteButton" type="button" hidden>Add your review</button>
+          <button class="primary-action compact" id="dishReviewsWriteButton" type="button" hidden>Rate dish</button>
         </div>
       </div>
     </dialog>

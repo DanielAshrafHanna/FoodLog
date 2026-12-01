@@ -397,15 +397,19 @@ test('card photos scroll independently, open the selected photo, zoom, and resto
   expect(saved.photoRemovals).toEqual([]); expect(saved.photos).toHaveLength(1);
 });
 
-test('one review summary supports hold and keyboard beside a simplified action menu', async ({page}) => {
+test('one review summary supports tap and keyboard beside a simplified action menu without hold popups', async ({page}) => {
   await page.locator('.restaurant-row').click();
   await expect(page.locator('#detailPanel')).toBeVisible();
   await settleMotion(page);
   const card=page.locator('.dish-card');
   const summary=card.locator('[data-action="open-dish-reviews"]');
   await expect(summary).toBeVisible();
-  await expect(card.getByRole('button',{name:/Read review|Edit your review|Add your review/})).toHaveCount(0);
+  await expect(card.getByRole('button',{name:/Read review|Edit review|Rate dish/})).toHaveCount(0);
+  // Holding on the card does not pop up the old action menu.
   await summary.dispatchEvent('pointerdown',{pointerId:21,button:0,isPrimary:true,clientX:40,clientY:40});
+  await page.waitForTimeout(550);
+  await expect(page.locator('#dishActionSheet')).toBeHidden();
+  await summary.click();
   await expect(page.locator('#dishReviewsSheet')).toBeVisible();
   await expect(page.locator('#dishActionSheet')).toBeHidden();
   await page.keyboard.press('Escape');
@@ -421,7 +425,7 @@ test('one review summary supports hold and keyboard beside a simplified action m
   await page.locator('#closeDishActionSheet').click();
   await summary.click();
   await expect(page.locator('#dishReviewsSheet')).toContainText('Sweet and smoky.');
-  await expect(page.locator('#dishReviewsWriteButton')).toHaveText('Add your review');
+  await expect(page.locator('#dishReviewsWriteButton')).toHaveText('Rate dish');
 });
 
 test('pinch zoom resets between photos and gallery controls meet accessibility requirements', async ({page}) => {
@@ -571,13 +575,13 @@ test('dish More deletes the whole dish; own-review deletion stays in its focused
   await expect(more).toBeVisible();
   await more.getByRole('button',{name:'Close dish actions',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
-  await sheet.getByRole('button',{name:'Add your review',exact:true}).click();
+  await sheet.getByRole('button',{name:'Rate dish',exact:true}).click();
   const review=page.locator('#dishReviewModal');
   await review.getByRole('button',{name:'Increase review rating by half a star'}).click();
   await review.getByLabel('Your review (optional)').fill('My own review');
   await review.getByRole('button',{name:'Save my review',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
-  await sheet.getByRole('button',{name:'Edit your review',exact:true}).click();
+  await sheet.getByRole('button',{name:'Edit review',exact:true}).click();
   await review.getByRole('button',{name:'Move my review to Trash',exact:true}).click();
   await expect(review).toBeHidden();
   let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
@@ -585,7 +589,7 @@ test('dish More deletes the whole dish; own-review deletion stays in its focused
   expect(saved.ratings.find(r=>r.email!=='friend@example.com').deletedAt).toBeTruthy();
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
-  await expect(sheet.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Edit review',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
@@ -669,14 +673,14 @@ test('dish card exposes review and photo contributions without opening More', as
   const sheet=page.locator('#dishReviewsSheet');
   await card.locator('[data-action="open-dish-reviews"]').click();
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('button',{name:'Add your review',exact:true})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Rate dish',exact:true})).toBeVisible();
   await expect(sheet.getByRole('button',{name:'Add photos',exact:true})).toBeVisible();
-  await sheet.getByRole('button',{name:'Add your review',exact:true}).click();
+  await sheet.getByRole('button',{name:'Rate dish',exact:true}).click();
   await expect(page.locator('#dishReviewModal')).toBeVisible();
   await page.locator('#dishReviewModal').getByRole('button',{name:'Increase review rating by half a star'}).click();
   await page.locator('#dishReviewModal').getByRole('button',{name:'Save my review',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
-  await expect(sheet.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Edit review',exact:true})).toBeVisible();
   await sheet.getByRole('button',{name:'Add photos',exact:true}).click();
   await expect(page.locator('#photoContributionModal')).toBeVisible();
   await expect(page.locator('#dishActionSheet')).toBeHidden();
