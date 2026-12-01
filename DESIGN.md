@@ -490,7 +490,7 @@ Dany chose inline filters with glass place menus and a quieter account menu. The
 - **Numerals.** Schibsted Grotesk's tabular figures give commas, points and "1" a full digit width ("1 , 200", "4 . 3"), so prices, scores and counts use its proportional default.
 - **Brand.** The "Table Notes" subtitle is removed from the header.
 
-## Place Detail redesign — 2026-12-01 (Dany approved, local)
+## Place Detail redesign — 2026-12-01 (Dany approved, live `004447d`)
 
 - **Full-bleed hero & collapsing mobile header.** Edge-to-edge `4:3` mobile / `16:9` desktop hero with a top-and-bottom gradient scrim, `44px` translucent circular Back (mobile), Bookmark, and More (`•••`) controls, and a bottom-right photo count pill above the overlapping sheet curve. On mobile scroll past the title (`IntersectionObserver`), the header transitions to a frosted glass bar with centered truncated place title. Places without a cover photo use a full-bleed dark-teal gradient hero with initials and an editor-only `+ Add cover photo` action (superseding the `64px` no-photo box).
 - **Overlapping sheet & split action bar.** A `-22px` overlapping rounded sheet (`24px` top radius) holds the full-width `26px` title, clickable warm-amber rating summary pill (`★ 4.5 (2)`), visit status pill (`Visited` or editor-tappable `Want to try`), unified middle-dot metadata, compact cuisine/playlist/people chips (plus inline `+ Add location`/`+ Add cuisine` when empty), and a horizontal split action bar: primary `+ Add dish` (visited) or `Log visit & rate` (unvisited) paired with secondary `Maps` (or multi-location chooser); guests keep `Open in Maps` as primary.
