@@ -8,13 +8,15 @@ test.beforeEach(async ({page}) => {
   await page.reload(); await page.locator('.restaurant-row').click();
 });
 const card = page=>page.locator('.dish-card[data-dish-id="focus-dish"]');
+const sheet = page=>page.locator('#dishReviewsSheet');
+const openSheet = async page=>{if(!await sheet(page).isVisible()) await card(page).locator('[data-action="open-dish-reviews"]').click(); await expect(sheet(page)).toBeVisible();};
 const moreFor = page=>card(page).getByRole('button',{name:/^More actions for /});
 const openDetails = async page=>{await moreFor(page).click();await page.locator('#dishActionSheet').getByRole('button',{name:'Edit dish details',exact:true}).click();};
 const savedDish = page=>page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-cloud-cache-v1')??localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
 test('review shortcuts protect review context, preserve the dish and restore the exact opener',async({page})=>{
   const before=await savedDish(page);
-  const opener=card(page).getByRole('button',{name:'Edit your review',exact:true});
-  await opener.click();
+  await openSheet(page);
+  await sheet(page).getByRole('button',{name:'Edit your review',exact:true}).click();
   const dialog=page.locator('#dishReviewModal');
   await expect(dialog).toBeVisible();
   await expect(page.locator('#dishModal')).toBeHidden();
@@ -23,13 +25,12 @@ test('review shortcuts protect review context, preserve the dish and restore the
   await expect(dialog.locator('input[type=file]')).toHaveCount(0);
   await dialog.getByLabel('Your review (optional)').fill('Sharper review, same dish.');
   await dialog.getByRole('button',{name:'Save my review'}).click();
-  await expect(dialog).toBeHidden(); await expect(opener).toBeFocused();
+  await expect(dialog).toBeHidden(); await expect(card(page).locator('[data-action="open-dish-reviews"]')).toBeFocused();
   const after=await savedDish(page);
   expect(after.name).toBe(before.name);expect(after.likedBy).toEqual(before.likedBy);expect(after.photos).toEqual(before.photos);
   expect(after.ratings.find(r=>r.email==='friend@example.com')).toEqual(before.ratings.find(r=>r.email==='friend@example.com'));
-  await opener.click();await page.keyboard.press('Escape'); await expect(opener).toBeFocused();
-  await card(page).locator('[data-action="open-dish-reviews"]').click();
-  await page.locator('#dishReviewsSheet').getByRole('button',{name:'Actions for your review'}).click();
+  await openSheet(page);
+  await sheet(page).getByRole('button',{name:'Actions for your review'}).click();
   await page.locator('#reviewActionSheet').getByRole('button',{name:'Edit review',exact:true}).click();
   await expect(dialog).toBeVisible();await expect(page.locator('#dishModal')).toBeHidden();
 });
@@ -51,11 +52,14 @@ test('details editor changes only dish details, validates duplicates and preserv
   await dialog.getByLabel('This is a separate dish').check();await dialog.getByRole('button',{name:'Save details'}).click();await expect(dialog).toBeHidden();expect((await savedDish(page)).ratings).toEqual(before.ratings);
 });
 test('photo and restaurant review shortcuts remain focused and return to their controls',async({page})=>{
-  const opener=card(page).getByRole('button',{name:'Add photos',exact:true});await opener.click();
+  await openSheet(page);
+  const opener=sheet(page).getByRole('button',{name:'Add photos',exact:true});await opener.click();
   const dialog=page.locator('#photoContributionModal');await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('slider')).toHaveCount(0);await expect(dialog.locator('textarea,input:not([type=file])')).toHaveCount(0);
   await page.keyboard.press('Escape');await expect(opener).toBeFocused();
-  await page.locator('.restaurant-rating-shortcut').click();const review=page.locator('#restaurantRatingModal');
+  await page.keyboard.press('Escape');
+  await page.locator('#detailPanel .rating-summary-pill').click();
+  await page.locator('#restaurantReviewsWriteButton').click();const review=page.locator('#restaurantRatingModal');
   await expect(review).toBeVisible();await expect(page.locator('#restaurantModal')).toBeHidden();await expect(review.locator('input[type=file]')).toHaveCount(0);
 });
 test('narrow and dark focused dialogs have no serious accessibility issues or horizontal overflow',async({page})=>{
@@ -64,14 +68,16 @@ test('narrow and dark focused dialogs have no serious accessibility issues or ho
   for (const theme of ['light','dark']) {
     await page.evaluate(theme=>document.documentElement.classList.toggle('dark-theme',theme==='dark'),theme);
     for(const action of ['Edit your review','Add photos','Edit dish details']) {
-      if(action==='Edit dish details') await openDetails(page); else await card(page).getByRole('button',{name:action,exact:true}).click();
+      if(action==='Edit dish details') await openDetails(page);
+      else { await openSheet(page); await sheet(page).getByRole('button',{name:action,exact:true}).click(); }
       await page.evaluate(async()=>Promise.all(document.getAnimations().map(animation=>animation.finished.catch(()=>{}))));
-      const dialog=page.locator('dialog[open]');
+      const dialog=page.locator('dialog[open]').last();
       const geometry=await dialog.evaluate(el=>({width:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth+1}));
       expect(geometry.width).toBeLessThanOrEqual(320);expect(geometry.overflow).toBe(false);
       if(action==='Edit dish details'){await expect(dialog.locator('.dish-focused-actions button')).toHaveCount(1);}
-      const failures=await page.evaluate(async()=> (await axe.run(document.querySelector('dialog[open]'))).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));
+      const failures=await page.evaluate(async()=> (await axe.run([...document.querySelectorAll('dialog[open]')].at(-1))).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));
       expect(failures).toEqual([]);await page.keyboard.press('Escape');
+      if(await sheet(page).isVisible()) await page.keyboard.press('Escape');
     }
   }
 });
@@ -98,7 +104,7 @@ async function mockCloud(page, {owner=true}={}) {
   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
   await page.goto('/');await expect(page.locator('#dockAddButton').or(page.locator('#quickAddButton')).first()).toBeAttached();
   await expect(page.locator('.restaurant-row')).toContainText('Focused Table');await page.locator('.restaurant-row').click();
-  await expect(card(page).getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
+  await expect(card(page)).toBeVisible();
 }
 test('cloud details update only the name, keep errors retryable and sync offline edits without touching reviews',async({page,context})=>{
   await mockCloud(page);
@@ -120,11 +126,13 @@ test('a contributor can edit their review but cannot edit or trash another perso
   await mockCloud(page,{owner:false});
   await expect(card(page).getByRole('button',{name:'Edit dish details',exact:true})).toHaveCount(0);
   await expect(card(page).getByRole('button',{name:'More actions for Roasted carrots',exact:true})).toHaveCount(0);
-  const commands=card(page).locator('.dish-action-bar > button');
+  await openSheet(page);
+  await expect(sheet(page).locator('#dishDetailMoreButton')).toBeHidden();
+  const commands=sheet(page).locator('#dishDetailFooter button:visible');
   await expect(commands).toHaveCount(3);
   const widths=await commands.evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().width));
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(44);
-  await card(page).getByRole('button',{name:'Edit your review',exact:true}).click();await expect(page.locator('#dishReviewModal')).toBeVisible();
+  await sheet(page).getByRole('button',{name:'Edit your review',exact:true}).click();await expect(page.locator('#dishReviewModal')).toBeVisible();
 });
 
 
@@ -167,7 +175,9 @@ test('Add dish fits its contents and expanded fields scroll without losing its s
 
 test('menus have one accessible header X and no redundant dismissal footer', async ({page}) => {
   for (const [action,modalId] of [['Add photos','photoContributionModal'],['Edit dish details','dishDetailsModal'],['Edit your review','dishReviewModal'],['More actions for Roasted carrots','dishActionSheet']]) {
-    if(action==='Edit dish details') await openDetails(page); else await card(page).getByRole('button',{name:action,exact:true}).click();
+    if(action==='Edit dish details') await openDetails(page);
+    else if(action==='More actions for Roasted carrots') await card(page).getByRole('button',{name:action,exact:true}).click();
+    else { await openSheet(page); await sheet(page).getByRole('button',{name:action,exact:true}).click(); }
     const modal=page.locator('#'+modalId); await expect(modal).toBeVisible();
     await expect(modal.getByRole('button',{name:/^Cancel$/})).toHaveCount(0);
     const close=modal.locator('button.icon-button').filter({has:page.locator('svg.x-icon')});
@@ -175,5 +185,6 @@ test('menus have one accessible header X and no redundant dismissal footer', asy
     await modal.evaluate(async el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
     const box=await close.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44-0.001);expect(box.height).toBeGreaterThanOrEqual(44-0.001);
     await close.click();await expect(modal).toBeHidden();
+    if(await sheet(page).isVisible()) await page.keyboard.press('Escape');
   }
 });

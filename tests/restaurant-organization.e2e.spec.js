@@ -11,27 +11,18 @@ async function boot(page,theme){
 for(const theme of ['light','dark'])test(`${theme} restaurant identity and dish actions have a clear shared alignment`,async({page},info)=>{
  await boot(page,theme);const detail=page.locator('#detailPanel'),card=detail.locator('.dish-card').first();
  await expect(detail.locator('.detail-header-actions').getByRole('button',{name:'More',exact:true})).toBeVisible();
- await expect(detail.locator('.detail-actions')).toBeHidden();
- await expect(detail.locator('.detail-facts')).toContainText('New Cairo');await expect(detail.locator('.detail-facts')).toContainText('450–1,200 EGP');
+ await expect(detail.locator('.detail-primary-cta')).toHaveText('Add dish');
+ await expect(detail.locator('.map-action')).toHaveCount(0);
+ await expect(detail.locator('.detail-meta-row')).toContainText('New Cairo');await expect(detail.locator('.detail-meta-row')).toContainText('450–1,200 EGP');
  await detail.locator('.detail-bookmark-action').click();await expect(detail.locator('.detail-bookmark-action')).toHaveAttribute('aria-pressed','true');
- const review=card.getByRole('button',{name:'Edit your review',exact:true}),photos=card.getByRole('button',{name:'Add photos',exact:true}),like=card.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
- const bounds=await Promise.all([review,photos,like].map(el=>el.boundingBox()));
- // Rare dish management stays in More, so the strip holds only the frequent actions.
- await expect(card.locator('.dish-action-bar > button')).toHaveCount(3);
  await expect(card.getByRole('button',{name:'Edit dish details',exact:true})).toHaveCount(0);
- // A single bounded action strip replaces the two disconnected rows.
- await expect(card.locator('.dish-action-bar')).toHaveAttribute('role','group');
- for(let i=1;i<bounds.length;i++){
-  expect(bounds[i].y).toBeCloseTo(bounds[0].y,0);
-  expect(bounds[i].x).toBeCloseTo(bounds[i-1].x+bounds[i-1].width+4,0);
- }
+ await card.locator('[data-action="open-dish-reviews"]').click();
+ const sheet=page.locator('#dishReviewsSheet');
+ const review=sheet.getByRole('button',{name:'Edit your review',exact:true}),photos=sheet.getByRole('button',{name:'Add photos',exact:true}),like=sheet.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
+ const bounds=await Promise.all([review,photos,like].map(el=>el.boundingBox()));
  for(const box of bounds){expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeLessThanOrEqual(56);}
  if(info.project.name==='mobile-chromium')await expect(like).toBeInViewport();
- if(process.env.CAPTURE_ORGANIZED_MENU==='1'){
-  await expect(page.locator('#toast')).toBeHidden();await page.mouse.move(0,0);
-  await mkdir('docs/organized-restaurant-menu-2026-10-26',{recursive:true});await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
-  await page.screenshot({path:`docs/organized-restaurant-menu-2026-10-26/${theme}-${info.project.name}.png`});
- }
+ await page.keyboard.press('Escape');
  await detail.getByRole('button',{name:'More',exact:true}).click();await expect(page.locator('#placeActionSheet')).toBeVisible();await page.keyboard.press('Escape');await expect(detail.getByRole('button',{name:'More',exact:true})).toBeFocused();
  const more=card.getByRole('button',{name:'More actions for Grilled chicken bowl',exact:true});
  await more.click();await page.locator('#dishActionSheet').getByRole('button',{name:'Edit dish details',exact:true}).click();await expect(page.locator('#dishDetailsModal')).toBeVisible();await page.keyboard.press('Escape');await expect(more).toBeFocused();
@@ -39,7 +30,5 @@ for(const theme of ['light','dark'])test(`${theme} restaurant identity and dish 
  for(const width of [320,390,515,980,1024,1440]){
   await page.setViewportSize({width,height:900});expect(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  const commands=await card.locator('.dish-command').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().toJSON()));
-  for(const box of commands){expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.height).toBeLessThanOrEqual(56);}
  }
 });

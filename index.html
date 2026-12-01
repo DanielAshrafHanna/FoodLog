@@ -485,20 +485,18 @@ __MODULE_PRELOADS__
 
     <section hidden class="photo-library" id="photoLibrary" aria-labelledby="photoLibraryTitle">
       <div class="photo-library-card">
-        <header class="photo-library-header">
-          <div class="photo-library-heading">
-            <h3 id="photoLibraryTitle">Photos</h3>
-            <p id="photoLibraryPlace"></p>
+        <h3 id="photoLibraryTitle" class="sr-only">Photos</h3>
+        <p id="photoLibraryPlace" hidden></p>
+        <div class="photo-library-controls">
+          <div class="photo-library-filter" role="group" aria-label="Show photos">
+            <button type="button" data-library-filter="all" aria-pressed="true">All <span data-library-count="all">0</span></button>
+            <button type="button" data-library-filter="place" aria-pressed="false">Place <span data-library-count="place">0</span></button>
+            <button type="button" data-library-filter="dish" aria-pressed="false">Dishes <span data-library-count="dish">0</span></button>
           </div>
           <label class="secondary-action compact upload-action photo-library-add place-section-action" id="photoLibraryAdd" hidden>
-            <span>Add photos</span>
+            <span class="photo-library-add-label">+ Add<span class="sr-only"> photos</span></span>
             <input id="photoLibraryInput" type="file" accept="image/*" multiple />
           </label>
-        </header>
-        <div class="photo-library-filter" role="group" aria-label="Show photos">
-          <button type="button" data-library-filter="all" aria-pressed="true">All <span data-library-count="all">0</span></button>
-          <button type="button" data-library-filter="place" aria-pressed="false">Place <span data-library-count="place">0</span></button>
-          <button type="button" data-library-filter="dish" aria-pressed="false">Dishes <span data-library-count="dish">0</span></button>
         </div>
         <div class="photo-library-body" id="photoLibraryBody"></div>
       </div>
@@ -1187,7 +1185,12 @@ __MODULE_PRELOADS__
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
             <span>Edit restaurant details</span>
           </button>
+          <button class="place-action-item" id="placeActionAddCover" type="button" hidden>
+            <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Add cover photo</span>
+          </button>
         </div>
+        <p class="place-action-meta" id="placeActionUpdatedBy" hidden></p>
       </div>
     </dialog>
 
@@ -1227,24 +1230,33 @@ __MODULE_PRELOADS__
 
     <section hidden class="restaurant-reviews-view" id="restaurantReviewsSheet" aria-labelledby="restaurantReviewsTitle">
       <div class="sheet-card restaurant-reviews-card">
-
-        <div class="sheet-header"><h3 id="restaurantReviewsTitle">Restaurant reviews</h3></div>
-        <p class="restaurant-reviews-place" id="restaurantReviewsPlace"></p>
+        <h3 id="restaurantReviewsTitle" class="sr-only">Restaurant reviews</h3>
+        <p class="restaurant-reviews-place" id="restaurantReviewsPlace" hidden></p>
+        <div class="reviews-overview-banner" id="restaurantReviewsOverview" hidden>
+          <div class="reviews-overview-score" id="restaurantReviewsSummary"></div>
+          <button class="secondary-action compact place-section-action" id="restaurantReviewsWriteButton" type="button" hidden>Write a review</button>
+        </div>
         <div class="sheet-body dish-reviews-body" id="restaurantReviewsBody"></div>
-        <div class="sheet-actions dish-reviews-actions"><button class="secondary-action compact place-section-action" id="restaurantReviewsWriteButton" type="button" hidden>Add your review</button></div>
       </div>
     </section>
 
-    <dialog class="sheet dish-reviews-sheet" id="dishReviewsSheet" aria-label="Dish reviews">
+    <dialog class="sheet dish-reviews-sheet" id="dishReviewsSheet" aria-labelledby="dishReviewsTitle">
       <div class="sheet-card dish-reviews-card">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
-          <h2 id="dishReviewsTitle">Reviews</h2>
-          <button class="icon-button ghost" type="button" id="closeDishReviewsSheet" aria-label="Close reviews"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+          <div class="dish-sheet-title-group">
+            <h2 id="dishReviewsTitle">Dish details</h2>
+            <p class="dish-sheet-subtitle" id="dishReviewsSubtitle" hidden></p>
+          </div>
+          <div class="dish-sheet-header-actions">
+            <button class="icon-button ghost" type="button" id="dishDetailMoreButton" data-action="open-dish-actions" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More dish actions" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
+            <button class="icon-button ghost" type="button" id="closeDishReviewsSheet" aria-label="Close dish details"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+          </div>
         </div>
         <div class="sheet-body dish-reviews-body" id="dishReviewsBody"></div>
-        <div class="sheet-actions dish-reviews-actions">
+        <div class="sheet-actions dish-reviews-actions" id="dishDetailFooter">
           <button class="primary-action compact" id="dishReviewsWriteButton" type="button" hidden>Add your review</button>
+          <div class="dish-detail-secondary-actions" id="dishDetailSecondaryActions"></div>
         </div>
       </div>
     </dialog>

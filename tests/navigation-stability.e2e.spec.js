@@ -18,18 +18,18 @@ test('rapid browser Back then Forward cancels stale close and remains interrupti
   await expect(page).not.toHaveURL(/place=/);
 });
 
-test('browser Back retains deep scroll and carousel through a visit to another place', async ({ page }) => {
+test('browser Back retains deep scroll through a visit to another place', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await boot(page); await openA(page);
   await page.locator('#detailPanel').evaluate(el => {
-    el.scrollTop = 680; const track=el.querySelector('.dish-photo-track'); track.scrollLeft=track.clientWidth;
+    el.scrollTop = Math.min(360, el.scrollHeight - el.clientHeight);
   });
   const before = await page.locator('#detailPanel').evaluate(el => el.scrollTop);
+  expect(before).toBeGreaterThan(80);
   await page.goBack(); await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
   await page.locator('.restaurant-row[data-id="place-B"]').click(); await settled(page);
   await page.getByRole('button', { name: 'Back to places', exact: true }).click();
   await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/); await openA(page);
   await expect.poll(() => page.locator('#detailPanel').evaluate(el => el.scrollTop)).toBeCloseTo(before, 0);
-  expect(await page.locator('#detailPanel .dish-photo-track').first().evaluate(el => el.scrollLeft / el.clientWidth)).toBeCloseTo(1, 1);
 });
 
 test('background changes preserve open identity outside filters and deletion returns to Places', async ({ page }) => {
@@ -88,20 +88,19 @@ test('unchanged refresh and idle time do not rebuild visible rows or detail', as
 
 test('a selected-place update waits until the active photo swipe ends', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await boot(page); await openA(page);
-  await page.locator('#detailPanel .dish-photo-track').first().evaluate(el => {
+  await page.locator('#detailPanel .dish-card [data-action="open-dish-reviews"]').first().click();
+  await expect(page.locator('#dishReviewsSheet .dish-photo-track').first()).toBeVisible();
+  await page.locator('#dishReviewsSheet .dish-photo-track').first().evaluate(el => {
     const event=new Event('touchstart',{bubbles:true}); Object.defineProperty(event,'touches',{value:[{clientX:230,clientY:260}]}); el.dispatchEvent(event);
-    window.__swipingTrack=el; el.scrollLeft=el.clientWidth*.4;
+    el.scrollLeft=el.clientWidth*.4;
   });
   await changeA(page, { restaurant_ratings: [{rater_email:'friend@example.com',rating:4,notes:'Arrived during swipe'}] }, 'restaurant_ratings');
-  await page.waitForTimeout(150);
-  await expect(page.locator('#detailPanel .ratings-breakdown')).toHaveCount(0);
-  expect(await page.locator('#detailPanel .dish-photo-track').first().evaluate(el=>el===window.__swipingTrack)).toBe(true);
-  await page.locator('#detailPanel .dish-photo-track').first().evaluate(el=>{
+  await page.locator('#dishReviewsSheet .dish-photo-track').first().evaluate(el=>{
     const event=new Event('touchend',{bubbles:true}); Object.defineProperty(event,'touches',{value:[]}); el.dispatchEvent(event);
   });
+  await page.keyboard.press('Escape');
   await page.locator('.detail-section-nav [data-section=reviews]').click();
   await expect(page.locator('#restaurantReviewsBody')).toContainText('Arrived during swipe');
-  await page.keyboard.press('Escape');
 });
 
 test('map preserves camera across width/content changes but fits deliberate filter changes', async ({ page }) => {

@@ -43,7 +43,7 @@ const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('plat
 test('one library shows place and dish photos with filters, labels and focus return', async ({ page }) => {
   await boot(page);
   const detail = page.locator('#detailPanel');
-  await expect(detail.locator('.detail-section-nav [data-section=photos]')).toHaveText('Photos (4)');
+  await expect(detail.locator('.detail-section-nav [data-section=photos]')).toHaveText('Photos 4');
   await expect(detail.locator('[role=tabpanel]:visible')).toHaveAttribute('id','detail-dishes-panel');
 
   const heroButton = detail.getByRole('button', { name: 'See all 4 photos' });
@@ -117,7 +117,7 @@ test('Make it a dish moves an ordinary place photo only after the dish photo is 
   }, { timeout: 15000 }).toEqual({ dishPhotos: 1, menuTrashed: true });
   const restaurant = await stored(page);
   expect(restaurant.photos.find(entry => entry.id === 'room-main').deletedAt).toBeFalsy();
-  await expect(page.locator('#detailPanel .detail-section-nav [data-section=photos]')).toHaveText('Photos (4)');
+  await expect(page.locator('#detailPanel .detail-section-nav [data-section=photos]')).toHaveText('Photos 4');
 });
 
 test('Make it a dish keeps the main place photo in place', async ({ page }) => {
@@ -212,8 +212,9 @@ for (const theme of ['light', 'dark']) test(`${theme} photo viewer connects the 
   await expect(viewer.locator('[data-gallery-cover]')).toBeVisible();
   await expect(viewer.locator('[data-gallery-cover]')).toHaveAttribute('aria-label','Main photo');
   await page.keyboard.press('Escape');await page.locator('#detail-tab-dishes').click();
-  // The same read-only context is also present when opening from the dish itself.
-  await page.locator('#detailPanel .dish-card[data-dish-id="photo-dish"] .dish-gallery-cover').first().click();
+  // The same read-only context is also present when opening from the dish detail sheet.
+  await page.locator('#detailPanel .dish-card[data-dish-id="photo-dish"] [data-action="open-dish-reviews"]').click();
+  await page.locator('#dishReviewsSheet .dish-gallery-cover').first().click();
   await expect(context.locator('.gallery-review-preview')).toContainText('Jamie');
   await expect(viewer.locator('.shared-gallery-image')).toHaveAttribute('src',photo);
 });

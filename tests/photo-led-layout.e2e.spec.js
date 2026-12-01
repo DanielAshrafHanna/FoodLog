@@ -20,7 +20,7 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  await boot(page,theme);await page.locator('.restaurant-row[data-id=photo-table]').click();
  const detail=page.locator('#detailPanel'),tabs=detail.getByRole('tablist',{name:'Place sections'});
  await expect(tabs.getByRole('tab')).toHaveCount(3);
- await tabs.getByRole('tab',{name:'Dishes (2)',exact:true}).click();
+ await tabs.getByRole('tab',{name:'Dishes 2',exact:true}).click();
  for(const section of ['photos','reviews','dishes','photos','reviews']){
   await tabs.locator(`[data-section=${section}]`).scrollIntoViewIfNeeded();
   const position=await detail.evaluate(el=>el.scrollTop);
@@ -43,7 +43,7 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  await tabs.locator('[data-section=reviews]').focus();await page.keyboard.press('ArrowRight');
  await expect(tabs.locator('[data-section=photos]')).toBeFocused();await expect(tabs.locator('[data-section=photos]')).toHaveAttribute('aria-selected','true');
  await page.keyboard.press('Home');await expect(tabs.locator('[data-section=dishes]')).toHaveAttribute('aria-selected','true');
- await detail.evaluate(el=>{el.scrollTop+=60;window.__tabsDish=el.querySelector('.dish-card');const track=el.querySelector('.dish-photo-track');track.scrollLeft=track.clientWidth;return el.scrollTop;});
+ await detail.evaluate(el=>{el.scrollTop+=60;window.__tabsDish=el.querySelector('.dish-card');return el.scrollTop;});
  await tabs.locator('[data-section=photos]').click();await page.locator('[data-library-filter=dish]').click();
  await tabs.locator('[data-section=reviews]').click();
  await expect(page.locator('#restaurantReviewsBody')).toContainText('A calm setting for lunch.');
@@ -59,7 +59,6 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  const beforeReturn=await detail.evaluate(el=>el.scrollTop);
  await tabs.locator('[data-section=dishes]').click();
  expect(await detail.evaluate(el=>el.querySelector('.dish-card')===window.__tabsDish)).toBe(true);
- expect(await detail.locator('.dish-photo-track').first().evaluate(el=>el.scrollLeft/el.clientWidth)).toBeCloseTo(1,1);
  await expect.poll(()=>detail.evaluate(el=>el.scrollTop)).toBeCloseTo(beforeReturn,0);
  await tabs.locator('[data-section=reviews]').click();
  await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});
@@ -87,16 +86,17 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
  await boot(page, theme);
  await page.locator('.restaurant-row[data-id=photo-table]').click();
  const detail=page.locator('#detailPanel'), nav=detail.locator('.detail-section-nav');
- const summary=detail.locator('.restaurant-summary-line');
- await expect(summary.getByRole('button',{name:'Read restaurant ratings and reviews'})).toBeVisible();
- await expect(summary.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
- expect((await summary.boundingBox()).height).toBeLessThanOrEqual(56);
- for(const control of await summary.locator('button').all()) expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
- const score=summary.locator('strong'), count=summary.locator('.restaurant-score-link > span').last();
- expect(Math.abs((await score.boundingBox()).y-(await count.boundingBox()).y)).toBeLessThan(5);
- await summary.getByRole('button',{name:'Edit your review',exact:true}).click();
+ const ratingPill=detail.locator('.rating-summary-pill');
+ await expect(ratingPill).toBeVisible();
+ expect((await ratingPill.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await ratingPill.click();
+ await expect(nav.locator('[data-section=reviews]')).toHaveAttribute('aria-selected','true');
+ const writeReview=detail.locator('#restaurantReviewsWriteButton');
+ await expect(writeReview).toBeVisible();
+ expect((await writeReview.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await writeReview.click();
  await expect(page.locator('#restaurantRatingModal')).toBeVisible();await page.keyboard.press('Escape');
- await expect(summary.getByRole('button',{name:'Edit your review',exact:true})).toBeFocused();
+ await expect(writeReview).toBeFocused();
  await expect(detail.getByRole('link',{name:'Open in Maps',exact:true})).toHaveAttribute('href',records[0].maps);
  const hero=await detail.locator('.detail-hero').boundingBox();expect(hero.height).toBeGreaterThanOrEqual(180);
  if(info.project.name==='mobile-chromium'){
@@ -106,8 +106,8 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
   // A photograph's intrinsic dimensions must not inflate the desktop list row.
   const row=page.locator('.restaurant-row[data-id=photo-table]');
   expect((await row.boundingBox()).height).toBeLessThanOrEqual(230);
-  for(const fraction of [.6,.8]){
-   await detail.evaluate((el,fraction)=>{el.scrollTop=(el.scrollHeight-el.clientHeight)*fraction;},fraction);
+  for(const offset of [20, 120]){
+   await detail.evaluate((el,offset)=>{const anchor=el.querySelector('.detail-tab-anchor');el.scrollTop=(anchor?anchor.offsetTop:400)+offset;},offset);
    const geometry=await detail.evaluate(el=>{const bar=el.querySelector('.detail-section-nav'),p=el.getBoundingClientRect(),n=bar.getBoundingClientRect();return{gap:n.top-p.top,left:n.left-p.left,width:n.width,client:el.clientWidth,border:parseFloat(getComputedStyle(el).borderLeftWidth)};});
    expect(geometry.gap).toBeCloseTo(geometry.border,0);expect(geometry.left).toBeCloseTo(geometry.border,0);expect(geometry.width).toBeCloseTo(geometry.client,0);
   }
@@ -116,8 +116,6 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
   await nav.locator(`[data-section=${section}]`).click();
   await expect(nav.locator(`[data-section=${section}]`)).toBeFocused();
   await expect(detail.locator(`[id=detail-${section}-panel]`)).toBeVisible();
-  // A short page can reach its end before the requested heading reaches the top;
-  // the existing reading indicator then selects the last visible section.
   await expect(nav.locator('[aria-selected=true]')).toHaveCount(1);
  }
  for(const width of [320,390,980,1024,1440]){
@@ -139,18 +137,32 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  expect(heroBox.width).toBeGreaterThan((await detail.locator('.detail-title').boundingBox()).width*.95);
  expect(heroBox.height).toBeGreaterThanOrEqual(180);
  await expect(hero.locator('img')).toHaveAttribute('srcset',`${thumb} 480w, ${photo} 1200w`);
- await expect(hero.locator('img')).toHaveAttribute('sizes','(max-width: 980px) calc(100vw - 32px), 720px');
+ await expect(hero.locator('img')).toHaveAttribute('sizes','(max-width: 980px) 100vw, 760px');
  expect(await hero.locator('img').evaluate(el=>getComputedStyle(el).objectFit)).toBe('cover');
  await detail.locator('.detail-section-nav [data-section=dishes]').click();
- const image=card.locator('.dish-photo').first(),body=card.locator('.dish-body');
- await expect(image).toHaveAttribute('sizes','(max-width: 980px) calc(100vw - 56px), 640px');
- const imageBox=await image.boundingBox(),cardBox=await card.boundingBox(),bodyBox=await body.boundingBox();
- expect(imageBox.width).toBeGreaterThan(cardBox.width*.95);expect(imageBox.height).toBeGreaterThan(180);expect(bodyBox.y).toBeGreaterThan(imageBox.y+imageBox.height);
- await expect(card.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();await expect(card.getByRole('button',{name:'Add photos',exact:true})).toBeVisible();await expect(card.getByRole('button',{name:'Like Garden salad bowl',exact:true})).toBeVisible();await expect(card.getByRole('button',{name:'More actions for Garden salad bowl',exact:true})).toBeVisible();
+ const thumbImg=card.locator('.dish-thumb');
+ await expect(thumbImg).toHaveAttribute('sizes','84px');
+ const thumbBox=await thumbImg.boundingBox();
+ expect(thumbBox.width).toBeCloseTo(84,1);expect(thumbBox.height).toBeCloseTo(84,1);
+ await expect(card.getByRole('button',{name:'More actions for Garden salad bowl',exact:true})).toBeVisible();
  await capture('dishes');
- await card.locator('[data-action=dish-gallery]').first().click();const gallery=page.locator('#sharedGallery');await expect(gallery).toBeVisible();await expect(gallery.locator('.shared-gallery-image')).toHaveAttribute('src',photo);expect(await gallery.locator('.shared-gallery-image').evaluate(el=>getComputedStyle(el).objectFit)).toBe('contain');await expect(gallery).toContainText('Anna Pelzer');await page.keyboard.press('Escape');
- await card.getByRole('button',{name:'Next dish photo',exact:true}).click();await expect(card.locator('[data-photo-position]')).toHaveText('2 / 2');
- await card.locator('[data-action=open-dish-reviews]').click();await expect(page.locator('#dishReviewsSheet')).toContainText('Crisp vegetables, bright dressing, and plenty of texture.');await page.keyboard.press('Escape');
+ // Open the rich Dish Detail sheet to verify full photo carousel, review, and contribution actions
+ await card.locator('[data-action=open-dish-reviews]').click();
+ const dishSheet=page.locator('#dishReviewsSheet');
+ await expect(dishSheet).toBeVisible();
+ await expect(dishSheet).toContainText('Crisp vegetables, bright dressing, and plenty of texture.');
+ await expect(dishSheet.getByRole('button',{name:'Edit your review',exact:true})).toBeVisible();
+ await expect(dishSheet.getByRole('button',{name:'Add photos',exact:true})).toBeVisible();
+ await expect(dishSheet.getByRole('button',{name:'Like Garden salad bowl',exact:true})).toBeVisible();
+ await dishSheet.getByRole('button',{name:'Next dish photo',exact:true}).click();
+ await expect(dishSheet.locator('[data-photo-position]')).toHaveText('2 / 2');
+ await dishSheet.locator('[data-action=dish-gallery]').first().click();
+ const gallery=page.locator('#sharedGallery');await expect(gallery).toBeVisible();
+ await expect(gallery.locator('.shared-gallery-image')).toHaveAttribute('src',photo);
+ expect(await gallery.locator('.shared-gallery-image').evaluate(el=>getComputedStyle(el).objectFit)).toBe('contain');
+ await expect(gallery).toContainText('Anna Pelzer');
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('Escape');
  await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});const violations=await page.evaluate(async()=>(await axe.run(document.querySelector('#detailPanel'),{runOnly:{type:'rule',values:['color-contrast','button-name','aria-valid-attr-value']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));expect(violations).toEqual([]);
 });
 test('narrow, intermediate and wide lists retain full text and consistent media regions',async({page},info)=>{

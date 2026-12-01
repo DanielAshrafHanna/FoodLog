@@ -14,26 +14,28 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 async function detail(page) { await page.getByRole('button', { name: 'Fixture Kitchen, Visited', exact: true }).click(); }
+async function openEditReview(page) {
+  await page.locator('#detail-tab-reviews').click();
+  await page.locator('#restaurantReviewsWriteButton').click();
+}
 
 test('restaurant review draft survives Close, Escape and reload; stale draft cannot overwrite', async ({ page }) => {
   await detail(page);
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await openEditReview(page);
   let form = page.locator('#restaurantRatingModal');
   await form.getByLabel('Your review').fill('Keep my unsaved restaurant draft');
   await form.getByRole('button', { name: 'Close restaurant review', exact: true }).click();
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await page.locator('#restaurantReviewsWriteButton').click();
   await expect(form.getByLabel('Your review')).toHaveValue('Keep my unsaved restaurant draft');
   await form.press('Escape');
   await page.reload();
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await openEditReview(page);
   await expect(form.getByLabel('Your review')).toHaveValue('Keep my unsaved restaurant draft');
   await form.getByRole('button', { name: 'Save my review' }).click();
-  await page.locator('.restaurant-score-link').click();
   await expect(page.locator('.rating-row--mine')).toContainText('Keep my unsaved restaurant draft');
-  await page.keyboard.press('Escape');
   const draftCount = await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('foodlog-restaurant-review-draft')).length);
   expect(draftCount).toBe(0);
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await page.locator('#restaurantReviewsWriteButton').click();
   await form.getByLabel('Your review').fill('Older draft');
   await form.press('Escape');
   await page.evaluate(() => {
@@ -43,7 +45,7 @@ test('restaurant review draft survives Close, Escape and reload; stale draft can
     localStorage.setItem('plate-log-data-v1', JSON.stringify(data));
   });
   await page.reload();
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await openEditReview(page);
   await form.getByRole('button', { name: 'Save my review' }).click();
   await expect(form.getByText('The saved review changed', { exact: true })).toBeVisible();
   await form.getByRole('button', { name: 'Discard draft' }).click();
@@ -73,14 +75,15 @@ test('review action buttons and right-click respect authorship; Trash Undo resto
   await expect(mine).toContainText('Saved restaurant review');
   await expect(mine).toContainText('4');
   await page.locator('#detail-tab-dishes').click();
-  await page.getByRole('button', { name: '2 reviews for Crispy noodles', exact: true }).click();
+  await page.locator('.dish-card[data-dish-id="ux-dish"] [data-action="open-dish-reviews"]').click();
   const sheet = page.locator('#dishReviewsSheet');
   await expect(sheet.locator('.dish-rating-row').filter({ hasText: 'Friend dish review' }).locator('button')).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Actions for your review' }).click();
   await actions.getByRole('button', { name: 'Move review to Trash' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.keyboard.press('Escape');
   await page.locator('#detail-tab-dishes').click();
-  await page.getByRole('button', { name: '2 reviews for Crispy noodles', exact: true }).click();
+  await page.locator('.dish-card[data-dish-id="ux-dish"] [data-action="open-dish-reviews"]').click();
   await expect(sheet.locator('.dish-rating-row--mine')).toContainText('Saved dish review');
 });
 
@@ -89,7 +92,7 @@ test('Undo does not replace a newer local review', async ({ page }) => {
   await page.locator('.restaurant-score-link').click();
   await page.getByRole('button', { name: 'Actions for your review' }).click();
   await page.getByRole('button', { name: 'Move review to Trash', exact: true }).click();
-  await page.locator('.restaurant-rating-shortcut').click();
+  await page.locator('#restaurantReviewsWriteButton').click();
   const form = page.locator('#restaurantRatingModal');
   await form.getByRole('slider').press('End');
   await form.getByLabel('Your review').fill('New version');
@@ -121,9 +124,9 @@ test('live filters name their results; empty search recovers locally and matchin
 
 test('direct bookmarks, section links and sticky name stay reachable', async ({ page }, info) => {
   await detail(page);
-  await page.locator('.detail-name-row').getByRole('button', { name: 'Add to Bookmarks', exact: true }).click();
+  await page.locator('.detail-header-actions').getByRole('button', { name: 'Add to Bookmarks', exact: true }).click();
   await expect(page.locator('.detail-bookmark-action')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('tablist', { name: 'Place sections' }).getByRole('tab', { name: 'Dishes (1)', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Place sections' }).getByRole('tab', { name: 'Dishes 1', exact: true }).click();
   await expect(page.locator('#detail-tab-dishes')).toBeFocused();
   if (info.project.name === 'mobile-chromium') await expect(page.locator('.detail-nav-name')).toHaveText('Fixture Kitchen');
 });
@@ -148,7 +151,7 @@ test('a dish search opens its matching card and mobile history reopens safely', 
 
 test('star picker pointercancel reverts, playlist drag cancels hold, and mobile toast clears Add button', async ({ page }, info) => {
   await detail(page);
-  await page.locator('.restaurant-rating-shortcut').getByText('Edit your review').click();
+  await openEditReview(page);
   const form = page.locator('#restaurantRatingModal');
   const track = form.locator('#restaurantRatingStarsRow');
   await expect(track).toHaveAttribute('aria-valuenow', '4');

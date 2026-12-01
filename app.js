@@ -834,16 +834,24 @@ const els = {
   placeActionMarkBeen: document.querySelector("#placeActionMarkBeen"),
   placeActionShare: document.querySelector("#placeActionShare"),
   placeActionEdit: document.querySelector("#placeActionEdit"),
+  placeActionAddCover: document.querySelector("#placeActionAddCover"),
+  placeActionUpdatedBy: document.querySelector("#placeActionUpdatedBy"),
   closePlaceActionSheet: document.querySelector("#closePlaceActionSheet"),
   dishActionSheet: document.querySelector("#dishActionSheet"),
   dishActionTitle: document.querySelector("#dishActionTitle"),
   dishActionTrashDish: document.querySelector("#dishActionTrashDish"),
   closeDishActionSheet: document.querySelector("#closeDishActionSheet"),
   restaurantReviewsSheet: document.querySelector("#restaurantReviewsSheet"),
+  restaurantReviewsOverview: document.querySelector("#restaurantReviewsOverview"),
+  restaurantReviewsSummary: document.querySelector("#restaurantReviewsSummary"),
   restaurantReviewsBody: document.querySelector("#restaurantReviewsBody"),
   dishReviewsSheet: document.querySelector("#dishReviewsSheet"),
   dishReviewsTitle: document.querySelector("#dishReviewsTitle"),
+  dishReviewsSubtitle: document.querySelector("#dishReviewsSubtitle"),
+  dishDetailMoreButton: document.querySelector("#dishDetailMoreButton"),
   dishReviewsBody: document.querySelector("#dishReviewsBody"),
+  dishDetailFooter: document.querySelector("#dishDetailFooter"),
+  dishDetailSecondaryActions: document.querySelector("#dishDetailSecondaryActions"),
   closeDishReviewsSheet: document.querySelector("#closeDishReviewsSheet"),
   dishReviewsWriteButton: document.querySelector("#dishReviewsWriteButton"),
   ratingStarsRow: document.querySelector("#ratingStarsRow"),
@@ -2344,6 +2352,19 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
     els.placeActionMarkBeen.hidden = !canEditPlace || restaurantVisitStatus(restaurant) !== "want";
   }
   if (els.placeActionEdit) els.placeActionEdit.hidden = !canEditPlace;
+  if (els.placeActionAddCover) {
+    const canAddPhotos = (state.canEdit || !canUseSupabase) && restaurant.id === currentRestaurant()?.id;
+    els.placeActionAddCover.hidden = !canAddPhotos;
+  }
+  if (els.placeActionUpdatedBy) {
+    if (restaurant.updatedBy) {
+      els.placeActionUpdatedBy.textContent = `Last updated by ${resolveUpdatedByLabel(restaurant.updatedBy)}`;
+      els.placeActionUpdatedBy.hidden = false;
+    } else {
+      els.placeActionUpdatedBy.textContent = "";
+      els.placeActionUpdatedBy.hidden = true;
+    }
+  }
   // WebKit can leave focus on the detail panel after a pointer click.
   // Give the native dialog the actual invoker to restore when it closes.
   if (!els.placeActionSheet?.open && opener?.isConnected && opener !== document.body) {
@@ -2431,6 +2452,10 @@ function dishById(dishId) {
 function liveDishControl(dishId, action, fallback = null) {
   if (fallback?.isConnected && fallback.getClientRects().length) return fallback;
   if (!dishId) return null;
+  if (els.dishReviewsSheet?.open && dishReviewsDishId === dishId) {
+    const inSheet = els.dishReviewsSheet.querySelector(`[data-action="${action}"][data-dish-id="${CSS.escape(dishId)}"]`);
+    if (inSheet) return inSheet;
+  }
   return els.detailPanel?.querySelector(`[data-action="${action}"][data-dish-id="${CSS.escape(dishId)}"]`) ?? null;
 }
 
@@ -2469,17 +2494,41 @@ function renderRestaurantReviewsSheet() {
   const restaurant = restaurantById(restaurantReviewsId);
   if (!restaurant || restaurant.id !== currentRestaurant()?.id) { closeRestaurantReviewsSheet(); return; }
   const body = els.restaurantReviewsBody;
+  const ratings = restaurantRatings(restaurant);
+  const avg = averageRating(restaurant);
+  const writtenCount = ratings.filter(entry => entry.notes?.trim()).length;
+  const canReview = state.canEdit || !canUseSupabase;
+  const mine = myRestaurantRatingEntry(restaurant);
+
+  if (els.restaurantReviewsOverview && els.restaurantReviewsSummary) {
+    els.restaurantReviewsOverview.hidden = ratings.length === 0;
+    if (ratings.length > 0 && avg !== null) {
+      els.restaurantReviewsSummary.innerHTML = `
+        <strong class="reviews-overview-number">${formatRating(avg)}</strong>
+        <div class="reviews-overview-meta">
+          ${starsMarkup(avg)}
+          <span>${ratings.length} ${ratings.length === 1 ? "rating" : "ratings"} · ${writtenCount} written</span>
+        </div>
+      `;
+    } else {
+      els.restaurantReviewsSummary.innerHTML = "";
+    }
+  }
+
+  const write = document.querySelector("#restaurantReviewsWriteButton");
+  if (write) {
+    write.hidden = !canReview || ratings.length === 0;
+    write.textContent = mine ? "Edit your review" : "Write a review";
+  }
+
   const markup = renderRatingsBreakdown(restaurant);
   // Retain focused rows/reading position during unrelated background refreshes.
   if (body._reviewMarkup !== markup) {
     const scroll = body.scrollTop, focus = body.contains(document.activeElement);
     body.innerHTML = markup; body._reviewMarkup = markup; body.scrollTop = scroll;
-    if (focus) body.focus({preventScroll:true});
+    if (focus) body.focus({ preventScroll: true });
   }
-  document.querySelector('#restaurantReviewsPlace').textContent = restaurant.name;
-  const write = document.querySelector('#restaurantReviewsWriteButton');
-  write.hidden = !(state.canEdit || !canUseSupabase);
-  write.textContent = myRestaurantRatingEntry(restaurant) ? 'Edit your review' : 'Add your review';
+  document.querySelector("#restaurantReviewsPlace").textContent = restaurant.name;
 }
 function restaurantReviewsActive() { return currentDetailSection() === 'reviews'; }
 function photoLibraryActive() { return currentDetailSection() === 'photos'; }
@@ -2500,26 +2549,106 @@ function closeDishReviewsSheet({restoreFocus = true} = {}) {
   });
 }
 
+const dishPhotoPositions = new Map();
+
+function restoreDishDetailPhotoPosition(dishId) {
+  const track = els.dishReviewsBody?.querySelector(".dish-photo-track");
+  if (!track || track.clientWidth <= 0) return;
+  const saved = dishPhotoPositions.get(dishId) ?? 0;
+  const index = Math.max(0, Math.min(track.children.length - 1, saved));
+  if (index > 0) {
+    track.scrollLeft = index * track.clientWidth;
+    track.dispatchEvent(new Event("scroll"));
+  }
+}
+
+function renderDishDetailSheet(dish) {
+  if (!dish || !els.dishReviewsSheet) return;
+  const photos = galleryPhotos(dish);
+  const avg = averageDishRating(dish);
+  const count = dishRatings(dish).length;
+  const canReview = state.canEdit || !canUseSupabase;
+  const canOpenMore = canManageDish(dish);
+
+  if (els.dishReviewsTitle) {
+    els.dishReviewsTitle.textContent = dish.name;
+  }
+  if (els.dishReviewsSubtitle) {
+    if (avg !== null) {
+      els.dishReviewsSubtitle.innerHTML = `<span class="rating-pill-star" aria-hidden="true">★</span> <strong>${formatRating(avg)}</strong> <span>· ${count} ${count === 1 ? "review" : "reviews"}</span>`;
+      els.dishReviewsSubtitle.hidden = false;
+    } else {
+      els.dishReviewsSubtitle.textContent = "No ratings yet";
+      els.dishReviewsSubtitle.hidden = false;
+    }
+  }
+  if (els.dishDetailMoreButton) {
+    els.dishDetailMoreButton.hidden = !canOpenMore;
+    els.dishDetailMoreButton.dataset.dishId = dish.id;
+    els.dishDetailMoreButton.setAttribute("aria-label", `More actions for ${dish.name}`);
+  }
+
+  const photoCarousel = photos.length
+    ? `<div class="dish-carousel dish-detail-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
+        <div class="dish-photo-track">${photos.map((photo, index) => `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /><span>${escapeHtml(photoAttribution(photo, { compact: true }))}</span></button>`).join("")}</div>
+        ${photos.length > 1 ? `<div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ""}
+      </div>`
+    : "";
+
+  const likesMarkup = renderDishLikes(dish);
+  const reviewsMarkup = renderDishRatingsFullList(dish);
+  const previousTrack = els.dishReviewsBody?.querySelector(".dish-photo-track");
+  if (previousTrack && previousTrack.clientWidth > 0 && dishReviewsDishId === dish.id) {
+    dishPhotoPositions.set(dish.id, Math.round(previousTrack.scrollLeft / previousTrack.clientWidth));
+  }
+
+  if (els.dishReviewsBody) {
+    els.dishReviewsBody.innerHTML = `
+      ${photoCarousel}
+      ${likesMarkup ? `<div class="dish-detail-likes-wrap">${likesMarkup}</div>` : ""}
+      <div class="dish-detail-reviews-wrap">
+        ${count > 0 ? `<h3 class="dish-detail-section-label">Reviews</h3>` : ""}
+        ${reviewsMarkup}
+      </div>
+    `;
+    mountDishCarousels(els.dishReviewsBody);
+    const nextTrack = els.dishReviewsBody.querySelector(".dish-photo-track");
+    if (nextTrack) {
+      nextTrack.addEventListener("scroll", () => {
+        if (nextTrack.clientWidth > 0) {
+          dishPhotoPositions.set(dish.id, Math.round(nextTrack.scrollLeft / nextTrack.clientWidth));
+        }
+      }, { passive: true });
+      restoreDishDetailPhotoPosition(dish.id);
+    }
+  }
+
+  if (els.dishReviewsWriteButton) {
+    els.dishReviewsWriteButton.hidden = !canReview;
+    els.dishReviewsWriteButton.textContent = myDishReviewEntry(dish) ? "Edit your review" : "Add your review";
+  }
+  if (els.dishDetailSecondaryActions) {
+    els.dishDetailSecondaryActions.innerHTML = canReview
+      ? `<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal">${dishCameraIcon}<span>Add photos</span></button>${renderDishLikeAction(dish)}`
+      : "";
+  }
+  if (els.dishDetailFooter) {
+    els.dishDetailFooter.hidden = !canReview;
+  }
+}
+
 function openDishReviewsSheet(dishId, opener = document.activeElement) {
   const dish = dishById(dishId);
   if (!dish) return;
 
   dishReviewsDishId = dishId;
   dishReviewsReturnFocus = opener;
-  const count = dishRatings(dish).length;
-  if (els.dishReviewsTitle) {
-    els.dishReviewsTitle.textContent = `${dish.name} · ${count} ${count === 1 ? "review" : "reviews"}`;
+  renderDishDetailSheet(dish);
+  if (!els.dishReviewsSheet?.open) {
+    els.dishReviewsSheet?.showModal();
+    restoreDishDetailPhotoPosition(dish.id);
+    navigator.vibrate?.(12);
   }
-  if (els.dishReviewsBody) {
-    els.dishReviewsBody.innerHTML = renderDishRatingsFullList(dish);
-  }
-  if (els.dishReviewsWriteButton) {
-    const canReview = state.canEdit || !canUseSupabase;
-    els.dishReviewsWriteButton.hidden = !canReview;
-    els.dishReviewsWriteButton.textContent = myDishReviewEntry(dish) ? "Edit your review" : "Add your review";
-  }
-  els.dishReviewsSheet?.showModal();
-  navigator.vibrate?.(12);
 }
 
 function restaurantReviewDraftKey() {
@@ -2554,7 +2683,15 @@ function closeRestaurantRatingModal() {
   clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
   setFormPending(els.restaurantRatingForm, false, "");
   els.restaurantRatingModal?.close();
-  if (restaurantReviewsActive()) afterDialogFocusRestore(() => document.querySelector("#restaurantReviewsWriteButton").focus({preventScroll:true}));
+  if (restaurantReviewsActive()) {
+    afterDialogFocusRestore(() => {
+      const writeBtn = document.querySelector("#restaurantReviewsWriteButton");
+      const target = writeBtn && !writeBtn.hidden
+        ? writeBtn
+        : els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
+      target?.focus({ preventScroll: true });
+    });
+  }
 }
 
 function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
@@ -5571,16 +5708,25 @@ function restaurantInitials(restaurant) {
     .toUpperCase() || "TN";
 }
 
+const mapPinIcon = '<svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+const plusActionIcon = '<svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+const starActionIcon = '<svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const dishPlaceholderIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+const cameraFallbackIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+
 function renderRatingsBreakdown(restaurant) {
   const { email: myEmail } = currentRaterIdentity();
   const ratings = orderReviewsForViewer(restaurantRatings(restaurant), myEmail);
   if (!ratings.length) {
+    const canReview = state.canEdit || !canUseSupabase;
     return `
     <div class="ratings-breakdown">
-      <div class="section-heading"><h3 tabindex="-1">Restaurant ratings &amp; reviews</h3></div>
-      <p class="empty-state">No restaurant ratings yet. ${
-        state.canEdit || !canUseSupabase ? "Use Add your review to share your score." : "Sign in as an editor to rate it."
-      }</p>
+      <div class="detail-empty-card detail-empty-card--reviews">
+        <div class="detail-empty-icon detail-empty-icon--amber" aria-hidden="true">${starActionIcon}</div>
+        <h4>No reviews yet</h4>
+        <p>${canReview ? `Be the first to rate ${escapeHtml(restaurant.name)} and share your experience.` : "Sign in as an editor to rate this place."}</p>
+        ${canReview ? `<button class="primary-action compact" type="button" data-action="write-restaurant-rating">Write a review</button>` : ""}
+      </div>
     </div>`;
   }
 
@@ -5588,30 +5734,36 @@ function renderRatingsBreakdown(restaurant) {
   const rows = ratings
     .map((entry) => {
       const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
+      const displayName = ratingLabelFor(entry);
       const removeBtn = canModerate && !isMine
-        ? `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(ratingLabelFor(entry))}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+        ? `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
         : "";
       return `
-      <li class="rating-row${isMine ? " rating-row--mine" : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="restaurant" data-review-id="${escapeHtml(restaurant.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
-        <div class="rating-row-head">
-          <span class="rating-row-name">${escapeHtml(ratingLabelFor(entry))}${isMine ? ' <span class="rating-row-you">you</span>' : ""}</span>
-          <span class="rating-row-score">
-            ${starsMarkup(entry.rating)}
-            <strong>${formatRating(entry.rating)}</strong>
+      <li class="rating-row editorial-review-card${isMine ? " rating-row--mine" : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="restaurant" data-review-id="${escapeHtml(restaurant.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
+        <div class="rating-row-head editorial-review-head">
+          <div class="editorial-review-author">
+            <span class="editorial-review-avatar" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
+            <div class="editorial-review-identity">
+              <span class="rating-row-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+              <span class="rating-row-score editorial-review-stars">
+                ${starsMarkup(entry.rating)}
+                <strong>${formatRating(entry.rating)}</strong>
+              </span>
+            </div>
+          </div>
+          <span class="editorial-review-controls">
             ${removeBtn}
             ${isMine && (state.canEdit || !canUseSupabase) ? reviewActionsButton("restaurant", restaurant.id, entry.email) : ""}
           </span>
         </div>
-        ${entry.notes ? `<div class="restaurant-rating-review"><span>Review</span><p>${escapeHtml(entry.notes)}</p></div>` : ""}
-        ${entry.notes ? reviewTimestampMarkup(entry.updatedAt) : ""}
+        ${entry.notes ? `<p class="editorial-review-prose">${escapeHtml(entry.notes)}</p>` : ""}
+        ${reviewTimestampMarkup(entry.updatedAt)}
       </li>`;
     })
     .join("");
 
   return `
     <div class="ratings-breakdown">
-      <div class="section-heading"><h3 tabindex="-1">Restaurant ratings &amp; reviews</h3></div>
-      <p class="restaurant-review-count">${ratings.length} ${ratings.length === 1 ? 'rating' : 'ratings'} · ${ratings.filter(entry => entry.notes?.trim()).length} written ${ratings.filter(entry => entry.notes?.trim()).length === 1 ? 'review' : 'reviews'}</p>
       <ul class="ratings-list">${rows}</ul>
     </div>`;
 }
@@ -5630,12 +5782,14 @@ function restaurantLocationSummary(restaurant) {
   return firstNamed ? `${firstNamed} +${locations.length - 1}` : `${locations.length} locations`;
 }
 
-function restaurantLocationChooser(locations) {
+function restaurantLocationChooser(locations, { secondary = false } = {}) {
   const linksOnly = locations.every(entry => !entry.location);
+  const buttonClass = secondary ? "secondary-action map-action" : "primary-action map-action";
   return `<details class="restaurant-location-chooser">
-    <summary class="primary-action map-action">
+    <summary class="${buttonClass}">
+      ${mapPinIcon}
       <span>${locations.length} ${linksOnly ? "Maps links" : "locations"}</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <svg class="location-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <ul class="restaurant-location-list">
       ${locations.map(({ location, maps }, index) => {
@@ -5649,6 +5803,46 @@ function restaurantLocationChooser(locations) {
       }).join("")}
     </ul>
   </details>`;
+}
+
+let detailTitleObserver = null;
+function syncDetailScrolledState() {
+  if (!els.detailPanel) return;
+  if (els.detailPanel.scrollTop <= 10) {
+    els.detailPanel.classList.remove("is-detail-scrolled");
+    return;
+  }
+  const heading = els.detailPanel.querySelector(".detail-name-row");
+  if (!heading) {
+    els.detailPanel.classList.remove("is-detail-scrolled");
+    return;
+  }
+  const panelRect = els.detailPanel.getBoundingClientRect();
+  const headingRect = heading.getBoundingClientRect();
+  const threshold = panelRect.top + 60;
+  els.detailPanel.classList.toggle("is-detail-scrolled", headingRect.bottom <= threshold);
+}
+
+function observeDetailHeaderTitle() {
+  detailTitleObserver?.disconnect();
+  detailTitleObserver = null;
+  if (!els.detailPanel) return;
+  const heading = els.detailPanel.querySelector(".detail-name-row");
+  if (!heading || typeof IntersectionObserver !== "function") {
+    syncDetailScrolledState();
+    return;
+  }
+  detailTitleObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const scrolled = !entry.isIntersecting && els.detailPanel.scrollTop > 16;
+      els.detailPanel.classList.toggle("is-detail-scrolled", scrolled);
+    },
+    { root: els.detailPanel, rootMargin: "-56px 0px 0px 0px", threshold: 0 }
+  );
+  detailTitleObserver.observe(heading);
+  syncDetailScrolledState();
 }
 
 function cancelDetailDesktopAnimation() {
@@ -5668,6 +5862,8 @@ function renderDetail() {
 
   if (state.loading) {
     cancelDetailDesktopAnimation();
+    detailTitleObserver?.disconnect();
+    els.detailPanel.classList.remove("is-detail-scrolled");
     els.detailPanel.innerHTML = `
       <div class="detail-skeleton" aria-hidden="true">
         <div class="detail-skeleton-card">
@@ -5678,7 +5874,10 @@ function renderDetail() {
               <div class="skeleton detail-skeleton-actions"></div>
             </div>
             <div class="skeleton detail-skeleton-meta"></div>
-            <div class="skeleton detail-skeleton-cta"></div>
+            <div class="detail-skeleton-cta-row">
+              <div class="skeleton detail-skeleton-cta"></div>
+              <div class="skeleton detail-skeleton-cta-secondary"></div>
+            </div>
           </div>
         </div>
         <div class="detail-skeleton-tabs">
@@ -5696,6 +5895,8 @@ function renderDetail() {
   }
 
   if (!restaurant) {
+    detailTitleObserver?.disconnect();
+    els.detailPanel.classList.remove("is-detail-scrolled");
     delete els.detailPanel.dataset.restaurantId;
     els.detailPanel.innerHTML = `<div class="empty-state">Select a place from the list, or add one if you can edit.</div>`;
     return;
@@ -5720,17 +5921,21 @@ function renderDetail() {
   };
 
   const canManagePlace = canManageRestaurant(restaurant);
-
+  const canContribute = state.canEdit || !canUseSupabase;
+  const isVisited = restaurantVisitStatus(restaurant) === "been";
   const locations = restaurantLocations(restaurant);
-  const mapsLink = locations.length > 1
-    ? restaurantLocationChooser(locations)
+  const mapsControl = locations.length > 1
+    ? restaurantLocationChooser(locations, { secondary: canContribute })
     : locations[0]?.maps
-    ? `<a class="primary-action map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer">Open in Maps</a>`
+    ? `<a class="${canContribute ? "secondary-action" : "primary-action"} map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">${mapPinIcon}<span>${canContribute ? "Maps" : "Open in Maps"}</span></a>`
     : "";
 
-  const updatedLine = restaurant.updatedBy
-    ? `<p class="updated-by-line">Last updated by ${escapeHtml(resolveUpdatedByLabel(restaurant.updatedBy))}</p>`
+  const primaryActionControl = canContribute
+    ? isVisited
+      ? `<button class="primary-action detail-primary-cta" type="button" data-action="add-dish">${plusActionIcon}<span>Add dish</span></button>`
+      : `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>Log visit &amp; rate</span></button>`
     : "";
+
   const pendingSyncNotice = restaurant.pendingSync
     ? `<div class="pending-sync-notice" role="status">
         <strong>Saved only on this device</strong>
@@ -5739,6 +5944,8 @@ function renderDetail() {
     : "";
 
   const activeDishes = activeRecords(restaurant.dishes ?? []);
+  const ratings = restaurantRatings(restaurant);
+  const avg = averageRating(restaurant);
   const photoEntries = restaurantPhotoLibrary(restaurant);
   const primaryMedia = restaurantPrimaryMedia(restaurant);
   let showSwipeHint = false;
@@ -5750,96 +5957,138 @@ function renderDetail() {
       showSwipeHint = true;
     }
   }
+
   const detailHeroMedia = primaryMedia
-    ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) calc(100vw - 32px), 720px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="540" decoding="async" />`
-    : `<div class="detail-hero-placeholder" aria-hidden="true"><span>${escapeHtml(restaurantInitials(restaurant))}</span></div>`;
+    ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" decoding="async" />`
+    : `<div class="detail-hero-placeholder">
+        <div class="detail-hero-fallback-badge" aria-hidden="true">${cameraFallbackIcon}</div>
+        <span class="detail-hero-fallback-initials" aria-hidden="true">${escapeHtml(restaurantInitials(restaurant))}</span>
+        <p class="detail-hero-fallback-label">${canContribute ? "No cover photo yet" : escapeHtml(restaurant.name)}</p>
+        ${canContribute ? `<button class="detail-hero-add-photo" type="button" data-action="add-cover-photo">+ Add cover photo</button>` : ""}
+      </div>`;
+
+  const photoPillText = photoEntries.length === 1 ? "1 photo" : `${photoEntries.length} photos`;
+  const heroPhotosPill = photoEntries.length > 0
+    ? `<button class="hero-photos-button" type="button" data-action="open-photo-library" aria-label="See all ${photoEntries.length} photos">${libraryGridIcon}<span>${photoPillText}</span></button>`
+    : "";
+
+  // Unified scannable metadata (location + price)
+  const metaParts = [];
+  const locationLabel = locations.length > 1 ? restaurantLocationSummary(restaurant) : String(restaurant.location ?? "").trim();
+  if (locationLabel) metaParts.push(locationLabel);
+  const priceLabel = restaurantPriceLabel(restaurant.price);
+  if (priceLabel) metaParts.push(priceLabel);
+
+  // Clean compact chips (cuisines, playlists, visited-by people)
+  const cuisineTags = String(restaurant.cuisine ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const quickAdds = [
+    locations.length <= 1 && !restaurant.location && canManagePlace
+      ? '<button class="inline-detail-action" type="button" data-action="quick-add-location" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add location</button>'
+      : "",
+    !restaurant.cuisine && canManagePlace
+      ? '<button class="inline-detail-action" type="button" data-action="quick-add-cuisine" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add cuisine</button>'
+      : ""
+  ].filter(Boolean);
+
+  const visitPillMarkup = isVisited
+    ? `<span class="visit-pill visit-pill--visited visit-status visit-status--been"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Visited</span></span>`
+    : canManagePlace
+      ? `<button class="visit-pill visit-pill--want visit-status visit-status--want" type="button" data-action="mark-been" data-restaurant-id="${restaurant.id}" aria-label="Mark as visited"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>Want to try</span></button>`
+      : `<span class="visit-pill visit-pill--want visit-status visit-status--want"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>Want to try</span></span>`;
+
+  const ratingSummaryPill = avg !== null
+    ? `<button class="restaurant-score-link rating-summary-pill" type="button" data-action="open-restaurant-reviews" aria-controls="detail-reviews-panel" aria-label="Read restaurant ratings and reviews: ${formatRating(avg)} out of 5 from ${ratings.length} ${ratings.length === 1 ? "rating" : "ratings"}">
+        <span class="rating-pill-star" aria-hidden="true">★</span>
+        <strong>${formatRating(avg)}</strong>
+        <span class="rating-pill-count">(${ratings.length})</span>
+      </button>`
+    : "";
+
+  const sectionView = detailSectionState();
+  const hasTopRatedDishes = activeDishes.length >= 3 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
+  const currentDishFilter = hasTopRatedDishes && sectionView?.dishFilter === "top" ? "top" : "all";
+  if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
+  const visibleDishes = currentDishFilter === "top"
+    ? activeDishes.filter((dish) => (averageDishRating(dish) ?? 0) >= 4)
+    : activeDishes;
 
   const detailMarkup = `
       <div class="detail-mobile-nav">
-        <button class="detail-back-action" type="button" data-action="back-to-list" aria-label="Back to places">
-          <span class="detail-back-icon" aria-hidden="true">←</span>
-          <span>Back to places</span>
+        <button class="detail-back-action detail-hero-circle" type="button" data-action="back-to-list" aria-label="Back to places">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         </button>
         <span class="detail-nav-name">${escapeHtml(restaurant.name)}</span>
+        <div class="detail-header-actions">
+          ${isWantToGoVisible() ? `<button class="detail-bookmark-action detail-hero-circle" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" title="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
+          <button class="detail-more-action detail-hero-circle" type="button" data-action="open-place-actions" aria-label="More" title="More restaurant actions" aria-haspopup="dialog" aria-controls="placeActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
+        </div>
         ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe right to go back</span>' : ""}
       </div>
     <div class="detail-title">
-      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}${photoEntries.length > 1 ? `<button class="hero-photos-button" type="button" data-action="open-photo-library" aria-label="See all ${photoEntries.length} photos">${libraryGridIcon}<span>${photoEntries.length} photos</span></button>` : ""}</div>
-      <div class="detail-identity">
+      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}${heroPhotosPill}</div>
+      <div class="detail-sheet">
         <div class="detail-name-row">
           <h2>${escapeHtml(restaurant.name)}</h2>
-          ${visitStatusMarkup(restaurant)}
-          <div class="detail-header-actions">
-            ${isWantToGoVisible() ? `<button class="detail-bookmark-action" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" title="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
-            <button class="detail-more-action" type="button" data-action="open-place-actions" aria-label="More" title="More restaurant actions" aria-haspopup="dialog" aria-controls="placeActionSheet"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
-          </div>
+          ${ratingSummaryPill}
         </div>
-      </div>
-      <div class="detail-facts">
-        <div class="tag-row">
-          ${locations.length > 1 ? "" : restaurant.location
-            ? metaPill("location", restaurant.location)
-            : canManagePlace
-              ? '<button class="inline-detail-action" type="button" data-action="quick-add-location" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add location</button>'
-              : '<span class="pill location">Location not added</span>'}
-          ${restaurant.cuisine
-            ? metaPill("cuisine", restaurant.cuisine)
-            : canManagePlace
-              ? '<button class="inline-detail-action" type="button" data-action="quick-add-cuisine" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add cuisine</button>'
-              : '<span class="pill cuisine">Cuisine not added</span>'}
-          ${restaurantPricePill(restaurant.price)}
+        <div class="detail-meta-row">
+          ${visitPillMarkup}
+          ${metaParts.length ? `<span class="detail-meta-line">${escapeHtml(metaParts.join(" · "))}</span>` : ""}
         </div>
-        ${(restaurant.playlists ?? []).length || (restaurant.visited ?? []).length ? `<div class="detail-context-row">
-          ${(restaurant.playlists ?? []).map((name) => `<span class="pill playlist">${escapeHtml(name)}</span>`).join("")}
-          ${(restaurant.visited ?? []).map((person) => metaPill("person", person)).join("")}
-        </div>` : ''}
-      </div>
-      <div class="detail-summary-actions">
-      <div class="restaurant-summary-line">
-        <button class="restaurant-score-link" type="button" data-action="open-restaurant-reviews" aria-controls="detail-reviews-panel" aria-label="Read restaurant ratings and reviews">
-          <span class="restaurant-score-label">Restaurant</span>
-          ${averageRating(restaurant) === null ? '<strong>Not rated yet</strong>' : `<strong>${formatRating(averageRating(restaurant))} / 5</strong><span>· ${restaurantRatings(restaurant).length} ${restaurantRatings(restaurant).length === 1 ? 'rating' : 'ratings'}</span>`}
-        </button>
-        ${state.canEdit || !canUseSupabase ? `<button class="restaurant-rating-shortcut" type="button" data-action="write-restaurant-rating" aria-haspopup="dialog" aria-controls="restaurantRatingModal">${myRestaurantRatingEntry(restaurant) ? "Edit your review" : "Add your review"}</button>` : ""}
-      </div>
-      <div class="detail-actions">
-        ${mapsLink}
-        ${isWantToGoVisible() ? `<button class="secondary-action detail-action-utility ${isWantToGo(restaurant) ? "is-active" : ""}" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${String(isWantToGo(restaurant))}">${isWantToGo(restaurant) ? "Bookmarked ✓" : "Add to Bookmarks"}</button>` : ""}
-        ${canManagePlace && restaurantVisitStatus(restaurant) === "want" ? `<button class="secondary-action detail-action-utility" type="button" data-action="mark-been" data-restaurant-id="${restaurant.id}">Mark as visited</button>` : ""}
-        <button class="secondary-action detail-action-utility" type="button" data-action="share-place">Share</button>
-        ${canManagePlace ? `<button class="secondary-action detail-action-utility" type="button" data-action="edit-restaurant">Edit restaurant details</button>` : ""}
-      </div>
+        ${cuisineTags.length || (restaurant.playlists ?? []).length || (restaurant.visited ?? []).length || quickAdds.length ? `<div class="detail-chips-row">
+          ${cuisineTags.map((tag) => `<span class="detail-chip">${escapeHtml(tag)}</span>`).join("")}
+          ${(restaurant.playlists ?? []).map((name) => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("")}
+          ${(restaurant.visited ?? []).map((person) => `<span class="detail-chip detail-chip--person">${PILL_ICONS.person}<span>${escapeHtml(person)}</span></span>`).join("")}
+          ${quickAdds.join("")}
+        </div>` : ""}
+        ${primaryActionControl || mapsControl ? `<div class="detail-actions">
+          ${primaryActionControl}
+          ${mapsControl}
+        </div>` : ""}
       </div>
     </div>
 
     <div class="detail-tab-anchor" aria-hidden="true"></div>
     <nav class="detail-section-nav" role="tablist" aria-label="Place sections">
-      ${[['dishes',`Dishes (${activeDishes.length})`],['reviews','Reviews'],['photos',`Photos (${photoEntries.length})`]].map(([section,label]) => `<button type="button" role="tab" id="detail-tab-${section}" data-action="select-detail-section" data-section="${section}" aria-controls="detail-${section}-panel" aria-selected="${section === 'dishes'}" tabindex="${section === 'dishes' ? '0' : '-1'}">${label}</button>`).join('')}
+      ${[
+        ['dishes', 'Dishes', activeDishes.length],
+        ['reviews', 'Reviews', ratings.length],
+        ['photos', 'Photos', photoEntries.length]
+      ].map(([section, label, count]) => `<button type="button" role="tab" id="detail-tab-${section}" data-action="select-detail-section" data-section="${section}" aria-controls="detail-${section}-panel" aria-selected="${section === 'dishes'}" tabindex="${section === 'dishes' ? '0' : '-1'}"><span class="detail-tab-label">${label}</span> <span class="detail-tab-count">${count}</span></button>`).join('')}
+      <span class="detail-tab-indicator" aria-hidden="true"></span>
     </nav>
     <section class="detail-dishes-view" id="detail-dishes-panel" role="tabpanel" aria-labelledby="detail-tab-dishes" tabindex="0">
     ${pendingSyncNotice}
-    <div class="section-heading detail-dishes-heading">
-      <h3 tabindex="-1">Dishes <small class="rating-count">(${activeDishes.length})</small></h3>
-      ${state.canEdit || !canUseSupabase ? `<button class="secondary-action compact dish-section-add place-section-action" type="button" data-action="add-dish">Add dish</button>` : ""}
-    </div>
+    ${hasTopRatedDishes ? `<div class="dishes-toolbar">
+      <div class="dishes-filter-pills" role="group" aria-label="Filter dishes">
+        <button type="button" class="dishes-filter-pill${currentDishFilter === 'all' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="all" aria-pressed="${currentDishFilter === 'all'}">All</button>
+        <button type="button" class="dishes-filter-pill${currentDishFilter === 'top' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="top" aria-pressed="${currentDishFilter === 'top'}">Top rated</button>
+      </div>
+      ${canContribute ? `<button class="dishes-inline-add" type="button" data-action="add-dish">+ Add</button>` : ""}
+    </div>` : ""}
 
     <div class="dish-grid">
       ${
-        activeDishes.length
-          ? activeDishes.map((dish) => renderDish(dish)).join("")
-          : state.canEdit || !canUseSupabase
-            ? `<button class="empty-state dish-empty-action" type="button" data-action="add-dish">
-                <span class="dish-empty-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
-                <strong>Add the first dish</strong>
-                <span>Start with the name. Add your review and photos when you are ready.</span>
-              </button>`
-            : `<div class="empty-state">No dishes logged here yet.</div>`
+        visibleDishes.length
+          ? visibleDishes.map((dish) => renderDish(dish)).join("")
+          : canContribute
+            ? `<div class="detail-empty-card">
+                <div class="detail-empty-icon" aria-hidden="true">${dishPlaceholderIcon}</div>
+                <h4>No dishes logged yet</h4>
+                <p>Start with the name — add ratings and photos whenever you're ready.</p>
+                <button class="primary-action compact dish-empty-cta" type="button" data-action="add-dish"><span aria-hidden="true">+</span> Add first dish</button>
+              </div>`
+            : `<div class="detail-empty-card">
+                <div class="detail-empty-icon" aria-hidden="true">${dishPlaceholderIcon}</div>
+                <h4>No dishes logged yet</h4>
+                <p>Dishes added by editors will appear here.</p>
+              </div>`
       }
     </div>
 
-
-
-    ${updatedLine}
     ${restaurant.notes ? `<section class="restaurant-description" aria-label="Restaurant description"><h3>About this place</h3><p class="notes">${escapeHtml(restaurant.notes)}</p></section>` : ""}
 
     ${canUseSupabase && !state.session ? `<div class="detail-guest-access"><button class="google-action" type="button" data-action="sign-in-google">${document.querySelector('#guestGoogleSignInButton').innerHTML}</button><p class="muted">Sign in to request editing access.</p></div>` : ''}
@@ -5863,8 +6112,14 @@ function renderDetail() {
   applyDetailSection();
   if (photoLibraryActive()) { photoLibrary.restaurantId = restaurant.id; photoLibrary.filter = detailSectionState().filter; renderPhotoLibrary(); }
   if (restaurantReviewsActive()) { restaurantReviewsId = restaurant.id; renderRestaurantReviewsSheet(); }
+  if (els.dishReviewsSheet?.open && dishReviewsDishId) {
+    const activeDish = dishById(dishReviewsDishId);
+    if (activeDish) renderDishDetailSheet(activeDish);
+    else closeDishReviewsSheet({ restoreFocus: false });
+  }
   restoreDetailViewState(restaurant.id);
   updateActiveDetailSection();
+  observeDetailHeaderTitle();
   if (focusIdentity && !activeDetailControl.isConnected) {
     let locationReplacement = null;
     if (locationControlWasFocused && locationChooser) {
@@ -6078,39 +6333,46 @@ dishLikesPopover.addEventListener('toggle', event => {
 
 function renderDish(dish) {
   const photos = galleryPhotos(dish);
-  const photo = photos.length
-    ? `<div class="dish-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
-        <div class="dish-photo-track">${photos.map((photo, index) => `<button class="dish-gallery-cover" type="button" data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 56px), 640px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /><span>${escapeHtml(photoAttribution(photo, { compact: true }))}</span></button>`).join('')}</div>
-        ${photos.length > 1 ? `<div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ''}
-      </div>`
-    : '';
+  const firstPhoto = photos[0] ?? null;
   const avg = averageDishRating(dish);
-  const count = dishRatings(dish).length;
+  const ratings = orderReviewsForViewer(dishRatings(dish), currentRaterIdentity().email);
+  const count = ratings.length;
+  const likesCount = activeDishLikes(dish).length;
   const canReview = state.canEdit || !canUseSupabase;
   const canOpenMore = canManageDish(dish);
   const hasActions = canReview || count > 0;
+  const leadReview = ratings.find((rating) => rating.notes?.trim()) ?? ratings[0] ?? null;
+  const snippetText = leadReview?.notes?.trim() ?? "";
+  const leadAuthor = leadReview ? ratingLabelFor(leadReview) : "";
+  const thumbMarkup = firstPhoto
+    ? `<div class="dish-thumb-wrap">
+        <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="84px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="168" height="168" />
+        ${photos.length > 1 ? `<span class="dish-thumb-count" aria-hidden="true">${photos.length}</span>` : ""}
+      </div>`
+    : `<div class="dish-thumb-wrap dish-thumb-wrap--empty" aria-hidden="true">${dishPlaceholderIcon}</div>`;
 
   return `
-    <article class="dish-card${hasActions ? " has-actions" : ""}" data-dish-id="${dish.id}"${hasActions ? ' data-has-actions="true"' : ""}>
-        <div class="dish-top">
-          <h3>${escapeHtml(dish.name)} ${dish.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}</h3>
+    <article class="dish-card dish-card--compact${hasActions ? " has-actions" : ""}" data-dish-id="${dish.id}"${hasActions ? ' data-has-actions="true"' : ""}>
+      <div class="dish-compact-content">
+        <div class="dish-compact-head">
+          <h3>
+            <button type="button" class="dish-card-open dish-review-summary" data-action="open-dish-reviews" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishReviewsSheet">
+              ${escapeHtml(dish.name)}
+            </button>
+            ${dish.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
+          </h3>
           ${canOpenMore ? `<button class="dish-more-action" type="button" data-action="open-dish-actions" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishActionSheet" aria-label="More actions for ${escapeHtml(dish.name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ""}
         </div>
-      ${photo}
-      <div class="dish-response">
-      <div class="dish-body">
-        <button type="button" class="dish-review-summary" data-action="open-dish-reviews" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishReviewsSheet" aria-label="${count ? `${count} ${count === 1 ? 'review' : 'reviews'}` : 'Add a review'} for ${escapeHtml(dish.name)}">
-          <span class="dish-review-summary-heading"><span>${avg === null ? 'Be the first to review' : `<strong>${formatRating(avg)} / 5</strong><span class="muted"> · ${count} ${count === 1 ? 'review' : 'reviews'}</span>`}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
-          ${renderDishRatingsPreview(dish)}
-        </button>
+        <div class="dish-compact-meta">
+          ${avg !== null
+            ? `<span class="dish-score-pill"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong>${count > 1 ? `<span class="dish-score-count">(${count})</span>` : ""}</span>`
+            : `<span class="dish-unrated-label">${canReview ? "Tap to rate" : "Not rated yet"}</span>`}
+          ${leadAuthor ? `<span class="dish-author-meta">${escapeHtml(leadAuthor)}</span>` : ""}
+          ${likesCount > 0 ? `<span class="dish-likes-meta" aria-label="${likesCount} ${likesCount === 1 ? "like" : "likes"}">♥ ${likesCount}</span>` : ""}
+        </div>
+        ${snippetText ? `<p class="dish-compact-note">${escapeHtml(snippetText)}</p>` : ""}
       </div>
-        ${canReview ? `<div class="dish-contribution-actions dish-action-bar" role="group" aria-label="Actions for ${escapeHtml(dish.name)}">
-          <button class="dish-command dish-command--review" type="button" data-action="write-dish-review" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="dishReviewModal">${dishReviewIcon}<span>${myDishReviewEntry(dish) ? 'Edit your review' : 'Add review'}</span></button>
-          <button class="dish-command" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal">${dishCameraIcon}<span>Add photos</span></button>
-          ${renderDishLikeAction(dish)}
-        </div>` : ''}
-      </div>
-        ${renderDishLikes(dish)}
+      ${thumbMarkup}
     </article>
   `;
 }
@@ -6127,28 +6389,36 @@ function renderDishRatingsFullList(dish) {
   const { email: myEmail } = currentRaterIdentity();
   const ratings = orderReviewsForViewer(dishRatings(dish), myEmail);
   if (!ratings.length) {
-    return `<p class="dish-ratings-empty muted">No reviews yet.</p>`;
+    return `<p class="dish-ratings-empty muted">No reviews yet. Be the first to rate this dish.</p>`;
   }
 
   const canModerate = isSuperuser();
   const rows = ratings
     .map((entry) => {
       const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
+      const displayName = ratingLabelFor(entry);
       const removeBtn = canModerate && !isMine
-        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(dish.id)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(ratingLabelFor(entry))}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(dish.id)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
         : "";
       return `
-      <li class="dish-rating-row${isMine ? " dish-rating-row--mine" : ""}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="dish" data-review-id="${escapeHtml(dish.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
-        <div class="dish-rating-row-head">
-          <span class="dish-rating-row-name">${escapeHtml(ratingLabelFor(entry))}${isMine ? ' <span class="rating-row-you">you</span>' : ""}</span>
-          <span class="dish-rating-row-score">
-            ${starsMarkup(entry.rating)}
-            <strong>${formatRating(entry.rating)}</strong>
+      <li class="dish-rating-row editorial-review-card${isMine ? " dish-rating-row--mine" : ""}" ${isMine && (state.canEdit || !canUseSupabase) ? `data-own-review data-review-type="dish" data-review-id="${escapeHtml(dish.id)}" data-review-email="${escapeHtml(entry.email)}"` : ''}>
+        <div class="dish-rating-row-head editorial-review-head">
+          <div class="editorial-review-author">
+            <span class="editorial-review-avatar" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
+            <div class="editorial-review-identity">
+              <span class="dish-rating-row-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+              <span class="dish-rating-row-score editorial-review-stars">
+                ${starsMarkup(entry.rating)}
+                <strong>${formatRating(entry.rating)}</strong>
+              </span>
+            </div>
+          </div>
+          <span class="editorial-review-controls">
             ${removeBtn}
             ${isMine && (state.canEdit || !canUseSupabase) ? reviewActionsButton("dish", dish.id, entry.email) : ""}
           </span>
         </div>
-        ${entry.notes ? `<p class="dish-rating-review">${escapeHtml(entry.notes)}</p>` : ""}
+        ${entry.notes ? `<p class="dish-rating-review editorial-review-prose">${escapeHtml(entry.notes)}</p>` : ""}
         ${reviewTimestampMarkup(entry.updatedAt)}
       </li>`;
     })
@@ -9938,9 +10208,20 @@ els.dishReviewsWriteButton?.addEventListener("click", () => {
 bindBackdropDismiss(els.dishReviewsSheet, closeDishReviewsSheet);
 els.dishReviewsSheet?.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
-  if (target?.dataset.action === 'review-actions') openOwnReviewActions(target);
-  if (target?.dataset.action === "remove-dish-rating") {
-    removeDishRating(target.dataset.dishId, target.dataset.email);
+  if (!target) return;
+  const action = target.dataset.action;
+  const pointerActivated = event.detail !== 0 && document.documentElement.dataset.overlayInput !== "keyboard";
+  if (action === "review-actions") openOwnReviewActions(target);
+  if (action === "remove-dish-rating") removeDishRating(target.dataset.dishId, target.dataset.email);
+  if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId || dishReviewsDishId, target);
+  if (action === "contribute-dish-photos") openDishPhotoContribution(target.dataset.dishId || dishReviewsDishId, target);
+  if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId || dishReviewsDishId, target, { animate: pointerActivated });
+  if (action === "show-dish-likes") openDishLikes(target.dataset.dishId || dishReviewsDishId, target);
+  if (action === "dish-gallery") {
+    openDishGallery(target.dataset.dishId || dishReviewsDishId, target.dataset.photoId, () =>
+      els.dishReviewsSheet?.querySelector(`[data-action="dish-gallery"][data-photo-id="${CSS.escape(target.dataset.photoId ?? "")}"]`)
+        ?? els.closeDishReviewsSheet
+    );
   }
 });
 els.dishReviewModal?.addEventListener("click", (event) => {
@@ -10016,6 +10297,11 @@ els.placeActionEdit?.addEventListener("click", () => {
   if (!id) return;
   closePlaceActionSheet();
   openRestaurantModal(id);
+});
+els.placeActionAddCover?.addEventListener("click", () => {
+  if (!requireEditor()) return;
+  closePlaceActionSheet();
+  document.querySelector("#photoLibraryInput")?.click();
 });
 
 els.syncRetryButton?.addEventListener("click", () => {
@@ -10203,7 +10489,7 @@ let detailSectionAnimation = null;
 function detailSectionState() {
   const id = currentRestaurant()?.id;
   if (!id) return null;
-  if (!detailSections.has(id)) detailSections.set(id, {selected:'dishes',scrolls:{},extents:{},position:0,filter:'all'});
+  if (!detailSections.has(id)) detailSections.set(id, {selected:'dishes',scrolls:{},extents:{},position:0,filter:'all',dishFilter:'all'});
   return detailSections.get(id);
 }
 function currentDetailSection() { return detailSections.get(currentRestaurant()?.id)?.selected ?? 'dishes'; }
@@ -10216,15 +10502,23 @@ function rememberDetailSectionPosition() {
   if (!view || els.detailPanel.dataset.restaurantId !== currentRestaurant()?.id || !els.detailPanel.getBoundingClientRect().height) return;
   view.position = els.detailPanel.scrollTop;
   view.extents[view.selected] = Math.max(0, view.position - detailSectionAnchor());
+  syncDetailScrolledState();
 }
 function applyDetailSection() {
   const selected = currentDetailSection();
   const nav = els.detailPanel.querySelector('.detail-section-nav');
   const minimum = nav ? Math.max(0, els.detailPanel.clientHeight - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0) - (parseFloat(getComputedStyle(els.detailPanel).paddingBottom) || 0)) : 0;
-  for (const tab of els.detailPanel.querySelectorAll('[role="tab"]')) {
+  const tabs = [...els.detailPanel.querySelectorAll('[role="tab"]')];
+  let activeIndex = 0;
+  tabs.forEach((tab, index) => {
     const active = tab.dataset.section === selected;
+    if (active) activeIndex = index;
     tab.setAttribute('aria-selected',String(active)); tab.tabIndex = active ? 0 : -1;
     tab.removeAttribute('aria-current');
+  });
+  const indicator = nav?.querySelector('.detail-tab-indicator');
+  if (indicator && tabs.length) {
+    indicator.style.transform = `translateX(${activeIndex * 100}%)`;
   }
   for (const panel of els.detailPanel.querySelectorAll('[role="tabpanel"]')) {
     panel.style.minHeight = `${minimum + (panel.id === `detail-${selected}-panel` ? (detailSectionState()?.extents[selected] ?? 0) : 0)}px`;
@@ -10310,8 +10604,19 @@ els.detailPanel.addEventListener("click", (event) => {
   if (action === "mark-been") void markRestaurantBeen(target.dataset.restaurantId);
   if (action === "sign-in-google") void signInWithGoogle();
   if (action === "add-dish") openDishModal();
+  if (action === "add-cover-photo") {
+    if (!requireEditor()) return;
+    document.querySelector("#photoLibraryInput")?.click();
+  }
+  if (action === "set-dish-filter") {
+    const view = detailSectionState();
+    if (view && ["all", "top"].includes(target.dataset.dishFilter) && view.dishFilter !== target.dataset.dishFilter) {
+      view.dishFilter = target.dataset.dishFilter;
+      renderDetail();
+    }
+  }
   if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId, target);
-  if (action === "open-dish-reviews") openDishReviewsSheet(target.dataset.dishId);
+  if (action === "open-dish-reviews") openDishReviewsSheet(target.dataset.dishId, target);
   if (action === "write-dish-review") openDishReviewModal(target.dataset.dishId, target);
   if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId, target, { animate: pointerActivated });
   if (action === "show-dish-likes") openDishLikes(target.dataset.dishId, target);
@@ -11064,34 +11369,52 @@ function dishGalleryContext(dish) {
   };
 }
 
+function openDishGallery(dishId, photoId, focusReturner) {
+  const dish = dishById(dishId);
+  if (!dish) return;
+  mountGallery({
+    dialog: document.querySelector("#sharedGallery"),
+    photos: galleryPhotos(dish),
+    title: dish.name,
+    startId: photoId,
+    coverId: dish.coverPhotoId,
+    getContext: () => dishGalleryContext(dishById(dish.id)),
+    onClose: () => requestAnimationFrame(() => {
+      if (typeof focusReturner === "function") {
+        focusReturner()?.focus({ preventScroll: true });
+        return;
+      }
+      const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(dish.id)}"]`);
+      (card?.querySelector(`[data-photo-id="${CSS.escape(photoId ?? "")}"]`) ?? card?.querySelector(".dish-review-summary"))?.focus({ preventScroll: true });
+    }),
+    canRemove: (photo) => canManageRecord(photo),
+    onRemove: (photo) => removeDishPhoto(dish, photo),
+    onCover: canManageDish(dish)
+      ? async (photo) => {
+          const coverId = photo.id === "legacy" ? null : photo.id;
+          if (state.remoteReady) {
+            const { error } = await client.from("dishes").update({ cover_photo_id: coverId }).eq("id", dish.id).select("id").single();
+            if (error) throw error;
+          } else if (canUseSupabase) throw new Error("Reconnect to Cloud and try again.");
+          dish.coverPhotoId = coverId;
+          dishPhotoPositions.set(dish.id, 0);
+          const track = (els.dishReviewsSheet?.open ? els.dishReviewsSheet : els.detailPanel)
+            ?.querySelector(".dish-photo-track");
+          if (track) track.scrollLeft = 0;
+          saveLocalData();
+          render();
+        }
+      : null
+  });
+}
+
 document.querySelector('#closeSharedGallery').onclick = () => document.querySelector('#sharedGallery').close();
 els.detailPanel.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   if (button.dataset.action === 'contribute-dish-photos') openDishPhotoContribution(button.dataset.dishId);
   if (button.dataset.action === 'dish-gallery') {
-    const dish = dishById(button.dataset.dishId);
-    mountGallery({dialog:document.querySelector('#sharedGallery'), photos:galleryPhotos(dish), title:dish.name, startId:button.dataset.photoId, coverId:dish.coverPhotoId,
-      getContext: () => dishGalleryContext(dishById(dish.id)),
-      onClose: () => requestAnimationFrame(() => {
-        const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(dish.id)}"]`);
-        (card?.querySelector(`[data-photo-id="${CSS.escape(button.dataset.photoId)}"]`) ?? card?.querySelector('.dish-review-summary'))?.focus({preventScroll:true});
-      }),
-      canRemove: photo => canManageRecord(photo), onRemove: photo => removeDishPhoto(dish, photo),
-      onCover: canManageDish(dish) ? async photo => {
-        const coverId = photo.id === 'legacy' ? null : photo.id;
-        if (state.remoteReady) {
-          const {error} = await client.from('dishes').update({cover_photo_id:coverId}).eq('id',dish.id).select('id').single();
-          if (error) throw error;
-        } else if (canUseSupabase) throw new Error('Reconnect to Cloud and try again.');
-        dish.coverPhotoId = coverId;
-        // This explicit main-photo choice should reveal the new cover, rather than
-        // restore the old numeric carousel index after the photos reorder.
-        const track = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(dish.id)}"] .dish-photo-track`);
-        if (track) track.scrollLeft = 0;
-        saveLocalData(); render();
-      } : null
-    });
+    openDishGallery(button.dataset.dishId, button.dataset.photoId);
   }
   if (button.dataset.action === 'library-photo') {
     const restaurant = currentRestaurant();
@@ -11351,6 +11674,7 @@ boot();
 els.restaurantReviewsSheet.addEventListener('click', event => {
   event.stopPropagation();
   const target = event.target.closest('[data-action]');
+  if (target?.dataset.action === 'write-restaurant-rating') openRestaurantRatingModal(restaurantReviewsId ?? currentRestaurant()?.id);
   if (target?.dataset.action === 'review-actions') openOwnReviewActions(target);
   if (target?.dataset.action === 'remove-rating') removeRating(target.dataset.email);
 });
