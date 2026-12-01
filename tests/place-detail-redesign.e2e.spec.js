@@ -357,8 +357,9 @@ for (const theme of ['light', 'dark']) {
       return img.bottom - sheet.top;
     });
     expect(heroOverlap).toBeGreaterThanOrEqual(16);
-    await expect(detail.locator('.detail-primary-cta')).toHaveText('Add dish');
-    await expect(detail.getByRole('link', { name: 'Open in Maps', exact: true })).toHaveClass(/secondary-action/);
+    await expect(detail.locator('.detail-primary-cta')).toHaveCount(0);
+    await expect(detail.getByRole('link', { name: 'Open in Maps', exact: true })).toHaveClass(/detail-maps-card/);
+    await expect(page.locator('#detailFab')).toContainText('Add dish');
     await expect(detail.locator('[data-section="dishes"]')).toHaveText('Dishes 3');
     await expect(detail.locator('[data-section="reviews"]')).toHaveText('Reviews 3');
     await expect(detail.locator('[data-section="photos"]')).toHaveText('Photos 3');

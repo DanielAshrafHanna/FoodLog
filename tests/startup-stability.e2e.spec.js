@@ -43,17 +43,20 @@ test('the initial shell reserves playlist and count geometry while scripts load'
   expect((await page.locator('.list-header').boundingBox()).height).toBe(shellHeight);
  }finally{release();}
 });
-for(const approved of [true,false])test(`startup waits for real access and collection results (${approved?'approved':'waiting'} account)`,async({page})=>{
+for(const approved of [true,false])test(`startup waits for real access and collection results (${approved?'approved':'waiting'} account)`,async({page},testInfo)=>{
+ const isMobile=testInfo.project.name.includes('mobile');
+ const savedTrigger=page.locator(isMobile?'#mobileDockSavedButton':'#wantToGoFilterButton');
+ const addTrigger=page.locator(isMobile?'#dockAddButton':'#quickAddButton');
  await startup(page,{approved});await expect(page.locator('.hero-panel')).toBeHidden();await expect(page.locator('#guestAccess')).toBeHidden();
  await expect(page.locator('#playlistSwitcher [data-playlist="all"]')).toHaveCount(1);
  await expect(page.locator('#playlistSwitcher .playlist-chip')).toHaveCount(1);
- await expect(page.locator('#wantToGoFilterButton')).toBeVisible();await expect(page.locator('#wantToGoFilterButton')).toBeDisabled();
- await expect(page.locator('#quickAddButton')).toBeDisabled();
+ await expect(savedTrigger).toBeVisible();await expect(savedTrigger).toBeDisabled();
+ await expect(addTrigger).toBeDisabled();
  await page.evaluate(()=>window.__releaseSession());await expect.poll(()=>page.evaluate(()=>window.__checkingAccess)).toBe(true);
  await expect(page.locator('#guestAccess')).toBeHidden();await expect(page.locator('.hero-panel')).toBeHidden();
  await page.evaluate(()=>window.__releaseAccess());await expect.poll(()=>page.evaluate(()=>window.__readingData)).toBe(true);
- if(approved){await expect(page.locator('#wantToGoFilterButton')).toBeEnabled();await expect(page.locator('#quickAddButton')).toBeEnabled();}
- else await expect(page.locator('#wantToGoFilterButton')).toBeHidden();
+ if(approved){await expect(savedTrigger).toBeEnabled();await expect(addTrigger).toBeEnabled();}
+ else await expect(savedTrigger).toBeHidden();
  if(approved)await expect(page.locator('#guestAccess')).toBeHidden();else await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
  await expect(page.locator('.hero-panel')).toBeHidden();await page.evaluate(()=>window.__releaseData());await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(2);await expect(page.locator('.hero-panel')).toBeHidden();
 });

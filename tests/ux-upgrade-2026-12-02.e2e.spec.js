@@ -154,10 +154,32 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   expect(fabBox.width).toBeCloseTo(52, 0);
   expect(fabBox.height).toBeCloseTo(52, 0);
 
-  // Imageless card has dotted texture + quick "+ Add photo" button
+  // No duplicate top Bookmarks/filter bar on phones; Saved lives in dock, Filters live in Search bar
+  await expect(page.locator("#filterBar")).toBeHidden();
+  await expect(page.locator("#filterButton")).toBeVisible();
+  await expect(page.locator("#mobileSortButton")).toBeVisible();
+
+  // Flush-left playlists and compact content-width visit pill sharing a single row with count + Sort
+  const firstPlaylistBox = await page.locator("#playlistSwitcher .playlist-chip").first().boundingBox();
+  const searchBox = await page.locator(".top-search").boundingBox();
+  expect(Math.abs(firstPlaylistBox.x - searchBox.x)).toBeLessThanOrEqual(4);
+  const visitBox = await page.locator("#visitFilter").boundingBox();
+  const sortBox = await page.locator("#mobileSortButton").boundingBox();
+  expect(visitBox.width).toBeLessThan(260);
+  expect(Math.abs(visitBox.y - sortBox.y)).toBeLessThanOrEqual(8);
+
+  // Full-bleed card photo fills the 16:9 media frame with zero dead strip below it
+  const photoCard = page.locator('.restaurant-row[data-id="place-hailong"]');
+  const mediaBox = await photoCard.locator(".restaurant-ticket-media").boundingBox();
+  const imgBox = await photoCard.locator(".restaurant-ticket-media > img").boundingBox();
+  expect(Math.abs(imgBox.height - mediaBox.height)).toBeLessThanOrEqual(1);
+
+  // Imageless card has dotted texture, dark glass Not visited pill, and quick "+ Add photo" button
   const imagelessCard = page.locator('.restaurant-row[data-id="place-dainties"]');
   const bgImage = await imagelessCard.locator(".restaurant-ticket-media--empty").evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(bgImage).toContain("radial-gradient");
+  const notVisitedBg = await imagelessCard.locator(".card-media-visit").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(notVisitedBg).toContain("rgba(17, 24, 39");
   await expect(imagelessCard.locator('[data-action="quick-add-photo"]')).toBeVisible();
 
   // Add restaurant bottom sheet opens at opacity 1 and does NOT cover full screen on phone
@@ -173,11 +195,18 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   await page.locator("#closeRestaurantModal").click();
   await expect(modal).toBeHidden();
 
-  // Context-aware Detail FAB sits above .detail-panel, opens opaque non-fullscreen sheets, and adapts across tabs
+  // Place Detail: no redundant top Add dish button; bigger Maps card + floating Add dish capsule
   await page.locator('.restaurant-row[data-id="place-hailong"]').click();
+  await expect(page.locator("#detailPanel .detail-primary-cta")).toHaveCount(0);
+  const mapsCard = page.locator("#detailPanel .detail-maps-card");
+  await expect(mapsCard).toBeVisible();
+  const mapsCardBox = await mapsCard.boundingBox();
+  expect(mapsCardBox.height).toBeGreaterThanOrEqual(60);
+  expect(mapsCardBox.width).toBeGreaterThan(300);
+
   const detailFab = page.locator("#detailFab");
   await expect(detailFab).toBeVisible();
-  await expect(detailFab).toContainText("New dish");
+  await expect(detailFab).toContainText("Add dish");
   const fabHitId = await detailFab.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

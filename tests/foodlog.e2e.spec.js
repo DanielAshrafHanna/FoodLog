@@ -513,7 +513,7 @@ test("keeps dish creation beside the dish list and opens dish reviews on tap whi
 
   const ratings = page.locator(".ratings-breakdown");
   await expect(ratings).toHaveCount(0);
-  await expect(page.locator(".detail-actions").getByRole("button", { name: "Add dish", exact: true })).toBeVisible();
+  await expect(page.locator("#detailFab")).toContainText("Add dish");
 
   const dish = page.locator(".dish-card").filter({ hasText: "Liang pi" }).first();
   await expect(dish.getByRole("button", { name: "Edit dish details" })).toHaveCount(0);
@@ -1095,13 +1095,15 @@ test("keeps the playlist selector height stable when filters narrow the list", a
 });
 
 test("keeps filter rows stable with overflowing tags", async ({ page }, testInfo) => {
+  const isMobile = testInfo.project.name.includes('mobile');
   const header = page.locator('.list-header');
   const height = await header.evaluate(el => el.getBoundingClientRect().height);
   await page.getByLabel('Search restaurants').fill('A very long restaurant search repeated to exercise horizontal filter overflow');
   await expect(page.locator('#appliedFilters button')).toHaveCount(1);
+  const activeHeight = await header.evaluate(el => el.getBoundingClientRect().height);
   await page.locator('#visitFilter [data-visit="been"]').click();
   await expect(page.locator('#appliedFilters button')).toHaveCount(2);
-  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(isMobile ? activeHeight : height);
   const geometry = await page.locator('.browse-results').evaluate(el => ({
     scroll: el.scrollWidth, width: el.clientWidth,
     pageWidth: document.documentElement.scrollWidth, viewport: window.innerWidth
@@ -1151,8 +1153,11 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
   await expect(page.locator(".restaurant-row").filter({ hasText: "Untried Noodle Bar" }).locator(".visit-status--been")).toBeVisible();
 });
 
-test("filters personal Bookmarks", async ({ page }) => {
-  const wantGoChip = page.getByRole("button", { name: "Show bookmarked places" });
+test("filters personal Bookmarks", async ({ page }, testInfo) => {
+  const isMobile = testInfo.project.name.includes("mobile");
+  const wantGoChip = isMobile
+    ? page.locator("#mobileDockSavedButton")
+    : page.getByRole("button", { name: "Show bookmarked places" });
   await expect(wantGoChip).toBeVisible();
 
   const silkroad = page.locator(".restaurant-row").filter({ hasText: "Silkroad" });

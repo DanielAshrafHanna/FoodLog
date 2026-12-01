@@ -690,6 +690,9 @@ const els = {
   ratingFilter: document.querySelector("#ratingFilter"),
   playlistSwitcher: document.querySelector("#playlistSwitcher"),
   playlistFilterHint: document.querySelector("#playlistFilterHint"),
+  mobileBrowseCount: document.querySelector("#mobileBrowseCount"),
+  mobileSortButton: document.querySelector("#mobileSortButton"),
+  mobileSortLabel: document.querySelector("#mobileSortLabel"),
   playlistShowAllButton: document.querySelector("#playlistShowAllButton"),
   playlistBarTip: document.querySelector("#playlistBarTip"),
   playlistManageButton: document.querySelector("#playlistManageButton"),
@@ -1937,6 +1940,11 @@ function activeFilterCount() {
 function syncFilterBar() {
   if (els.sortFilter && els.sortFilter.value !== state.sort) els.sortFilter.value = state.sort;
   filterBar?.sync();
+  if (els.mobileSortLabel && els.sortFilter) {
+    const sortText = els.sortFilter.selectedOptions[0]?.textContent?.trim() || "Recent";
+    els.mobileSortLabel.textContent = sortText;
+    els.mobileSortButton?.setAttribute("aria-label", `Sort: ${sortText}`);
+  }
 }
 
 function updateFilterBadge() {
@@ -4867,6 +4875,9 @@ function renderPlaylistFilter(matchingCount) {
         : `${totalCount} places`
       : "";
   }
+  if (els.mobileBrowseCount) {
+    els.mobileBrowseCount.textContent = state.loading ? "" : String(visibleCount);
+  }
   if (els.playlistShowAllButton) {
     // Keep the count anchored beside a single reserved-height filter strip.
     // Actions/chips can scroll horizontally without moving the list vertically.
@@ -6290,14 +6301,22 @@ function restaurantLocationSummary(restaurant) {
   return firstNamed ? `${firstNamed} +${locations.length - 1}` : `${locations.length} locations`;
 }
 
-function restaurantLocationChooser(locations, { secondary = false } = {}) {
+function restaurantLocationChooser(locations) {
   const linksOnly = locations.every(entry => !entry.location);
-  const buttonClass = secondary ? "secondary-action map-action" : "primary-action map-action";
-  return `<details class="restaurant-location-chooser">
-    <summary class="${buttonClass}">
-      ${mapPinIcon}
-      <span>${locations.length} ${linksOnly ? "Maps links" : "locations"}</span>
-      <svg class="location-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  const namedAreas = [...new Set(locations.map(entry => String(entry.location ?? "").trim()).filter(Boolean))];
+  const subtitle = namedAreas.length
+    ? `${namedAreas.slice(0, 2).join(" · ")}${namedAreas.length > 2 ? ` +${namedAreas.length - 2}` : ""} · Choose a branch`
+    : "Choose a branch for directions";
+  return `<details class="restaurant-location-chooser detail-maps-card detail-maps-card--multi">
+    <summary class="map-action detail-maps-card-summary">
+      <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
+      <span class="detail-maps-card-copy">
+        <strong>${locations.length} ${linksOnly ? "Maps links" : "locations"}</strong>
+        <small>${escapeHtml(subtitle)}</small>
+      </span>
+      <span class="detail-maps-card-arrow" aria-hidden="true">
+        <svg class="location-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </span>
     </summary>
     <ul class="restaurant-location-list">
       ${locations.map(({ location, maps }, index) => {
@@ -6432,16 +6451,32 @@ function renderDetail({ preserveScroll = false } = {}) {
   const canContribute = state.canEdit || !canUseSupabase;
   const isVisited = restaurantVisitStatus(restaurant) === "been";
   const locations = restaurantLocations(restaurant);
+  const primaryAreaText = String(locations[0]?.location || restaurant.location || "").trim();
+  const externalArrowIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
   const mapsControl = locations.length > 1
-    ? restaurantLocationChooser(locations, { secondary: canContribute })
+    ? restaurantLocationChooser(locations)
     : locations[0]?.maps
-    ? `<a class="${canContribute ? "secondary-action" : "primary-action"} map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">${mapPinIcon}<span>${canContribute ? "Maps" : "Open in Maps"}</span></a>`
-    : "";
+      ? `<a class="detail-maps-card map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">
+          <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
+          <span class="detail-maps-card-copy">
+            <strong>Open in Maps</strong>
+            <small>${escapeHtml(primaryAreaText ? `${primaryAreaText} · Directions & pin` : "Directions & pin")}</small>
+          </span>
+          <span class="detail-maps-card-arrow" aria-hidden="true">${externalArrowIcon}</span>
+        </a>`
+      : canManagePlace
+        ? `<button class="detail-maps-card detail-maps-card--empty" type="button" data-action="edit-restaurant" aria-label="Add Google Maps link">
+            <span class="detail-maps-card-badge" aria-hidden="true">${mapPinIcon}</span>
+            <span class="detail-maps-card-copy">
+              <strong>Add Google Maps link</strong>
+              <small>${escapeHtml(primaryAreaText ? `Save pin & directions for ${primaryAreaText}` : "Save directions & pin for this place")}</small>
+            </span>
+            <span class="detail-maps-card-arrow" aria-hidden="true">${plusActionIcon}</span>
+          </button>`
+        : "";
 
-  const primaryActionControl = canContribute
-    ? isVisited
-      ? `<button class="primary-action detail-primary-cta" type="button" data-action="add-dish">${plusActionIcon}<span>Add dish</span></button>`
-      : `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>Log visit &amp; rate</span></button>`
+  const primaryActionControl = canContribute && !isVisited
+    ? `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>Log visit &amp; rate</span></button>`
     : "";
 
   const pendingSyncNotice = restaurant.pendingSync
@@ -10994,6 +11029,10 @@ els.needsDetailsFilter?.addEventListener("change", () => {
   render();
 });
 
+els.mobileSortButton?.addEventListener("click", () => {
+  filterBar?.openFor("sort", els.mobileSortButton, "end");
+});
+
 els.mobileDockFeedButton?.addEventListener("click", () => {
   if (state.wantToGoFilter) {
     state.wantToGoFilter = false;
@@ -11037,7 +11076,7 @@ function updateDetailFab() {
   if (!visible) return;
   const section = currentDetailSection();
   const myReview = myRestaurantRatingEntry(restaurant);
-  let label = "New dish";
+  let label = "Add dish";
   if (section === "reviews") label = myReview ? "Edit review" : "Write review";
   else if (section === "photos") label = "Add photos";
   const prevSection = fab.dataset.fabSection;

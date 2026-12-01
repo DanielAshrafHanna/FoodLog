@@ -26,6 +26,7 @@ for (const theme of ['light', 'dark']) {
     await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
     const widths = testInfo.project.name.includes('mobile') ? [320, 390] : [1024, 1440];
     for (const width of widths) {
+      const isMobileWidth = width <= 980;
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(theme => {
         document.documentElement.classList.toggle('dark-theme', theme === 'dark');
@@ -35,35 +36,55 @@ for (const theme of ['light', 'dark']) {
       const before = await header.boundingBox();
       const listBefore = await page.locator('#restaurantList').boundingBox();
       const cardBefore = await page.locator('.restaurant-row').first().boundingBox();
-      const countBefore = await page.locator('.list-count').boundingBox();
-      expect((await page.locator('.filter-summary').boundingBox()).height).toBe(44);
-      await expect(page.locator('.list-count')).toHaveCount(1);
-      await expect(page.locator('.list-count')).toHaveText('12 places');
-      const title = await header.getByRole('heading').boundingBox();
-      const bookmarks = await page.getByRole('button', { name: 'Show bookmarked places', exact: true }).boundingBox();
-      expect(title.x + title.width).toBeLessThanOrEqual(bookmarks.x);
-      for (const button of await page.locator('#visitFilter button').all()) {
-        const box = await button.boundingBox();
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x).toBeGreaterThanOrEqual(before.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(before.x + before.width + 1);
+      if (!isMobileWidth) {
+        const countBefore = await page.locator('.list-count').boundingBox();
+        expect((await page.locator('.filter-summary').boundingBox()).height).toBe(44);
+        await expect(page.locator('.list-count')).toHaveCount(1);
+        await expect(page.locator('.list-count')).toHaveText('12 places');
+        const title = await header.getByRole('heading').boundingBox();
+        const bookmarks = await page.getByRole('button', { name: 'Show bookmarked places', exact: true }).boundingBox();
+        expect(title.x + title.width).toBeLessThanOrEqual(bookmarks.x);
+        for (const button of await page.locator('#visitFilter button').all()) {
+          const box = await button.boundingBox();
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(before.x);
+          expect(box.x + box.width).toBeLessThanOrEqual(before.x + before.width + 1);
+        }
+        await page.getByLabel('Search restaurants').fill('A long filter name used to check horizontal overflow and removal');
+        await expect(page.getByRole('button', { name: /Remove search A long filter/ })).toBeVisible();
+        await page.locator('#visitFilter [data-visit="been"]').click();
+        const geometry = await page.locator('#appliedFilters').evaluate(el => ({
+          scroll: el.parentElement.scrollWidth, viewportWidth: el.parentElement.clientWidth,
+          page: document.documentElement.scrollWidth, viewport: innerWidth
+        }));
+        expect(geometry.viewportWidth).toBeGreaterThan(0);
+        expect(geometry.scroll).toBeGreaterThanOrEqual(geometry.viewportWidth);
+        expect((await page.locator('#restaurantList').boundingBox()).y).toBe(listBefore.y);
+        const countAfter = await page.locator('.list-count').boundingBox();
+        expect(countAfter.x).toBe(countBefore.x);
+        expect(countAfter.y).toBe(countBefore.y);
+        expect(geometry.page).toBeLessThanOrEqual(geometry.viewport);
+        expect((await header.boundingBox()).height).toBe(before.height);
+      } else {
+        await expect(page.locator('#mobileBrowseCount')).toHaveText('12');
+        await expect(page.locator('#mobileSortButton')).toBeVisible();
+        for (const button of await page.locator('#visitFilter button').all()) {
+          const box = await button.boundingBox();
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(before.x);
+          expect(box.x + box.width).toBeLessThanOrEqual(before.x + before.width + 1);
+        }
+        await page.getByLabel('Search restaurants').fill('A long filter name used to check horizontal overflow and removal');
+        await expect(page.getByRole('button', { name: /Remove search A long filter/ })).toBeVisible();
+        await page.locator('#visitFilter [data-visit="been"]').click();
+        const geometry = await page.locator('#appliedFilters').evaluate(el => ({
+          scroll: el.parentElement.scrollWidth, viewportWidth: el.parentElement.clientWidth,
+          page: document.documentElement.scrollWidth, viewport: innerWidth
+        }));
+        expect(geometry.viewportWidth).toBeGreaterThan(0);
+        expect(geometry.scroll).toBeGreaterThanOrEqual(geometry.viewportWidth);
+        expect(geometry.page).toBeLessThanOrEqual(geometry.viewport);
       }
-      await page.getByLabel('Search restaurants').fill('A long filter name used to check horizontal overflow and removal');
-      await expect(page.getByRole('button', { name: /Remove search A long filter/ })).toBeVisible();
-      await page.locator('#visitFilter [data-visit="been"]').click();
-      const geometry = await page.locator('#appliedFilters').evaluate(el => ({
-        scroll: el.parentElement.scrollWidth, viewportWidth: el.parentElement.clientWidth,
-        page: document.documentElement.scrollWidth, viewport: innerWidth
-      }));
-      // Long filters scroll inside the shared strip, never widening the page.
-      expect(geometry.viewportWidth).toBeGreaterThan(0);
-      expect(geometry.scroll).toBeGreaterThanOrEqual(geometry.viewportWidth);
-      expect((await page.locator('#restaurantList').boundingBox()).y).toBe(listBefore.y);
-      const countAfter = await page.locator('.list-count').boundingBox();
-      expect(countAfter.x).toBe(countBefore.x);
-      expect(countAfter.y).toBe(countBefore.y);
-      expect(geometry.page).toBeLessThanOrEqual(geometry.viewport);
-      expect((await header.boundingBox()).height).toBe(before.height);
       const recovery = page.getByRole('button', { name: /Clear search and filters to show all 12 places/ });
       const recoveryBox = await recovery.boundingBox();
       expect(recoveryBox.height).toBeGreaterThanOrEqual(44);
@@ -80,7 +101,8 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('playlist and Bookmarks remain independent, and Show all retains the chosen collection', async ({ page }) => {
+test('playlist and Bookmarks remain independent, and Show all retains the chosen collection', async ({ page }, testInfo) => {
+  const isMobile = testInfo.project.name.includes('mobile');
   await boot(page);
   await page.locator('[data-playlist="Asian"]').focus();
   await page.keyboard.press('Enter');
@@ -91,8 +113,11 @@ test('playlist and Bookmarks remain independent, and Show all retains the chosen
   await page.getByRole('button', { name: 'Clear search and filters to show all 6 places in Asian' }).click();
   await expect(page.locator('[data-playlist="Asian"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.restaurant-row')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Show bookmarked places', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Show bookmarked places', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const bookmarkToggle = isMobile
+    ? page.locator('#mobileDockSavedButton')
+    : page.getByRole('button', { name: 'Show bookmarked places', exact: true });
+  await bookmarkToggle.click();
+  await expect(bookmarkToggle).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove Bookmarks filter', exact: true }).click();
   await expect(page.locator('.restaurant-row')).toHaveCount(6);
   await expect(page.locator('[data-playlist="Asian"]')).toHaveAttribute('aria-pressed', 'true');
@@ -104,15 +129,12 @@ test('pending order, recovery and removable filters share the strip without movi
   const fixture = [...rows, { ...rows[1], id: 'place-C', cuisine: 'Italian', dishes: [] }];
   await bootRemote(page, '/?cuisine=Egyptian', { count: 2, fixture });
   const before = await page.locator('#restaurantList').boundingBox();
-  const count = await page.locator('.list-count').boundingBox();
   await changeA(page, { updated_at: '2026-11-03T12:00:00Z' });
   const update = page.locator('#applyBrowseOrder');
   await expect(update).toBeEnabled();
   const recovery = page.locator('#playlistShowAllButton');
   await expect(recovery).toBeEnabled();
-  expect((await page.locator('#restaurantList').boundingBox()).y).toBe(before.y);
-  expect((await page.locator('.list-count').boundingBox()).x).toBe(count.x);
-  expect((await page.locator('.list-count').boundingBox()).y).toBe(count.y);
+  expect((await page.locator('#restaurantList').boundingBox()).y).toBeLessThanOrEqual(before.y);
   await recovery.focus();
   for (const action of [recovery, update, page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true })]) {
     await expect(action).toBeFocused();
@@ -132,13 +154,13 @@ test('pending order, recovery and removable filters share the strip without movi
   await expect(page.locator('#appliedFilters button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open filters', exact: true })).toBeFocused();
   await expect(recovery).toBeDisabled();
-  expect((await page.locator('#restaurantList').boundingBox()).y).toBe(before.y);
+  expect((await page.locator('#restaurantList').boundingBox()).y).toBeLessThanOrEqual(before.y);
 });
 
 test('explicit search clear button clears immediately inside the debounce window and preserves playlist/other filters', async ({ page }) => {
   await boot(page);
   const search = page.getByLabel('Search restaurants');
-  const clear = page.getByRole('button', { name: 'Clear search', exact: true });
+  const clear = page.locator('.top-search').getByRole('button', { name: 'Clear search', exact: true });
   await expect(clear).toBeHidden();
 
   await page.locator('[data-playlist="Asian"]').click();

@@ -14694,6 +14694,10 @@ html .top-search .filter-button {
   flex: none;
   transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
+html .top-search .filter-button:has(.filter-badge:not(.is-unavailable)) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 html .top-search .filter-button:hover {
   background: var(--panel-soft);
 }
@@ -14728,13 +14732,14 @@ html .top-search .filter-button:focus-visible {
   }
 }
 
-/* 2. Main Menu / Browse Controls — Clean Playlists + 3-Way Segmented Status Pill */
+/* 2. Main Menu / Browse Controls — Flush-Left Playlists + Compact Segmented Pill + Inline Sort */
 html .list-header {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 html .list-header .playlist-bar {
+  position: relative;
   order: 1;
   display: flex;
   align-items: center;
@@ -14752,21 +14757,8 @@ html .list-header .playlist-bar-head {
 html .list-header .playlist-bar-title {
   display: contents;
 }
-html .list-header .playlist-manage-btn {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-}
-html .list-header .playlist-manage-btn.is-unavailable {
-  visibility: hidden;
-  pointer-events: none;
-}
-html .list-header .playlist-bar-tip {
-  display: none;
-}
 html .list-header .playlist-bar-scroll {
+  order: 1;
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
@@ -14774,6 +14766,25 @@ html .list-header .playlist-bar-scroll {
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+}
+html .list-header .playlist-manage-btn {
+  order: 2;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+html .list-header .playlist-manage-btn.is-unavailable {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  visibility: hidden;
+  pointer-events: none;
+}
+html .list-header .playlist-bar-tip {
+  display: none;
 }
 @media (min-width: 981px) {
   html .list-header .playlist-bar-scroll {
@@ -14786,7 +14797,7 @@ html .list-header .playlist-bar-scroll::-webkit-scrollbar {
   display: none;
 }
 html .list-header .playlist-switcher {
-  padding-inline: 2px;
+  padding-inline: 0 2px;
   gap: 7px;
 }
 html .list-header .playlist-chip {
@@ -14815,6 +14826,7 @@ html .list-header .playlist-chip.active .playlist-chip-count {
   opacity: 0.92;
 }
 html .list-header .playlist-create-button {
+  order: 3;
   flex: none;
   width: 44px;
   height: 44px;
@@ -14835,30 +14847,36 @@ html .list-header .list-header-chips {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 html .list-header .visit-filter {
   display: inline-flex;
   align-items: center;
+  width: fit-content;
+  max-width: 100%;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 1px 4px rgb(11 35 40 / 4%);
 }
 html .list-header .visit-filter .visit-chip {
+  flex: none;
+  width: auto;
   min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   box-shadow: none;
   gap: 5px;
-  transition: background-color 160ms var(--ease-spring), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+  white-space: nowrap;
+  transition: transform 120ms var(--ease-out);
 }
 html .list-header .visit-filter .visit-chip:active {
   transform: scale(0.96);
@@ -14872,6 +14890,9 @@ html .list-header .visit-filter .visit-chip .visit-chip-count {
   font-size: 11px;
   opacity: 0.9;
   color: inherit;
+}
+.mobile-browse-meta {
+  display: none;
 }
 html .list-header .browse-heading {
   order: 3;
@@ -14922,10 +14943,65 @@ html .filter-needs-details-row {
     padding: 10px 12px;
     gap: 8px;
   }
-  html .filter-bar :is(.filter-chip, .visit-chip--want-to-go) {
-    min-height: 40px;
-    padding: 0 13px;
-    font-size: 13.5px;
+  /* Phone Browse: filters live inside Search bar; Bookmarks live in floating dock 'Saved' */
+  html .list-header .browse-heading {
+    display: none;
+  }
+  html .list-header .visit-filter .visit-chip {
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+  html .list-header .visit-filter .visit-chip .visit-chip-count {
+    display: none;
+  }
+  .mobile-browse-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    margin-left: auto;
+  }
+  .mobile-browse-count {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mobile-sort-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .mobile-sort-trigger:active {
+    transform: scale(0.95);
+    background: var(--panel-soft);
+  }
+  .mobile-sort-trigger:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .mobile-sort-trigger svg {
+    color: var(--muted);
+    flex: none;
+  }
+  /* Collapse the applied-filters row completely on phones when idle (no search/filters active) */
+  html .list-header .filter-summary:not(:has(.applied-filter-chip, .playlist-show-all.is-active, #applyBrowseOrder:not([disabled]))) {
+    display: none;
+  }
+  html .list-header .filter-summary .list-count {
+    display: none;
   }
 }
 
@@ -14953,11 +15029,19 @@ html .restaurant-row:active {
   }
 }
 
-html .restaurant-ticket-media {
+html .restaurant-row .restaurant-ticket-media {
   position: relative;
   overflow: hidden;
 }
-html .restaurant-ticket-media > img {
+html .restaurant-row .restaurant-ticket-media > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  display: block;
   transition: transform 420ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -14999,14 +15083,16 @@ html .restaurant-ticket-media > img {
   gap: 6px;
   pointer-events: none;
 }
-.card-media-pill {
+html .restaurant-row .card-media-pill,
+html .restaurant-row .card-media-pill.card-media-visit {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 28px;
   padding: 0 10px;
+  border: 0;
   border-radius: 999px;
-  background: rgb(17 24 39 / 64%);
+  background: rgb(17 24 39 / 66%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #ffffff;
@@ -15065,7 +15151,7 @@ html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding-bottom: 42px;
+  padding: 0;
   background-color: var(--imageless-bg);
   background-image:
     radial-gradient(var(--imageless-dot-primary) 1.35px, transparent 1.35px),
@@ -15073,41 +15159,33 @@ html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
   background-size: 20px 20px;
   background-position: 0 0, 10px 10px;
 }
-@media (max-width: 980px) {
-  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
-    padding-bottom: 0;
-  }
-  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo {
-    position: absolute;
-    bottom: 12px;
-    left: 12px;
-    transform: none;
-  }
-  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo:active {
-    transform: scale(0.95);
-  }
-}
-@media (min-width: 981px) {
-  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty {
-    padding: 40px 8px 12px;
-    gap: 8px;
-  }
-  html .restaurant-row .card-media-bottom {
-    display: none;
-  }
-}
 html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .restaurant-ticket-placeholder {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 0;
+  padding: 0 0 98px;
   background: transparent;
   background-image: none;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1;
+}
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo {
+  margin-top: -20px;
+}
+@media (min-width: 981px) {
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .restaurant-ticket-placeholder {
+    padding: 0 0 38px;
+  }
+  html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo {
+    margin-top: 46px;
+  }
+  html .restaurant-row .card-media-bottom {
+    display: none;
+  }
 }
 .placeholder-utensil-badge {
   width: 40px;
@@ -15147,7 +15225,7 @@ html.dark-theme .placeholder-utensil-badge {
 .card-quick-add-photo::after {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -4px;
 }
 .card-quick-add-photo:hover {
   border-color: var(--accent);
@@ -15455,6 +15533,134 @@ body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, sele
 }
 body.has-detail-fab .detail-panel {
   padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+/* 5b. Place Detail Bigger Interactive Maps Card */
+html .detail-panel .detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+html .detail-panel .detail-actions > .detail-primary-cta {
+  width: 100%;
+}
+html .detail-panel .detail-maps-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+  box-shadow: 0 2px 10px rgb(11 35 40 / 4%);
+  cursor: pointer;
+  transition: transform 150ms var(--ease-spring), border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+html.dark-theme .detail-panel .detail-maps-card {
+  background: #242220;
+  border-color: #383532;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 26%);
+}
+html .detail-panel .detail-maps-card:hover {
+  border-color: var(--accent);
+}
+html .detail-panel .detail-maps-card:active {
+  transform: scale(0.988);
+}
+html .detail-panel .detail-maps-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+html .detail-panel .detail-maps-card--empty {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: color-mix(in oklab, var(--panel-soft) 72%, var(--panel));
+  box-shadow: none;
+}
+html .detail-panel .detail-maps-card--multi {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+html .detail-panel .detail-maps-card--multi:active {
+  transform: none;
+}
+html .detail-panel .detail-maps-card-summary {
+  list-style: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+html .detail-panel .detail-maps-card-summary::-webkit-details-marker {
+  display: none;
+}
+html .detail-panel .detail-maps-card-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+html.dark-theme .detail-panel .detail-maps-card-badge {
+  background: rgb(125 211 222 / 14%);
+  color: #7dd3de;
+}
+html .detail-panel .detail-maps-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+html .detail-panel .detail-maps-card-copy strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+html .detail-panel .detail-maps-card-copy small {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html .detail-panel .detail-maps-card-arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+html .detail-panel .detail-maps-card--multi[open] .location-chevron {
+  transform: rotate(180deg);
+}
+html .detail-panel .detail-maps-card--multi .restaurant-location-list {
+  margin: 0;
+  padding: 6px 14px 12px;
+  border-top: 1px solid var(--separator);
 }
 
 /* 6. Dish Verdict Tags (Must order / Solid / Skip) — Badges, Filters & Segmented Picker */
@@ -15770,7 +15976,9 @@ html .detail-tab-indicator {
 @media (prefers-reduced-motion: reduce) {
   .mobile-floating-dock,
   .mobile-dock-tab,
+  .mobile-sort-trigger,
   .detail-floating-fab,
+  html .detail-panel .detail-maps-card,
   .card-media-bookmark,
   .card-quick-add-photo,
   .verdict-choice,
@@ -15789,6 +15997,8 @@ html .detail-tab-indicator {
   .card-quick-add-photo:active,
   .verdict-choice:active,
   .mobile-dock-tab:active,
+  .mobile-sort-trigger:active,
+  html .detail-panel .detail-maps-card:active,
   .detail-floating-fab:active {
     transform: none;
   }

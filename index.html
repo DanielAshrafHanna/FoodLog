@@ -185,9 +185,9 @@ __MODULE_PRELOADS__
         </button>
       </div>
 
-      <button class="detail-floating-fab" id="detailFab" type="button" hidden aria-label="New dish">
+      <button class="detail-floating-fab" id="detailFab" type="button" hidden aria-label="Add dish">
         <span class="detail-fab-icon" id="detailFabIcon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
-        <span id="detailFabLabel">New dish</span>
+        <span id="detailFabLabel">Add dish</span>
       </button>
 
       <input id="quickCardPhotoInput" type="file" accept="image/*" multiple hidden aria-hidden="true" tabindex="-1" />
@@ -232,6 +232,13 @@ __MODULE_PRELOADS__
               <button class="visit-chip active" type="button" data-visit="all" aria-pressed="true"><span class="visit-chip-label">All</span><span class="visit-chip-count">–</span></button>
               <button class="visit-chip" type="button" data-visit="want" aria-pressed="false"><span class="visit-chip-label">Not visited</span><span class="visit-chip-count">–</span></button>
               <button class="visit-chip" type="button" data-visit="been" aria-pressed="false"><span class="visit-chip-label">Visited</span><span class="visit-chip-count">–</span></button>
+            </div>
+            <div class="mobile-browse-meta" id="mobileBrowseMeta">
+              <span class="mobile-browse-count" id="mobileBrowseCount" aria-hidden="true"></span>
+              <button class="mobile-sort-trigger" id="mobileSortButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu" aria-label="Sort: Recent">
+                <span id="mobileSortLabel">Recent</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+              </button>
             </div>
           </div>
           <div class="playlist-bar" aria-label="Filter by playlist">
