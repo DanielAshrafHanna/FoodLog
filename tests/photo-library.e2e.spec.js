@@ -81,14 +81,21 @@ test('the viewer offers place and dish actions and View dish lands on the dish',
   const viewer = page.locator('#sharedGallery');
   await library.locator('[data-library-key="place:room-menu"]').click();
   await expect(viewer).toBeVisible();
+  await expect(viewer.locator('[data-gallery-counter]')).toHaveText('1 / 4');
+  await expect(viewer.locator('[data-gallery-filmstrip] .photo-viewer-thumb')).toHaveCount(4);
+  await viewer.locator('[data-gallery-more]').click();
   await expect(viewer.getByRole('button', { name: 'Set as main photo', exact: true })).toBeVisible();
   await expect(viewer.getByRole('button', { name: 'Make it a dish', exact: true })).toBeVisible();
   await expect(viewer.getByRole('button', { name: 'Move to Trash', exact: true })).toBeVisible();
-  await viewer.getByRole('button', { name: 'Next photo' }).click();
-  await viewer.getByRole('button', { name: 'Next photo' }).click();
+  await viewer.locator('[data-gallery-more]').click();
+  // Jump directly via the filmstrip to photo 3 (Garden salad bowl)
+  await viewer.locator('[data-gallery-filmstrip] .photo-viewer-thumb').nth(2).click();
   await expect(viewer.locator('[data-gallery-caption]')).toContainText('3 of 4 · Garden salad bowl · Photo by Anna Pelzer');
+  await expect(viewer.locator('[data-gallery-counter]')).toHaveText('3 / 4');
+  await viewer.locator('[data-gallery-more]').click();
   await expect(viewer.getByRole('button', { name: /main photo/i })).toBeHidden();
   await expect(viewer.getByRole('button', { name: 'Make it a dish', exact: true })).toBeHidden();
+  await viewer.locator('[data-gallery-more]').click();
   await expect(viewer.locator('[data-gallery-navigation]').getByRole('button', { name: 'View dish', exact: true })).toBeVisible();
   await expect(viewer.locator('[data-gallery-actions]').getByRole('button', { name: 'View dish', exact: true })).toHaveCount(0);
   await viewer.getByRole('button', { name: 'View dish', exact: true }).click();
@@ -102,6 +109,7 @@ test('Make it a dish moves an ordinary place photo only after the dish photo is 
   await boot(page);
   await page.locator('#detailPanel .hero-photos-button').click();
   await page.locator('#photoLibrary [data-library-key="place:room-menu"]').click();
+  await page.locator('#sharedGallery [data-gallery-more]').click();
   await page.locator('#sharedGallery').getByRole('button', { name: 'Make it a dish', exact: true }).click();
   const dishModal = page.locator('#dishModal');
   await expect(dishModal).toBeVisible();
@@ -124,6 +132,7 @@ test('Make it a dish keeps the main place photo in place', async ({ page }) => {
   await boot(page);
   await page.locator('#detailPanel .hero-photos-button').click();
   await page.locator('#photoLibrary [data-library-key="place:room-main"]').click();
+  await page.locator('#sharedGallery [data-gallery-more]').click();
   await page.locator('#sharedGallery').getByRole('button', { name: 'Make it a dish', exact: true }).click();
   await expect(page.locator('#dishDraftStatus')).toContainText('It also stays the main photo of the place.');
   await page.locator('#dishNameInput').fill('House bread');
@@ -162,33 +171,38 @@ for (const theme of ['light', 'dark']) test(`${theme} photo viewer connects the 
   );
   await boot(page, { data, theme });
   await page.locator('#detailPanel .hero-photos-button').click();
-  const library=page.locator('#photoLibrary'), viewer=page.locator('#sharedGallery'), context=viewer.locator('[data-gallery-context]');
+  const library=page.locator('#photoLibrary'), viewer=page.locator('#sharedGallery'), context=viewer.locator('[data-gallery-context]'), reviewsSheet=viewer.locator('[data-gallery-reviews-sheet]');
   await library.locator('[data-library-filter=dish]').click();
   const tile=library.locator('[data-library-key="dish:photo-dish:food-one"]');
   await tile.click();
   await expect(context.getByRole('heading',{name:'Garden salad bowl'})).toBeVisible();
-  await expect(context.locator('.gallery-dish-score')).toHaveText('4.5 / 52 ratings');
+  await expect(context.locator('.gallery-dish-score')).toHaveText('★4.5(2)');
   await expect(context.locator('.gallery-review-preview')).toContainText('Jamie');
   await expect(viewer.locator('[data-gallery-caption]')).toContainText('Photo by Anna Pelzer');
   await expect(context).not.toContainText('Anna Pelzer');
   await expect(context).not.toContainText('Removed reviewer');
-  await viewer.getByText('Read all reviews (2)',{exact:true}).click();
-  await expect(context.locator('.gallery-reviews-list .gallery-review')).toHaveCount(2);
-  await expect(viewer.getByRole('button',{name:'View dish',exact:true})).toBeInViewport();
-  await expect(viewer.getByRole('button',{name:'Move to Trash',exact:true})).toBeInViewport();
-  await context.focus();await page.keyboard.press('ArrowRight');
+  await viewer.getByRole('button',{name:'Read all reviews (2)',exact:true}).click();
+  await expect(reviewsSheet).toBeVisible();
+  await expect(reviewsSheet.locator('.gallery-reviews-list .gallery-review')).toHaveCount(2);
+  await expect(reviewsSheet.locator('.gallery-reviews-list .gallery-review-prose').first()).toHaveText(prose.trim());
+  await page.keyboard.press('ArrowRight');
   await expect(viewer.locator('[data-gallery-caption]')).toContainText('1 of 4');
-  await expect(context.locator('.gallery-reviews-list .gallery-review-prose').first()).toHaveText(prose.trim());
+  // Escape closes the reviews sheet without dismissing the photo viewer.
+  await page.keyboard.press('Escape');
+  await expect(reviewsSheet).toBeHidden();
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole('button',{name:'View dish',exact:true})).toBeInViewport();
+  await expect(viewer.locator('[data-gallery-more]')).toBeInViewport();
   // Reading scroll belongs to the footer; it must not consume photo gestures or trap Close.
   await viewer.getByRole('button',{name:'Zoom in',exact:true}).click();
   await expect(viewer.locator('[data-gallery-zoom]')).toHaveAttribute('aria-pressed','true');
   await viewer.getByRole('button',{name:'Next photo',exact:true}).click();
   await expect(viewer.locator('[data-gallery-zoom]')).toHaveAttribute('aria-pressed','false');
-  await expect(context.locator('details')).not.toHaveAttribute('open','');
+  await expect(reviewsSheet).toBeHidden();
   await viewer.getByRole('button',{name:'Next photo',exact:true}).click();
   await expect(context.getByRole('heading',{name:'Tomato soup'})).toBeVisible();
-  await expect(context.locator('.gallery-dish-score')).toHaveText('3 / 51 rating');
-  await expect(context.locator('.gallery-review-prose,details')).toHaveCount(0);
+  await expect(context.locator('.gallery-dish-score')).toHaveText('★3(1)');
+  await expect(context.locator('.gallery-review-prose,[data-gallery-open-reviews]')).toHaveCount(0);
   await viewer.getByRole('button',{name:'Next photo',exact:true}).click();
   await expect(context).toBeHidden();
   await viewer.getByRole('button',{name:'Previous photo',exact:true}).click();
@@ -199,7 +213,7 @@ for (const theme of ['light', 'dark']) test(`${theme} photo viewer connects the 
     expect(await viewer.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     expect((await viewer.locator('.gallery-viewport').boundingBox()).height).toBeGreaterThan(100);
     await expect(viewer.getByRole('button',{name:'Close',exact:true})).toBeInViewport();
-    for(const button of await viewer.locator('[data-gallery-actions] button:visible, [data-gallery-navigation] button:visible').all()){
+    for(const button of await viewer.locator('[data-gallery-navigation] button:visible').all()){
       const box=await button.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.height).toBeLessThanOrEqual(56);
     }
   }
@@ -209,8 +223,10 @@ for (const theme of ['light', 'dark']) test(`${theme} photo viewer connects the 
   await library.locator('[data-library-key="dish:photo-dish:food-one"]').click();
   await viewer.getByRole('button',{name:'Previous photo',exact:true}).click();
   await expect(context).toBeHidden();
+  await viewer.locator('[data-gallery-more]').click();
   await expect(viewer.locator('[data-gallery-cover]')).toBeVisible();
   await expect(viewer.locator('[data-gallery-cover]')).toHaveAttribute('aria-label','Main photo');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');await page.locator('#detail-tab-dishes').click();
   // The same read-only context is also present when opening from the dish detail sheet.
   await page.locator('#detailPanel .dish-card[data-dish-id="photo-dish"] [data-action="open-dish-reviews"]').click();
@@ -234,27 +250,29 @@ test('a single review offers expansion only when its rendered preview is clipped
   const tile = library.locator('[data-library-key="dish:photo-dish:food-one"]');
   await tile.click();
   const context = viewer.locator('[data-gallery-context]');
+  const reviewsSheet = viewer.locator('[data-gallery-reviews-sheet]');
   await expect(context.locator('.gallery-review-preview .gallery-review-prose')).toHaveText(short);
-  await expect(context.locator('details')).toBeHidden();
+  await expect(context.locator('[data-gallery-open-reviews]')).toBeHidden();
   await viewer.getByRole('button', { name: 'Next photo', exact: true }).click();
   await viewer.getByRole('button', { name: 'Next photo', exact: true }).click();
-  const full = context.locator('summary');
+  const full = context.locator('[data-gallery-open-reviews]');
   await expect(full).toBeVisible();
-  await expect(full).toHaveText('Read full review');
+  await expect(full).toContainText('Read full review');
   expect(await context.locator('.gallery-review-preview .gallery-review-prose').evaluate(el => el.scrollHeight > el.clientHeight + 1)).toBe(true);
   await full.click();
-  await expect(full).toHaveText('Show less');
-  await expect(context.locator('.gallery-reviews-list .gallery-review-prose')).toHaveText(responsive);
-  await full.click();
+  await expect(reviewsSheet).toBeVisible();
+  await expect(reviewsSheet.locator('.gallery-reviews-list .gallery-review-prose')).toHaveText(responsive);
+  await reviewsSheet.locator('[data-gallery-reviews-close]').click();
+  await expect(reviewsSheet).toBeHidden();
   // Wrapping, not character count, determines whether there is more to read.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect(context.locator('details')).toBeHidden();
+  await expect(full).toBeHidden();
   expect(await context.locator('.gallery-review-preview .gallery-review-prose').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await page.setViewportSize({ width: 320, height: 844 });
   await expect(full).toBeVisible();
   await page.keyboard.press('Escape');
   await tile.click();
-  await expect(context.locator('details')).toBeHidden();
+  await expect(context.locator('[data-gallery-open-reviews]')).toBeHidden();
 });
 
 async function openReviewedPhoto(page, theme = 'light') {
@@ -309,7 +327,7 @@ for (const theme of ['light', 'dark']) test(`${theme} downward dismissal moves a
   await tile.click();
   await expect(viewer).toBeVisible();
   expect(await offset(shell)).toBe(0);
-  await expect(viewer.locator('[data-gallery-context] details')).toBeHidden();
+  await expect(viewer.locator('[data-gallery-open-reviews]')).toBeHidden();
 });
 
 test('a dismissal can be re-grabbed or reversed without a jump or a late close', async ({ page }) => {
@@ -370,6 +388,7 @@ test('reduced motion keeps direct dragging and skips the release animation', asy
   await expect(viewer).toBeHidden();
   await expect(tile).toBeFocused();
   await tile.click();
+  await viewer.locator('[data-gallery-more]').click();
   await viewer.getByRole('button', { name: 'Move to Trash', exact: true }).click();
   await pointer(viewport, 'pointerdown', 200);
   await pointer(viewport, 'pointermove', 380);

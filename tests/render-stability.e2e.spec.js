@@ -75,7 +75,7 @@ test('changing a dish main photo updates its card without a reload',async({page}
  await localPage(page);await page.locator('.restaurant-row[data-id=main-place]').click();
  await page.locator('.dish-card [data-action="open-dish-reviews"]').first().click();
  const sheet=page.locator('#dishReviewsSheet');
- await sheet.locator('.dish-gallery-cover[data-photo-id=two]').click();await page.locator('#sharedGallery [data-gallery-cover]').click();
+ await sheet.locator('.dish-gallery-cover[data-photo-id=two]').click();await page.locator('#sharedGallery [data-gallery-more]').click();await page.locator('#sharedGallery [data-gallery-cover]').click();
  await page.locator('#closeSharedGallery').click();await expect(sheet.locator('.dish-gallery-cover').first()).toHaveAttribute('data-photo-id','two');
  await expect(page.locator('.dish-card .dish-thumb').first()).toHaveAttribute('src',/blue/);
  await expect.poll(()=>sheet.locator('.dish-photo-track').evaluate(el=>el.scrollLeft/el.clientWidth)).toBeCloseTo(0,1);
@@ -87,7 +87,7 @@ async function viewerFixture(page){
   window.__openViewer=()=>mountGallery({dialog:document.querySelector('#sharedGallery'),title:'Fixture viewer',startId:'red',photos:[{id:'red',photo:'/red.svg',contributorName:'Red author'},{id:'blue',photo:'/blue.svg',contributorName:'Blue author'}],canRemove:()=>true,onRemove:async p=>window.__removed.push(p.id),getContext:p=>({name:p.id,average:4,reviews:[{name:'Friend',score:4,notes:p.id+' review'}]})});
   window.__openViewer();
  });
- await expect(page.locator('#sharedGallery img')).toHaveCSS('visibility','visible');
+ await expect(page.locator('#sharedGallery .shared-gallery-image')).toHaveCSS('visibility','visible');
 }
 test('a slow or superseded original never leaves the previous bitmap with new-photo management',async({page})=>{
  await localPage(page);let release;const gate=new Promise(r=>release=r);
@@ -95,22 +95,23 @@ test('a slow or superseded original never leaves the previous bitmap with new-ph
  await page.route('**/blue.svg',async r=>{await gate;await r.fulfill({contentType:'image/svg+xml',body:svg('blue')});});
  try{
   await viewerFixture(page);const viewer=page.locator('#sharedGallery');await viewer.locator('[data-gallery-next]').click();
-  await expect(viewer.locator('img')).toHaveCSS('visibility','hidden');
+  await expect(viewer.locator('.shared-gallery-image')).toHaveCSS('visibility','hidden');
   await expect(viewer.locator('[data-gallery-loading]')).toBeVisible();await expect(viewer.locator('[data-gallery-remove]')).toBeDisabled();
   await viewer.locator('[data-gallery-remove]').evaluate(el=>el.onclick());expect(await page.evaluate(()=>window.__removed)).toEqual([]);
-  await viewer.locator('[data-gallery-prev]').click();await expect(viewer.locator('img')).toHaveCSS('visibility','visible');
+  await viewer.locator('[data-gallery-prev]').click();await expect(viewer.locator('.shared-gallery-image')).toHaveCSS('visibility','visible');
   release();await page.waitForTimeout(100);await expect(viewer.locator('[data-gallery-caption]')).toContainText('Red author');
-  await viewer.locator('[data-gallery-next]').click();await expect(viewer.locator('img')).toHaveCSS('visibility','visible');
+  await viewer.locator('[data-gallery-next]').click();await expect(viewer.locator('.shared-gallery-image')).toHaveCSS('visibility','visible');
   await expect(viewer.locator('[data-gallery-remove]')).toBeEnabled();await expect(viewer.locator('[data-gallery-caption]')).toContainText('Blue author');
+  await viewer.locator('[data-gallery-more]').click();
   await viewer.locator('[data-gallery-remove]').click();await viewer.locator('[data-gallery-confirm-remove]').click();expect(await page.evaluate(()=>window.__removed)).toEqual(['blue']);
  }finally{release();}
 });
 test('paging motion is cancelled when closing and reopening the viewer',async({page})=>{
  await localPage(page);await page.route('**/red.svg',r=>r.fulfill({contentType:'image/svg+xml',body:svg('red')}));await page.route('**/blue.svg',r=>r.fulfill({contentType:'image/svg+xml',body:svg('blue')}));
- await viewerFixture(page);await page.locator('[data-gallery-next]').click();await expect(page.locator('#sharedGallery img')).toHaveCSS('visibility','visible');
- const state=await page.evaluate(()=>{const d=document.querySelector('#sharedGallery'),image=d.querySelector('img'),old=image.getAnimations();d.close();window.__openViewer();return {old:old.map(a=>a.playState),current:image.getAnimations().length};});
+ await viewerFixture(page);await page.locator('[data-gallery-next]').click();await expect(page.locator('#sharedGallery .shared-gallery-image')).toHaveCSS('visibility','visible');
+ const state=await page.evaluate(()=>{const d=document.querySelector('#sharedGallery'),image=d.querySelector('.shared-gallery-image'),old=image.getAnimations();d.close();window.__openViewer();return {old:old.map(a=>a.playState),current:image.getAnimations().length};});
  expect(state.old.every(s=>s==='idle'||s==='finished')).toBe(true);expect(state.current).toBe(0);
- await expect(page.locator('#sharedGallery img')).toHaveCSS('visibility','visible');
+ await expect(page.locator('#sharedGallery .shared-gallery-image')).toHaveCSS('visibility','visible');
 });
 
 test('a delayed optional Likes response cannot apply across an account change',async({page})=>{
@@ -130,6 +131,6 @@ test('a delayed optional Likes response cannot apply across an account change',a
 test('failed originals keep photo management disabled and permit navigation back to a loaded photo',async({page})=>{
  await localPage(page);await page.route('**/red.svg',r=>r.fulfill({contentType:'image/svg+xml',body:svg('red')}));await page.route('**/blue.svg',r=>r.fulfill({status:404,body:'Missing fixture'}));
  await viewerFixture(page);const viewer=page.locator('#sharedGallery');await viewer.locator('[data-gallery-next]').click();
- await expect(viewer.locator('[data-gallery-error]')).toBeVisible();await expect(viewer.locator('img')).toHaveCSS('visibility','hidden');await expect(viewer.locator('[data-gallery-remove]')).toBeDisabled();
- await expect(viewer.locator('[data-gallery-loading]')).toBeHidden();await viewer.locator('[data-gallery-prev]').click();await expect(viewer.locator('img')).toHaveCSS('visibility','visible');await expect(viewer.locator('[data-gallery-remove]')).toBeEnabled();await expect(viewer.locator('[data-gallery-error]')).toBeHidden();
+ await expect(viewer.locator('[data-gallery-error]')).toBeVisible();await expect(viewer.locator('.shared-gallery-image')).toHaveCSS('visibility','hidden');await expect(viewer.locator('[data-gallery-remove]')).toBeDisabled();
+ await expect(viewer.locator('[data-gallery-loading]')).toBeHidden();await viewer.locator('[data-gallery-prev]').click();await expect(viewer.locator('.shared-gallery-image')).toHaveCSS('visibility','visible');await expect(viewer.locator('[data-gallery-remove]')).toBeEnabled();await expect(viewer.locator('[data-gallery-error]')).toBeHidden();
 });

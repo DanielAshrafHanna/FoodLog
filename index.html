@@ -535,25 +535,34 @@ __MODULE_PRELOADS__
 
     <dialog class="photo-viewer" id="sharedGallery" aria-labelledby="sharedGalleryTitle">
       <div class="photo-viewer-shell">
-        <div class="photo-viewer-bar">
-          <h2 id="sharedGalleryTitle">Photos</h2>
-          <button type="button" class="viewer-icon" data-gallery-zoom aria-pressed="false" aria-label="Zoom in" title="Zoom (double-tap the photo)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8.5 11h5M11 8.5v5" data-zoom-plus/></svg></button>
-          <button type="button" class="viewer-icon" id="closeSharedGallery" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
-        </div>
         <div class="photo-viewer-stage">
+          <div class="photo-viewer-bar">
+            <h2 id="sharedGalleryTitle">Photos</h2>
+            <span class="photo-viewer-counter" data-gallery-counter aria-hidden="true" hidden></span>
+            <div class="photo-viewer-bar-controls">
+              <button type="button" class="viewer-icon" data-gallery-zoom aria-pressed="false" aria-label="Zoom in" title="Zoom (double-tap the photo)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8.5 11h5M11 8.5v5" data-zoom-plus/></svg></button>
+              <button type="button" class="viewer-icon" data-gallery-more aria-label="Photo actions" aria-haspopup="true" aria-expanded="false" aria-controls="galleryActionsMenu" title="Photo actions" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></svg></button>
+              <button type="button" class="viewer-icon" id="closeSharedGallery" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+            </div>
+          </div>
+          <div class="photo-viewer-actions-menu" id="galleryActionsMenu" data-gallery-actions-menu role="group" aria-label="Photo actions" hidden>
+            <div class="photo-viewer-actions" data-gallery-actions>
+              <button type="button" class="viewer-action" data-gallery-cover hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>Set as main</span></button>
+              <button type="button" class="viewer-action" data-gallery-extra hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path data-extra-icon d=""/></svg><span></span></button>
+              <button type="button" class="viewer-action viewer-action--danger" data-gallery-remove aria-label="Move to Trash" title="Move this photo to Trash" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Move to Trash</span></button>
+            </div>
+          </div>
           <div class="gallery-viewport" tabindex="0" aria-label="Photo. Double-tap or pinch to zoom."><p class="gallery-loading" data-gallery-loading role="status" hidden>Loading photo…</p><img class="shared-gallery-image" src="/icons/foodlog-portrait-192.png" alt="" width="640" height="480" draggable="false" /></div>
           <button type="button" class="viewer-nav viewer-nav--prev" data-gallery-prev aria-label="Previous photo" title="Previous photo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>
           <button type="button" class="viewer-nav viewer-nav--next" data-gallery-next aria-label="Next photo" title="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button>
         </div>
         <div class="photo-viewer-footer">
+          <div class="photo-viewer-filmstrip" data-gallery-filmstrip role="list" aria-label="Photo thumbnails" hidden></div>
           <section class="gallery-dish-context" data-gallery-context tabindex="0" aria-labelledby="galleryDishTitle" hidden></section>
-          <p data-gallery-caption role="status" aria-live="polite"></p>
           <p data-gallery-error role="alert" hidden></p>
-          <div class="photo-viewer-navigation" data-gallery-navigation hidden></div>
-          <div class="photo-viewer-actions" data-gallery-actions>
-            <button type="button" class="viewer-action" data-gallery-cover hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>Set as main</span></button>
-            <button type="button" class="viewer-action" data-gallery-extra hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path data-extra-icon d=""/></svg><span></span></button>
-            <button type="button" class="viewer-action viewer-action--danger" data-gallery-remove aria-label="Move to Trash" title="Move this photo to Trash" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Trash</span></button>
+          <div class="photo-viewer-meta-row">
+            <p data-gallery-caption role="status" aria-live="polite"></p>
+            <div class="photo-viewer-navigation" data-gallery-navigation hidden></div>
           </div>
           <div class="photo-viewer-confirm" data-gallery-confirm role="group" aria-labelledby="galleryConfirmText" hidden>
             <p id="galleryConfirmText">Move this photo to Trash? You can restore it from Account menu → Trash.</p>
@@ -561,6 +570,19 @@ __MODULE_PRELOADS__
               <button type="button" class="viewer-action" data-gallery-confirm-cancel>Keep photo</button>
               <button type="button" class="viewer-action viewer-action--danger viewer-action--solid" data-gallery-confirm-remove>Move to Trash</button>
             </div>
+          </div>
+        </div>
+        <div class="gallery-reviews-sheet-backdrop" data-gallery-reviews-sheet role="dialog" aria-modal="true" aria-labelledby="galleryReviewsSheetTitle" hidden>
+          <div class="gallery-reviews-sheet-card" data-gallery-reviews-card>
+            <div class="sheet-handle" data-gallery-reviews-handle aria-hidden="true"></div>
+            <div class="gallery-reviews-sheet-header">
+              <div class="gallery-reviews-sheet-heading">
+                <h3 id="galleryReviewsSheetTitle"></h3>
+                <p class="gallery-reviews-sheet-subtitle" data-gallery-reviews-subtitle></p>
+              </div>
+              <button type="button" class="viewer-icon gallery-reviews-sheet-close" data-gallery-reviews-close aria-label="Close reviews" title="Close reviews"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+            </div>
+            <div class="gallery-reviews-sheet-body" data-gallery-reviews-body></div>
           </div>
         </div>
       </div>

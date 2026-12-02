@@ -12683,11 +12683,24 @@ async function removeDishPhoto(dish, photo) {
 
 function dishGalleryContext(dish) {
   if (!dish || !dishRatings(dish).length) return null;
+  const restaurant = currentRestaurant();
+  const myEmail = currentRaterIdentity().email.toLowerCase();
+  const canReview = state.canEdit || !canUseSupabase;
+  const hasOwnReview = Boolean(myDishReviewEntry(dish));
   return {
     name: dish.name,
+    restaurantName: restaurant?.name ?? "",
+    verdict: dish.verdict || "",
     average: formatRating(averageDishRating(dish)),
-    reviews: orderReviewsForViewer(dishRatings(dish), currentRaterIdentity().email).map(entry => ({
-      name: ratingLabelFor(entry), score: formatRating(entry.rating), notes: String(entry.notes ?? '').trim()
+    hasOwnReview,
+    onEditReview: canReview ? () => openDishReviewModal(dish.id) : null,
+    reviews: orderReviewsForViewer(dishRatings(dish), myEmail).map(entry => ({
+      name: ratingLabelFor(entry),
+      score: formatRating(entry.rating),
+      rating: Number(entry.rating) || 0,
+      notes: String(entry.notes ?? '').trim(),
+      isYou: Boolean(myEmail && String(entry.email ?? '').toLowerCase() === myEmail),
+      dateLabel: formatReviewDate(entry.updatedAt)
     }))
   };
 }

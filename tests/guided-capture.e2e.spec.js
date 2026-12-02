@@ -245,14 +245,16 @@ test('friends photos share one dish with legacy attribution, gallery browsing an
   await expect(gallery.locator('[data-gallery-caption]')).toContainText('Test friend');
   await page.keyboard.press('ArrowRight');
   await expect(gallery.locator('[data-gallery-caption]')).toContainText('Photo by You');
-  const image=gallery.locator('img');
+  const image=gallery.locator('.shared-gallery-image');
   await image.dispatchEvent('pointerdown',{clientX:220});
   await image.dispatchEvent('pointerup',{clientX:60});
   await expect(gallery.locator('[data-gallery-caption]')).toContainText('4 of 4');
   const dish=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
   expect(dish.ratings).toEqual([{email:'friend@example.com',name:'Test friend',rating:4,notes:'Sweet and smoky.'}]);
   expect(dish.photos).toHaveLength(3);
+  await gallery.locator('[data-gallery-more]').click();
   await gallery.getByRole('button',{name:'Set as main photo',exact:true}).click();
+  await gallery.locator('[data-gallery-more]').click();
   await expect(gallery.getByRole('button',{name:'Main photo',exact:true})).toBeDisabled();
   const changed=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
   expect(changed.coverPhotoId).toBe(changed.photos[2].id);
@@ -373,8 +375,9 @@ test('card photos scroll independently, open the selected photo, zoom, and resto
   await viewport.dispatchEvent('pointermove',{pointerId:11,clientX:150,clientY:180});
   await viewport.dispatchEvent('pointerup',{pointerId:11,clientX:150,clientY:180});
   await expect(gallery.locator('[data-gallery-caption]')).toContainText('2 of 2');
-  await expect(gallery.locator('img')).toHaveCSS('transform', /matrix\(2.5/);
+  await expect(gallery.locator('.shared-gallery-image')).toHaveCSS('transform', /matrix\(2.5/);
   await gallery.getByRole('button',{name:'Zoom out',exact:true}).click();
+  await gallery.locator('[data-gallery-more]').click();
   await gallery.getByRole('button',{name:'Move to Trash',exact:true}).click();
   await expect(gallery.getByText('Move this photo to Trash?')).toBeVisible();
   await gallery.getByRole('button',{name:'Move to Trash',exact:true}).click();

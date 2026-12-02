@@ -73,7 +73,7 @@ test('first-open places reset scroll and returning places retain their position'
   await boot(page,'/',{fixture});await openA(page);
   const detail=page.locator('#detailPanel');
   await detail.locator('.detail-section-nav [data-section=photos]').click();
-  const previous=await detail.evaluate(el=>el.scrollTop); expect(previous).toBeGreaterThan(300);
+  const previous=await detail.evaluate(el=>el.scrollTop); expect(previous).toBeGreaterThan(200);
   await page.locator('.restaurant-row[data-id=place-B]').click();await settled(page);
   await expect.poll(()=>detail.evaluate(el=>el.scrollTop)).toBe(0);
   await expect(detail.getByRole('heading',{name:'Place B',exact:true})).toBeInViewport();

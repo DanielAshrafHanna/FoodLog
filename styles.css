@@ -16714,3 +16714,888 @@ html .top-search .filter-button .filter-badge:not(.is-unavailable) {
     animation-duration: 0s;
   }
 }
+
+/* ==========================================================================
+   2026-12-02 Photo Viewer & Dish Reviews Bottom Sheet Redesign
+   (Immersive Stage, Floating Top Controls, Filmstrip, Editorial Reviews Sheet)
+   ========================================================================== */
+
+#sharedGallery.photo-viewer {
+  --viewer-stage-bg: #0e1113;
+  --viewer-tray-bg: var(--panel);
+  --viewer-card-bg: var(--panel-soft);
+  --viewer-amber: #d97706;
+  --viewer-amber-ink: #9a4e04;
+  --viewer-amber-bg: #fef6e7;
+  --viewer-amber-border: rgb(217 119 6 / 28%);
+}
+html.dark-theme #sharedGallery.photo-viewer {
+  --viewer-stage-bg: #0b0a09;
+  --viewer-tray-bg: #151413;
+  --viewer-card-bg: #23211f;
+  --viewer-amber: #f5b959;
+  --viewer-amber-ink: #f5b959;
+  --viewer-amber-bg: rgb(245 185 89 / 12%);
+  --viewer-amber-border: rgb(245 185 89 / 32%);
+}
+
+#sharedGallery .photo-viewer-shell {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  padding: 0;
+  background: var(--viewer-stage-bg);
+  overflow: hidden;
+}
+
+/* 1. Immersive Photo Stage & Floating Top Bar */
+#sharedGallery .photo-viewer-stage {
+  position: relative;
+  min-height: 0;
+  background: var(--viewer-stage-bg);
+  overflow: hidden;
+  transition: filter 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+#sharedGallery .photo-viewer-shell.is-reviews-sheet-open .photo-viewer-stage,
+#sharedGallery .photo-viewer-shell.is-reviews-sheet-open .photo-viewer-footer {
+  filter: blur(8px) brightness(0.62);
+}
+#sharedGallery .photo-viewer-shell.is-reviews-sheet-open .photo-viewer-stage {
+  transform: scale(1.025);
+}
+#sharedGallery .photo-viewer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: calc(56px + env(safe-area-inset-top));
+  padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 18px calc(16px + env(safe-area-inset-left));
+  border: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 68%) 0%, rgb(0 0 0 / 28%) 64%, transparent 100%);
+  pointer-events: none;
+}
+#sharedGallery .photo-viewer-bar > * {
+  pointer-events: auto;
+}
+#sharedGallery .photo-viewer-bar h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 55%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sharedGallery .photo-viewer-counter {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgb(16 18 20 / 66%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+@media (min-width: 600px) {
+  #sharedGallery .photo-viewer-counter {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+#sharedGallery .photo-viewer-counter[hidden] {
+  display: none;
+}
+#sharedGallery .photo-viewer-bar-controls {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#sharedGallery .photo-viewer-bar .viewer-icon {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 999px;
+  background: rgb(18 20 22 / 64%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+}
+#sharedGallery .photo-viewer-bar .viewer-icon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+#sharedGallery .photo-viewer-bar .viewer-icon svg {
+  width: 19px;
+  height: 19px;
+}
+#sharedGallery .photo-viewer-bar .viewer-icon[hidden] {
+  display: none;
+}
+#sharedGallery .photo-viewer-bar .viewer-icon[aria-pressed="true"],
+#sharedGallery .photo-viewer-bar .viewer-icon[aria-expanded="true"] {
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 34%);
+}
+#sharedGallery .photo-viewer-bar .viewer-icon:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  #sharedGallery .photo-viewer-bar .viewer-icon:hover {
+    background: rgb(255 255 255 / 20%);
+  }
+}
+
+/* Floating ••• Photo Actions Popover */
+#sharedGallery .photo-viewer-actions-menu {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  z-index: 16;
+  min-width: 216px;
+  max-width: calc(100vw - 28px);
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--menu-glass, var(--panel));
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 34%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+#sharedGallery .photo-viewer-actions-menu[hidden] {
+  display: none;
+}
+#sharedGallery .photo-viewer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+#sharedGallery .photo-viewer-actions .viewer-action {
+  width: 100%;
+  flex: none;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#sharedGallery .photo-viewer-actions .viewer-action--danger {
+  color: var(--danger);
+}
+#sharedGallery .photo-viewer-actions .viewer-action.is-current {
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  #sharedGallery .photo-viewer-actions .viewer-action:not(:disabled):hover {
+    background: var(--panel-soft);
+  }
+}
+
+/* Photo Stage Viewport & Prev/Next Chevrons */
+#sharedGallery .gallery-viewport {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+}
+@media (min-width: 981px) {
+  #sharedGallery .gallery-viewport {
+    padding: 64px 76px 16px;
+  }
+}
+#sharedGallery .viewer-nav {
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 999px;
+  background: rgb(18 20 22 / 56%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+}
+@media (max-width: 680px) {
+  #sharedGallery .viewer-nav {
+    opacity: 0.72;
+  }
+}
+@media (min-width: 981px) {
+  #sharedGallery .viewer-nav {
+    width: 48px;
+    height: 48px;
+    margin-top: -24px;
+    left: 20px;
+  }
+  #sharedGallery .viewer-nav--next {
+    left: auto;
+    right: 20px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #sharedGallery .viewer-nav:hover {
+    background: rgb(255 255 255 / 22%);
+  }
+}
+
+/* 2. Lower Editorial Tray (Filmstrip + Dish Preview + Quiet Attribution) */
+#sharedGallery .photo-viewer-footer {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 0;
+  max-height: 46dvh;
+  padding: 12px max(16px, calc((100% - 680px) / 2)) calc(14px + env(safe-area-inset-bottom));
+  background: var(--viewer-tray-bg);
+  border-top: 1px solid var(--separator);
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html.dark-theme #sharedGallery .photo-viewer-footer {
+  border-top-color: rgb(255 255 255 / 8%);
+}
+
+/* Horizontal Centered Thumbnail Filmstrip */
+#sharedGallery .photo-viewer-filmstrip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+#sharedGallery .photo-viewer-filmstrip::-webkit-scrollbar {
+  display: none;
+}
+#sharedGallery .photo-viewer-filmstrip[hidden] {
+  display: none;
+}
+#sharedGallery .photo-viewer-thumb {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: var(--viewer-card-bg);
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.56;
+  scroll-snap-align: center;
+  transition: opacity 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+}
+#sharedGallery .photo-viewer-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+#sharedGallery .photo-viewer-thumb.is-active {
+  opacity: 1;
+  border-color: var(--accent);
+}
+html.dark-theme #sharedGallery .photo-viewer-thumb.is-active {
+  border-color: #ffffff;
+}
+#sharedGallery .photo-viewer-thumb:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  #sharedGallery .photo-viewer-thumb:hover {
+    opacity: 0.9;
+  }
+}
+
+/* Dish Context & Review Preview Card */
+#sharedGallery .gallery-dish-context {
+  flex: none;
+  max-height: none;
+  overflow: visible;
+  padding: 2px 0 0;
+  border-bottom: 0;
+}
+#sharedGallery .gallery-dish-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#sharedGallery .gallery-dish-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+#sharedGallery .gallery-dish-heading h3 {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+#sharedGallery .gallery-dish-score {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--viewer-amber-bg);
+  border: 1px solid var(--viewer-amber-border);
+  color: var(--viewer-amber-ink);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+#sharedGallery .gallery-dish-score strong {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 700;
+}
+#sharedGallery .gallery-score-star {
+  color: var(--viewer-amber);
+}
+#sharedGallery .gallery-score-count {
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+#sharedGallery .gallery-review-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--viewer-card-bg);
+  border: 1px solid var(--line);
+}
+#sharedGallery .gallery-review-preview.is-expandable {
+  cursor: pointer;
+}
+#sharedGallery .gallery-review-preview-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#sharedGallery .gallery-review-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+#sharedGallery .gallery-review-avatar--lg {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+#sharedGallery .gallery-review-avatar--teal { background: #2d7d8f; }
+#sharedGallery .gallery-review-avatar--amber { background: #c27824; }
+#sharedGallery .gallery-review-avatar--violet { background: #7b4bb7; }
+#sharedGallery .gallery-review-avatar--rose { background: #b84a62; }
+#sharedGallery .gallery-review-avatar--emerald { background: #2e8460; }
+#sharedGallery .gallery-review-avatar--sky { background: #2f6ea8; }
+
+#sharedGallery .gallery-review-author {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+#sharedGallery .gallery-review-author strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+#sharedGallery .gallery-review-you-inline {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+#sharedGallery .gallery-review-inline-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--viewer-amber-ink);
+}
+#sharedGallery .gallery-review-preview .gallery-review-prose {
+  margin: 5px 0 0;
+  color: var(--ink);
+  opacity: 0.9;
+  font-size: 14px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#sharedGallery .gallery-reviews-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#sharedGallery .gallery-reviews-trigger[hidden] {
+  display: none;
+}
+#sharedGallery .gallery-trigger-chevron {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* Quiet Attribution & View Dish Navigation Strip */
+#sharedGallery .photo-viewer-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+#sharedGallery .photo-viewer-footer [data-gallery-caption] {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+#sharedGallery .photo-viewer-navigation {
+  flex: none;
+}
+#sharedGallery .photo-viewer-navigation .viewer-action {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 3. Full Dish Reviews Bottom Sheet (Layered Over Blurred Photo) */
+#sharedGallery .gallery-reviews-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 44%);
+  animation: viewer-fade 180ms var(--ease-out) both;
+}
+#sharedGallery .gallery-reviews-sheet-backdrop[hidden] {
+  display: none;
+}
+#sharedGallery .gallery-reviews-sheet-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 85dvh;
+  border-radius: 28px 28px 0 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow: 0 -16px 48px rgb(0 0 0 / 38%);
+  animation: library-rise 220ms var(--ease-spring, var(--ease-out)) both;
+}
+html.dark-theme #sharedGallery .gallery-reviews-sheet-card {
+  background: #1c1b19;
+  border-top-color: rgb(255 255 255 / 12%);
+}
+@media (min-width: 720px) {
+  #sharedGallery .gallery-reviews-sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+  #sharedGallery .gallery-reviews-sheet-card {
+    width: min(100%, 520px);
+    max-height: 82dvh;
+    border-radius: 24px;
+    border: 1px solid var(--line);
+  }
+  #sharedGallery .gallery-reviews-sheet-card .sheet-handle {
+    display: none;
+  }
+}
+#sharedGallery .gallery-reviews-sheet-card .sheet-handle {
+  width: 38px;
+  height: 4px;
+  margin: 10px auto 2px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  touch-action: none;
+  cursor: grab;
+  flex: none;
+}
+#sharedGallery .gallery-reviews-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 14px;
+  border-bottom: 1px solid var(--separator);
+  touch-action: none;
+  flex: none;
+}
+#sharedGallery .gallery-reviews-sheet-heading {
+  min-width: 0;
+}
+#sharedGallery .gallery-reviews-sheet-heading h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+#sharedGallery .gallery-reviews-sheet-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+#sharedGallery .gallery-reviews-sheet-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--ink);
+  flex: none;
+}
+#sharedGallery .gallery-reviews-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Rating Breakdown Card (Screenshot 2) */
+#sharedGallery .gallery-reviews-overview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--viewer-card-bg);
+  border: 1px solid var(--line);
+}
+#sharedGallery .gallery-overview-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 82px;
+}
+#sharedGallery .gallery-overview-avg {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+#sharedGallery .gallery-overview-stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+#sharedGallery .gallery-overview-stars .is-full { color: var(--viewer-amber); }
+#sharedGallery .gallery-overview-stars .is-half { color: var(--viewer-amber); opacity: 0.72; }
+#sharedGallery .gallery-overview-stars .is-empty { color: var(--line-strong); }
+#sharedGallery .gallery-overview-count {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#sharedGallery .gallery-overview-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#sharedGallery .gallery-overview-bar-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 8px;
+}
+#sharedGallery .gallery-overview-star-label,
+#sharedGallery .gallery-overview-bar-count {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#sharedGallery .gallery-overview-bar-count {
+  text-align: right;
+}
+#sharedGallery .gallery-overview-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+#sharedGallery .gallery-overview-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--viewer-amber);
+}
+
+/* Filter Pills + Edit Yours Toolbar */
+#sharedGallery .gallery-reviews-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#sharedGallery .gallery-reviews-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 10px 2px 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
+}
+#sharedGallery .gallery-reviews-filters::-webkit-scrollbar {
+  display: none;
+}
+#sharedGallery .gallery-reviews-pill {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--viewer-card-bg);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#sharedGallery .gallery-reviews-pill::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+#sharedGallery .gallery-reviews-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+html.dark-theme #sharedGallery .gallery-reviews-pill.is-active {
+  background: #f5f2ed;
+  border-color: #f5f2ed;
+  color: #151413;
+}
+#sharedGallery .gallery-reviews-edit-cta {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html.dark-theme #sharedGallery .gallery-reviews-edit-cta {
+  background: #367d8e;
+  color: #ffffff;
+}
+
+/* Editorial Review Cards in Full Sheet */
+#sharedGallery .gallery-reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#sharedGallery .gallery-review {
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--viewer-card-bg);
+  border: 1px solid var(--line);
+}
+#sharedGallery .gallery-review + .gallery-review {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+#sharedGallery .gallery-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#sharedGallery .gallery-review-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+#sharedGallery .gallery-review-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#sharedGallery .gallery-review-you-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+#sharedGallery .gallery-review-date {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#sharedGallery .gallery-review-score-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--viewer-amber-bg);
+  border: 1px solid var(--viewer-amber-border);
+  color: var(--viewer-amber-ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#sharedGallery .gallery-review .gallery-review-prose {
+  margin: 11px 0 0;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Short Landscape Phones: Keep generous image area */
+@media (max-height: 500px) {
+  #sharedGallery .photo-viewer-footer {
+    max-height: 44dvh;
+    padding-block: 8px;
+    gap: 6px;
+  }
+  #sharedGallery .photo-viewer-thumb {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 9px;
+  }
+  #sharedGallery .photo-viewer-filmstrip {
+    padding-bottom: 6px;
+  }
+  #sharedGallery .gallery-review-preview {
+    padding: 8px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sharedGallery .photo-viewer-stage,
+  #sharedGallery .gallery-reviews-sheet-backdrop,
+  #sharedGallery .gallery-reviews-sheet-card,
+  #sharedGallery .photo-viewer-thumb {
+    transition: none;
+    animation: none;
+  }
+}
