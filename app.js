@@ -584,6 +584,7 @@ const DETAIL_SWIPE_VELOCITY_PX_MS = 0.42;
 const DETAIL_SWIPE_SETTLE_MS = 180;
 const DETAIL_SWIPE_HINT_KEY = "foodlog-detail-swipe-hint-seen-v1";
 const DETAIL_SECTIONS = ["dishes", "reviews", "photos"];
+const PHOTO_LIBRARY_FILTERS = ["all", "place", "dish"];
 const DETAIL_BACK_EDGE_PX = 24;
 const DETAIL_SECTION_TRAVEL_PX = 24;
 const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
@@ -3383,7 +3384,10 @@ function clearDetailSwipeGesture() {
   const gesture = detailSwipeGesture;
   detailSwipeGesture = null;
   if (!gesture) return null;
-  if (gesture.sectionSwipe) gesture.sectionPanel.style.removeProperty("transform");
+  if (gesture.sectionSwipe) {
+    gesture.sectionPanel?.style.removeProperty("transform");
+    gesture.photoBody?.style.removeProperty("transform");
+  }
   try {
     if (els.detailPanel.hasPointerCapture(gesture.pointerId)) {
       els.detailPanel.releasePointerCapture(gesture.pointerId);
@@ -3636,6 +3640,10 @@ function startDetailSwipe(event) {
     canSwipeBack,
     sectionPanel,
     section: currentDetailSection(),
+    photoLibrarySwipe: Boolean(sectionPanel?.id === "detail-photos-panel" && target.closest("#photoLibrary")),
+    photoFilter: photoLibrary.filter,
+    photoBody: photoLibrary.body,
+    photoOffset: 0,
     sectionOffset: 0,
     sectionMotion: Boolean(sectionPanel) && !prefersReducedMotion(),
     deltaX: originX,
@@ -3645,6 +3653,10 @@ function startDetailSwipe(event) {
 
 function adjacentDetailSection(section, deltaX) {
   return DETAIL_SECTIONS[DETAIL_SECTIONS.indexOf(section) - Math.sign(deltaX)];
+}
+
+function adjacentPhotoLibraryFilter(filter, deltaX) {
+  return PHOTO_LIBRARY_FILTERS[PHOTO_LIBRARY_FILTERS.indexOf(filter) - Math.sign(deltaX)];
 }
 
 function moveDetailSwipe(event) {
@@ -3677,9 +3689,19 @@ function moveDetailSwipe(event) {
   if (gesture.samples.length > 8) gesture.samples.shift();
   if (gesture.sectionSwipe) {
     if (gesture.sectionMotion) {
-      const limit = adjacentDetailSection(gesture.section, rawX) ? DETAIL_SECTION_TRAVEL_PX : DETAIL_SWIPE_AXIS_PX;
-      gesture.sectionOffset = Math.sign(rawX) * Math.min(limit, Math.abs(rawX) * 0.2);
-      gesture.sectionPanel.style.transform = `translateX(${gesture.sectionOffset}px)`;
+      const nextPhotoFilter = gesture.photoLibrarySwipe ? adjacentPhotoLibraryFilter(gesture.photoFilter, rawX) : null;
+      if (nextPhotoFilter && gesture.photoBody?.isConnected) {
+        gesture.sectionOffset = 0;
+        gesture.sectionPanel.style.removeProperty("transform");
+        gesture.photoOffset = Math.sign(rawX) * Math.min(DETAIL_SECTION_TRAVEL_PX, Math.abs(rawX) * 0.2);
+        gesture.photoBody.style.transform = `translateX(${gesture.photoOffset}px)`;
+      } else {
+        gesture.photoOffset = 0;
+        gesture.photoBody?.style.removeProperty("transform");
+        const limit = adjacentDetailSection(gesture.section, rawX) ? DETAIL_SECTION_TRAVEL_PX : DETAIL_SWIPE_AXIS_PX;
+        gesture.sectionOffset = Math.sign(rawX) * Math.min(limit, Math.abs(rawX) * 0.2);
+        gesture.sectionPanel.style.transform = `translateX(${gesture.sectionOffset}px)`;
+      }
     }
   } else {
     applyDetailSwipeProgress(gesture.deltaX);
@@ -3705,9 +3727,22 @@ function finishDetailSwipe(event, cancelled = false) {
   if (gesture.sectionSwipe) {
     const distance = Math.abs(gesture.deltaX);
     const direction = -Math.sign(gesture.deltaX);
+    const meetsThreshold = distance >= 64 || (distance >= 32 && velocity * -direction >= DETAIL_SWIPE_VELOCITY_PX_MS);
+    const nextPhotoFilter = gesture.photoLibrarySwipe ? adjacentPhotoLibraryFilter(gesture.photoFilter, gesture.deltaX) : null;
+    if (nextPhotoFilter) {
+      const shouldSwitchFilter = !cancelled && photoLibraryActive() && gesture.photoBody?.isConnected
+        && photoLibrary.filter === gesture.photoFilter && meetsThreshold;
+      if (shouldSwitchFilter) {
+        selectPhotoLibraryFilter(nextPhotoFilter, { swipeDirection: direction });
+      } else if (gesture.photoOffset && gesture.photoBody?.isConnected) {
+        animateDetailSection(gesture.photoBody, `translateX(${gesture.photoOffset}px)`);
+      }
+      flushPendingDetailRender();
+      return;
+    }
     const next = adjacentDetailSection(gesture.section, gesture.deltaX);
     const shouldSwitch = !cancelled && next && gesture.sectionPanel.isConnected && gesture.section === currentDetailSection()
-      && (distance >= 64 || (distance >= 32 && velocity * -direction >= DETAIL_SWIPE_VELOCITY_PX_MS));
+      && meetsThreshold;
     if (shouldSwitch) {
       const focused = document.activeElement;
       const restoreTabFocus = gesture.sectionPanel.contains(focused) || focused?.id === `detail-tab-${gesture.section}`;
@@ -6695,6 +6730,7 @@ function renderDetail({ preserveScroll = false } = {}) {
       ].map(([section, label, count]) => `<button type="button" role="tab" id="detail-tab-${section}" data-action="select-detail-section" data-section="${section}" aria-controls="detail-${section}-panel" aria-selected="${section === 'dishes'}" tabindex="${section === 'dishes' ? '0' : '-1'}"><span class="detail-tab-label">${label}</span> <span class="detail-tab-count">${count}</span></button>`).join('')}
       <span class="detail-tab-indicator" aria-hidden="true"></span>
     </nav>
+    <div class="detail-tab-stage">
     <section class="detail-dishes-view" id="detail-dishes-panel" role="tabpanel" aria-labelledby="detail-tab-dishes" tabindex="0">
     ${pendingSyncNotice}
     ${showDishToolbar ? `<div class="dishes-toolbar">
@@ -6728,6 +6764,7 @@ function renderDetail({ preserveScroll = false } = {}) {
     </section>
     <section class="detail-reviews-view" id="detail-reviews-panel" role="tabpanel" aria-labelledby="detail-tab-reviews" tabindex="0" hidden></section>
     <section class="detail-photos-view" id="detail-photos-panel" role="tabpanel" aria-labelledby="detail-tab-photos" tabindex="0" hidden></section>
+    </div>
   `;
   reconcileDetailMarkup(els.detailPanel, detailMarkup);
   const locationChooser = els.detailPanel.querySelector(".restaurant-location-chooser");
@@ -10742,6 +10779,12 @@ els.searchInput?.addEventListener("search", () => {
   saveFilterPrefs();
   render();
 });
+els.searchClearButton?.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+});
+els.searchClearButton?.addEventListener("mousedown", (event) => {
+  event.preventDefault();
+});
 els.searchClearButton?.addEventListener("click", () => {
   clearPendingSearchDebounce();
   els.searchInput.value = "";
@@ -12556,15 +12599,27 @@ function renderPhotoLibrary() {
   if (focusedKey) photoLibrary.body.querySelector(`[data-library-key="${CSS.escape(focusedKey)}"]`)?.focus({ preventScroll: true });
 }
 
+function selectPhotoLibraryFilter(filter, { swipeDirection = 0 } = {}) {
+  if (!PHOTO_LIBRARY_FILTERS.includes(filter) || photoLibrary.filter === filter) return;
+  const restoreFilterFocus = photoLibrary.dialog.contains(document.activeElement) && document.activeElement.matches('[data-library-filter]');
+  photoLibrary.filter = filter;
+  const view = detailSectionState();
+  if (view) view.filter = filter;
+  updateDetailResults(renderPhotoLibrary);
+  if (restoreFilterFocus) {
+    photoLibrary.dialog.querySelector(`[data-library-filter="${filter}"]`)?.focus({ preventScroll: true });
+  }
+  if (swipeDirection && photoLibrary.body?.isConnected) {
+    animateDetailSection(photoLibrary.body, `translateX(${swipeDirection * DETAIL_SECTION_TRAVEL_PX}px)`, 0.65);
+  }
+}
+
 photoLibrary.dialog.addEventListener('click', (event) => {
 
   const filterButton = event.target.closest('[data-library-filter]');
   if (filterButton) {
     event.stopPropagation();
-    if (photoLibrary.filter === filterButton.dataset.libraryFilter) return;
-    photoLibrary.filter = filterButton.dataset.libraryFilter;
-    detailSectionState().filter = photoLibrary.filter;
-    updateDetailResults(renderPhotoLibrary);
+    selectPhotoLibraryFilter(filterButton.dataset.libraryFilter);
     return;
   }
   const tile = event.target.closest('[data-action="library-photo"]');

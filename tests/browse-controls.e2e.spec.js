@@ -172,11 +172,17 @@ test('explicit search clear button clears immediately inside the debounce window
 
   await search.fill('no-such-place');
   await expect(clear).toBeVisible();
-  expect((await clear.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  expect((await clear.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  const clearBefore = await clear.boundingBox();
+  expect(clearBefore.height).toBeGreaterThanOrEqual(44);
+  expect(clearBefore.width).toBeGreaterThanOrEqual(44);
 
-  // Clear immediately (within the 160ms debounce window): list stays at 6 and search does not bounce back.
-  await clear.click();
+  // Pressing the clear button must not jump vertically out from under the pointer (:active transform).
+  await page.mouse.move(clearBefore.x + clearBefore.width / 2, clearBefore.y + clearBefore.height / 2);
+  await page.mouse.down();
+  const clearPressed = await clear.boundingBox();
+  const centerDy = Math.abs((clearPressed.y + clearPressed.height / 2) - (clearBefore.y + clearBefore.height / 2));
+  expect(centerDy).toBeLessThanOrEqual(1);
+  await page.mouse.up();
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(clear).toBeHidden();

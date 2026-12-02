@@ -228,22 +228,41 @@ test('phone swipes page through restaurant tabs and reserve the left edge for Ba
     const nav = detail.getByRole('tablist');
     const pinnedY = (await nav.boundingBox()).y;
 
+    const mobileNav = detail.locator('.detail-mobile-nav');
+    const initialNavX = (await mobileNav.boundingBox()).x;
     await swipe(await center(title), -24);
     await selected('dishes');
     await expect(page.locator('#dishReviewsSheet')).toBeHidden();
     await title.focus();
     await swipe(await center(title), -140);
     await selected('reviews');
+    expect((await mobileNav.boundingBox()).x).toBe(initialNavX);
+    expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     await expect(detail.locator('#detail-tab-reviews')).toBeFocused();
     await expect(detail.locator('#detail-dishes-panel')).toBeHidden();
     await expect(detail.locator('#restaurantReviewsBody')).toBeVisible();
 
     await swipe(await center(nav), -140);
     await selected('photos');
+    expect((await mobileNav.boundingBox()).x).toBe(initialNavX);
+    expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     await expect(detail.locator('.library-tile')).toHaveCount(3);
     expect(await detail.evaluate(el => el.scrollTop)).toBe(top);
     expect((await nav.boundingBox()).y).toBeCloseTo(pinnedY, 0);
     expect(page.url()).toBe(url);
+
+    // Swiping inside the Photos body steps across All -> Place -> Dishes -> Place -> All, then right to Reviews.
+    await swipe(await center(detail.locator('.library-tile').first()), -140);
+    await selected('photos');
+    await expect(detail.locator('#photoLibrary [data-library-filter="place"]')).toHaveAttribute('aria-pressed', 'true');
+    expect((await mobileNav.boundingBox()).x).toBe(initialNavX);
+    await swipe(await center(detail.locator('#photoLibraryBody')), -140);
+    await selected('photos');
+    await expect(detail.locator('#photoLibrary [data-library-filter="dish"]')).toHaveAttribute('aria-pressed', 'true');
+    await swipe(await center(detail.locator('#photoLibraryBody')), 140);
+    await expect(detail.locator('#photoLibrary [data-library-filter="place"]')).toHaveAttribute('aria-pressed', 'true');
+    await swipe(await center(detail.locator('#photoLibraryBody')), 140);
+    await expect(detail.locator('#photoLibrary [data-library-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
 
     await swipe(await center(nav), -140);
     await selected('photos');

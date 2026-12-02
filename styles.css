@@ -11169,8 +11169,10 @@ html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
 .search-clear {
   position: absolute;
   right: 2px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  bottom: 0;
+  margin-block: auto;
+  transform: none;
   display: grid;
   place-items: center;
   width: 44px;
@@ -11183,7 +11185,10 @@ html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.search-clear:not(:disabled):active {
+  transform: scale(0.92);
 }
 .search-clear[hidden] { display: none; }
 .search-clear svg { width: 18px; height: 18px; }
@@ -11259,7 +11264,8 @@ dialog.sheet .sheet-handle,
     transition-delay: 0s !important;
   }
   .restaurant-list > .restaurant-row:active,
-  .mobile-create-action:active {
+  .mobile-create-action:active,
+  .search-clear:not(:disabled):active {
     transform: none !important;
   }
   .detail-skeleton .skeleton {
@@ -12430,6 +12436,7 @@ html :is(.rating-summary-pill, .rating-summary-pill *, .dish-score-pill, .dish-s
   .detail-panel .detail-mobile-nav {
     position: sticky;
     top: 0;
+    left: 0;
     justify-content: space-between;
     height: calc(56px + env(safe-area-inset-top));
     min-height: calc(56px + env(safe-area-inset-top));
@@ -12947,7 +12954,12 @@ html[data-overlay-input="keyboard"] .detail-tab-indicator {
   transition: none;
 }
 
-/* Tab panel spacing */
+/* Tab panel stage & spacing (clips horizontal swipe travel so sticky header never shifts) */
+.detail-panel .detail-tab-stage {
+  margin-inline: calc(-1 * var(--detail-gutter));
+  padding-inline: var(--detail-gutter);
+  overflow-x: clip;
+}
 .detail-panel .detail-dishes-view,
 .detail-panel .detail-reviews-view,
 .detail-panel .detail-photos-view {
