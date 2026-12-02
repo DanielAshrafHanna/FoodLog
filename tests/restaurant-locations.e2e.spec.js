@@ -183,7 +183,8 @@ test('an in-flight primary Maps preview keeps the added card visible and focused
   } finally {
     finishResolution();
   }
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
+  await expect(page.locator('#mapsInput')).toHaveValue(primaryMaps);
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
   await expect(branch.locator('summary')).toBeFocused();
   await expect.poll(() => fieldInsideRestaurantEditor(link)).toBe(true);
 });
@@ -200,7 +201,8 @@ test('short link resolution is independent and the first location can be removed
   await addLocation.click();
   const third = page.getByRole('region', { name: 'Location 3' });
   await third.getByRole('textbox').fill('https://maps.app.goo.gl/branch-fixture');
-  await expect(third.locator('.branch-maps-field').getByRole('status')).toHaveText('Maps listing: Heliopolis Fixture');
+  await expect(third.getByRole('textbox')).toHaveValue('https://www.google.com/maps?q=30.2,31.4');
+  await expect(third.locator('.branch-maps-field .inline-status')).toBeEmpty();
   await expect(page.locator('#mapsInput')).toHaveValue(primaryMaps);
   await page.getByRole('button', { name: 'Remove first location' }).click();
   await expect(page.locator('#locationSelect')).toHaveValue('Zamalek');

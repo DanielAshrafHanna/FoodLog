@@ -25,27 +25,30 @@ test('Maps is discoverable without a Check button and a restaurant can save with
   expect(saved.maps).toBe('');
 });
 
-test('automatic preview needs explicit Apply and a saved URL survives reload', async ({page}) => {
+test('full Google Maps URL saves cleanly without showing a link-details confirmation box', async ({page}) => {
+  await page.locator('#nameInput').fill('Cafe Roma');
   await page.locator('#mapsInput').fill(mapsUrl);
-  await expect(page.locator('#mapsResolvePreview')).toContainText('Cafe Roma');
-  await expect(page.locator('#nameInput')).toHaveValue('');
-  await page.getByRole('button', {name: 'Apply details', exact: true}).click();
-  await expect(page.locator('#nameInput')).toHaveValue('Cafe Roma');
+  await page.waitForTimeout(600);
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
+  await expect(page.locator('#mapsResolveStatus')).toBeEmpty();
   await page.getByRole('button', {name: 'Save restaurant', exact: true}).click();
   await page.reload();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(r => r.name === 'Cafe Roma').maps)).toBe(mapsUrl);
 });
 
-test('existing answers and URL drafts remain intact; editing clears an outdated preview', async ({page}) => {
+test('short Google Maps links expand silently without overwriting typed answers and drafts persist', async ({page}) => {
+  await page.route('**/api/maps/resolve', route =>
+    route.fulfill({contentType:'application/json',body:JSON.stringify({finalUrl:mapsUrl,placeName:'Street 15, Maadi'})})
+  );
   await page.locator('#nameInput').fill('My chosen name');
   await chooseLookup(page, page.locator('#locationSelect'), 'Maadi');
-  await page.locator('#mapsInput').fill(mapsUrl);
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
-  await page.getByRole('button', {name: 'Apply details', exact: true}).click();
+  await page.locator('#mapsInput').fill('https://maps.app.goo.gl/short-expand');
+  await expect(page.locator('#mapsInput')).toHaveValue(mapsUrl);
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
+  await expect(page.locator('#mapsResolveStatus')).toBeEmpty();
   await expect(page.locator('#nameInput')).toHaveValue('My chosen name');
   await expect(page.locator('#locationSelect')).toHaveValue('Maadi');
   await page.locator('#mapsInput').fill('https://maps.app.goo.gl/new-draft');
-  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
   await page.locator('#closeRestaurantModal').click();
   await page.reload();
   await page.getByRole('button', {name: 'Add restaurant', exact: true}).click();
@@ -70,7 +73,7 @@ test('failed short links offer Retry, retain the URL, and do not block saving', 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(r => r.name === 'Offline Maps Fixture').maps)).toBe(short);
 });
 
-test('typing replaces scheduled checks, while blur does not repeat a completed check', async ({page}) => {
+test('typing replaces scheduled short-link checks, while blur does not repeat a completed expansion', async ({page}) => {
   const requested = [];
   await page.route('**/api/maps/resolve', route => {
     requested.push(route.request().postDataJSON().url);
@@ -78,14 +81,15 @@ test('typing replaces scheduled checks, while blur does not repeat a completed c
   });
   await page.locator('#mapsInput').fill('https://maps.app.goo.gl/first');
   await page.locator('#mapsInput').fill('https://maps.app.goo.gl/second');
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
+  await expect(page.locator('#mapsInput')).toHaveValue(mapsUrl);
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
   expect(requested).toEqual(['https://maps.app.goo.gl/second']);
   await page.locator('#nameInput').fill('Chosen name');
   await page.waitForTimeout(650);
   expect(requested).toHaveLength(1);
 });
 
-test('a delayed check cannot overwrite a newer link or show old details', async ({page}) => {
+test('a delayed short-link expansion cannot overwrite a newer link', async ({page}) => {
   let release;
   const ready = new Promise(resolve => { release = resolve; });
   await page.route('**/api/maps/resolve', async route => {
@@ -93,14 +97,14 @@ test('a delayed check cannot overwrite a newer link or show old details', async 
     await route.fulfill({contentType:'application/json',body:JSON.stringify({finalUrl:mapsUrl,placeName:'Old link name'})}).catch(() => {});
   });
   await page.locator('#mapsInput').fill('https://maps.app.goo.gl/delayed-fixture');
-  await expect(page.locator('#mapsResolveStatus')).toContainText('Checking');
+  await expect(page.locator('#mapsResolveStatus')).toContainText('Expanding');
   const newer = 'https://www.google.com/maps/place/New+Table/@30.2,31.3,15z';
   await page.locator('#mapsInput').fill(newer);
-  await expect(page.locator('#mapsResolvePreview')).toContainText('New Table');
   release();
   await page.waitForTimeout(100);
   await expect(page.locator('#mapsInput')).toHaveValue(newer);
-  await expect(page.locator('#mapsResolvePreview')).not.toContainText('Old link name');
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
+  await expect(page.locator('#mapsResolveStatus')).toBeEmpty();
   await expect(page.locator('#nameInput')).toHaveValue('');
 });
 
@@ -126,9 +130,12 @@ test('closing cancels a scheduled check and partial or unrelated URLs are not se
   await expect(page.locator('#mapsResolvePreview')).toBeHidden();
 });
 
-test('clearing a Maps link removes its preview and retry state', async ({page}) => {
-  await page.locator('#mapsInput').fill(mapsUrl);
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
+test('clearing a failed Maps link removes its status and retry state', async ({page}) => {
+  await page.route('**/api/maps/resolve', route =>
+    route.fulfill({status: 503, contentType: 'application/json', body: JSON.stringify({error: 'Could not check this link. Try again.'})})
+  );
+  await page.locator('#mapsInput').fill('https://maps.app.goo.gl/fail-then-clear');
+  await expect(page.locator('#retryMapsButton')).toBeVisible();
   await page.locator('#mapsInput').fill('');
   await expect(page.locator('#mapsResolvePreview')).toBeHidden();
   await expect(page.locator('#mapsResolveStatus')).toBeEmpty();
@@ -149,7 +156,7 @@ test('lookup menus remain above Save and validation does not dismiss the form', 
   await expect(page.locator('#restaurantModal')).toBeVisible();
 });
 
-test('a late automatic preview keeps an open lookup menu anchored to its field', async ({page}) => {
+test('a late short-link expansion keeps an open lookup menu anchored to its field', async ({page}) => {
   await useAnchoredChoices(page);
   let release;
   const ready = new Promise(resolve => { release = resolve; });
@@ -158,11 +165,12 @@ test('a late automatic preview keeps an open lookup menu anchored to its field',
     await route.fulfill({contentType:'application/json',body:JSON.stringify({finalUrl:mapsUrl,placeName:'Cafe Roma'})});
   });
   await page.locator('#mapsInput').fill('https://maps.app.goo.gl/lookup-fixture');
-  await expect(page.locator('#mapsResolveStatus')).toContainText('Checking');
+  await expect(page.locator('#mapsResolveStatus')).toContainText('Expanding');
   await page.locator('#locationSelect').click();
   await expect(page.locator('#locationOptions')).toBeVisible();
   release();
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
+  await expect(page.locator('#mapsInput')).toHaveValue(mapsUrl);
+  await expect(page.locator('#mapsResolvePreview')).toBeHidden();
   await expect.poll(async () => {
     const input = await page.locator('#locationSelect').boundingBox();
     const list = await page.locator('#locationOptions').boundingBox();
@@ -171,7 +179,7 @@ test('a late automatic preview keeps an open lookup menu anchored to its field',
   }).toBeLessThanOrEqual(1);
 });
 
-test('full-width Maps input fits themes and breakpoints, with a keyboard-accessible preview', async ({page}) => {
+test('full-width Maps input fits themes and breakpoints cleanly with accessible labels and contrast', async ({page}) => {
   await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});
   for (const theme of ['light','dark']) for (const width of [320,390,515,1280]) {
     await page.setViewportSize({width,height:844});
@@ -187,10 +195,4 @@ test('full-width Maps input fits themes and breakpoints, with a keyboard-accessi
     const violations = await page.evaluate(async () => (await axe.run('.maps-capture-card',{runOnly:{type:'rule',values:['color-contrast','label','button-name']}})).violations);
     expect(violations).toEqual([]);
   }
-  await page.locator('#mapsInput').fill(mapsUrl);
-  await expect(page.locator('#mapsResolvePreview')).toBeVisible();
-  await page.locator('#mapsInput').press('Tab');
-  await expect(page.getByRole('button',{name:'Apply details',exact:true})).toBeFocused();
-  await page.getByRole('button',{name:'Apply details',exact:true}).press('Enter');
-  await expect(page.locator('#nameInput')).toHaveValue('Cafe Roma');
 });

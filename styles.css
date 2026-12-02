@@ -15912,20 +15912,16 @@ dialog.dish-photos-modal .sheet-handle {
   }
 }
 
-/* Soft tinted Google Maps Link card inside Add/Edit Restaurant (matching screenshot 11.18.17 PM) */
+/* Keep Google Maps link flat inside Locations (no nested card-inside-card clutter) */
 #restaurantForm .maps-capture-card {
-  padding: 14px;
-  border-radius: 16px;
-  background: color-mix(in oklab, var(--accent-soft) 72%, var(--panel));
-  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--line));
-}
-html.dark-theme #restaurantForm .maps-capture-card {
-  background: color-mix(in oklab, var(--accent-soft) 55%, var(--panel));
-  border-color: color-mix(in oklab, var(--accent-text) 24%, var(--line));
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
 #restaurantForm .maps-capture-card label {
-  color: var(--accent-text);
-  font-weight: 700;
+  color: var(--ink);
+  font-weight: 650;
 }
 
 /* Smooth spring transition for Place Detail tab indicator */

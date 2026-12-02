@@ -19,7 +19,6 @@ import {
   FOODLOG_OWNER_EMAIL,
   RESTAURANT_PRICE_BANDS,
   activeRecords,
-  applyGoogleMapsDetails,
   canManageContribution,
   createDebouncedIdRefresh,
   dishVerdictLabel,
@@ -7569,22 +7568,22 @@ function addRestaurantLocationRow(entry = {}, { expanded = true, reveal = false 
   const checkMapsLink = async () => {
     const value = maps.value.trim();
     const parsed = parseGoogleMapsUrl(value);
-    if (!parsed || value === checkedUrl) return;
+    if (!parsed || parsed.source !== "google-short-link" || value === checkedUrl) return;
     checkedUrl = value;
     request = new AbortController();
     const { signal } = request;
-    mapsStatus.textContent = "Checking Google Maps link…";
+    mapsStatus.textContent = "Expanding short link…";
     repositionRestaurantLookups();
     try {
       const result = await resolveParsedMapsLink(parsed, value, signal);
       if (signal.aborted) return;
       maps.value = result.finalUrl ?? value;
       checkedUrl = maps.value.trim();
-      mapsStatus.textContent = result.placeName ? `Maps listing: ${result.placeName}` : "Google Maps link checked.";
+      mapsStatus.textContent = "";
       saveRestaurantDraft();
     } catch {
       if (signal.aborted) return;
-      mapsStatus.textContent = "Couldn’t check the link. You can still save it.";
+      mapsStatus.textContent = "Couldn’t expand the short link. You can still save it.";
       retry.hidden = false;
     } finally {
       if (!signal.aborted) repositionRestaurantLookups();
@@ -7735,51 +7734,38 @@ function scheduleMapsResolution({ immediate = false } = {}) {
   const value = els.mapsInput.value.trim();
   if (value === state.mapsResolutionValue) return;
   resetMapsResolution();
-  if (!value || !parseGoogleMapsUrl(value)) return;
+  const parsed = value ? parseGoogleMapsUrl(value) : null;
+  // Only expand Google short links silently for map-pin coordinates; full URLs need no extra UI.
+  if (!parsed || parsed.source !== "google-short-link") return;
   mapsResolutionTimer = setTimeout(() => {
     if (els.restaurantModal.open && !els.restaurantEditorBody.hidden) void resolveMapsLink();
   }, immediate ? 0 : 500);
 }
 
-function renderMapsResolutionPreview(result) {
-  state.mapsResolution = result;
-  const details = [
-    result.placeName ? `<li><strong>Name</strong><span>${escapeHtml(result.placeName)}</span></li>` : "",
-    Number.isFinite(result.latitude) && Number.isFinite(result.longitude)
-      ? `<li><strong>Coordinates</strong><span>${result.latitude.toFixed(5)}, ${result.longitude.toFixed(5)}</span></li>`
-      : ""
-  ].filter(Boolean).join("");
-  els.mapsResolvePreview.innerHTML = `
-    <strong>Link details found</strong>
-    ${details ? `<ul>${details}</ul>` : "<p>The Google Maps link is valid. No extra place details were embedded in it.</p>"}
-    <p>Only empty fields will be filled.</p>
-    <div>
-      <button class="primary-action compact" type="button" data-maps-action="apply">Apply details</button>
-      <button class="text-action" type="button" data-maps-action="ignore">Keep what I typed</button>
-    </div>
-  `;
-  els.mapsResolvePreview.hidden = false;
-}
-
 async function resolveMapsLink() {
   const value = els.mapsInput.value.trim();
   const direct = parseGoogleMapsUrl(value);
+  if (!direct || direct.source !== "google-short-link") {
+    resetMapsResolution();
+    return;
+  }
   updatePrimaryMapsKeepingBranchInView(() => {
     resetMapsResolution();
-    if (direct) els.mapsResolveStatus.textContent = "Checking this Google Maps link…";
+    els.mapsResolveStatus.textContent = "Expanding short link…";
   });
-  if (!direct) return;
   const request = state.mapsResolutionRequest;
   state.mapsResolutionValue = value;
   mapsResolutionController = new AbortController();
   try {
     const result = await resolveParsedMapsLink(direct, value, mapsResolutionController.signal);
     if (request !== state.mapsResolutionRequest) return;
+    state.mapsResolution = result;
     els.mapsInput.value = result.finalUrl ?? value;
     state.mapsResolutionValue = els.mapsInput.value.trim();
     updatePrimaryMapsKeepingBranchInView(() => {
-      els.mapsResolveStatus.textContent = "Google Maps link checked.";
-      renderMapsResolutionPreview(result);
+      els.mapsResolveStatus.textContent = "";
+      els.mapsResolvePreview.hidden = true;
+      els.mapsResolvePreview.innerHTML = "";
     });
     saveRestaurantDraft();
   } catch (error) {
@@ -7807,32 +7793,6 @@ async function resolveParsedMapsLink(parsed, value, signal) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "This link could not be resolved.");
   return body;
-}
-
-function applyMapsResolution() {
-  const result = state.mapsResolution;
-  if (!result) return;
-  const currentLocation = getRestaurantOption(els.locationSelect, els.locationInput);
-  const next = applyGoogleMapsDetails(
-    { name: els.nameInput.value, maps: els.mapsInput.value, location: currentLocation },
-    result
-  );
-  const applied = [];
-  if (!els.nameInput.value.trim() && next.name) {
-    els.nameInput.value = next.name;
-    applied.push("restaurant name");
-  }
-  if (!currentLocation && next.location) {
-    setRestaurantOption(els.locationSelect, els.locationInput, "location", next.location);
-    applied.push("location");
-  }
-  els.mapsInput.value = next.maps;
-  els.mapsResolveStatus.textContent = applied.length
-    ? `Added ${applied.join(" and ")}. Existing answers were left unchanged.`
-    : "Your existing answers were left unchanged.";
-  els.mapsResolvePreview.hidden = true;
-  scheduleRestaurantDuplicateCheck();
-  saveRestaurantDraft();
 }
 
 function showRestaurantSuccess(savedOnlyOnDevice) {
@@ -10471,14 +10431,6 @@ document.querySelector("#restaurantRatingIncrease")?.addEventListener("click", (
 els.retryMapsButton.addEventListener("click", resolveMapsLink);
 els.mapsInput.addEventListener('input', () => scheduleMapsResolution());
 els.mapsInput.addEventListener('blur', () => scheduleMapsResolution({ immediate: true }));
-els.mapsResolvePreview?.addEventListener("click", (event) => {
-  const action = event.target.closest("[data-maps-action]")?.dataset.mapsAction;
-  if (action === "apply") applyMapsResolution();
-  if (action === "ignore") {
-    els.mapsResolvePreview.hidden = true;
-    els.mapsResolveStatus.textContent = "Kept your current answers.";
-  }
-});
 els.discardRestaurantDraft?.addEventListener("click", () => {
   clearPhotoQueue(restaurantPhotoQueue);
   clearRestaurantDraft();

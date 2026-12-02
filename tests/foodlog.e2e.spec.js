@@ -393,7 +393,7 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
   await expect(bookmarkIndicator).toBeVisible();
 });
 
-test("uses visited intent, safe Maps autofill, and accessible half-star controls", async ({ page }) => {
+test("uses visited intent, quiet Maps URL capture, and accessible half-star controls", async ({ page }) => {
   await page.getByRole("button", { name: "Add restaurant" }).click();
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
   await dialog.getByRole('radio', { name: 'Visited', exact: true }).check();
@@ -402,10 +402,8 @@ test("uses visited intent, safe Maps autofill, and accessible half-star controls
   await dialog.getByLabel("Google Maps link (optional)").fill(
     "https://www.google.com/maps/place/Cafe+Roma/@30.1,31.2,15z"
   );
-  await expect(dialog.locator('#mapsResolvePreview')).toBeVisible();
-  await expect(dialog.getByText("Cafe Roma", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Apply details" }).click();
-  await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveValue("Cafe Roma");
+  await expect(dialog.locator('#mapsResolvePreview')).toBeHidden();
+  await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveValue("");
 
   await dialog.getByRole("button", {name: /More details/}).click();
   await expect(dialog.getByRole("slider", { name: "Your rating", exact: true })).toBeVisible();
@@ -414,20 +412,17 @@ test("uses visited intent, safe Maps autofill, and accessible half-star controls
   await dialog.locator("#closeRestaurantModal").click();
 });
 
-test("pastes a Google Maps link and still applies the previewed details", async ({ page }) => {
+test("pastes a Google Maps link without showing a preview confirmation card", async ({ page }) => {
   await page.getByRole("button", { name: "Add restaurant" }).click();
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
   await expect(dialog.getByLabel("Google Maps link (optional)")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Find on Maps" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Choose on map" })).toHaveCount(0);
   await expect(dialog.getByLabel("Find a place (optional)")).toHaveCount(0);
-  await dialog.getByLabel("Google Maps link (optional)").fill(
-    "https://www.google.com/maps/place/Cafe+Roma/@30.1,31.2,15z"
-  );
-  await expect(dialog.locator('#mapsResolvePreview')).toBeVisible();
-  await expect(dialog.getByText("Cafe Roma", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Apply details" }).click();
-  await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveValue("Cafe Roma");
+  const url = "https://www.google.com/maps/place/Cafe+Roma/@30.1,31.2,15z";
+  await dialog.getByLabel("Google Maps link (optional)").fill(url);
+  await expect(dialog.locator('#mapsResolvePreview')).toBeHidden();
+  await expect(dialog.getByLabel("Google Maps link (optional)")).toHaveValue(url);
 });
 
 test("restores and explicitly discards an unsaved restaurant draft", async ({ page }, testInfo) => {
