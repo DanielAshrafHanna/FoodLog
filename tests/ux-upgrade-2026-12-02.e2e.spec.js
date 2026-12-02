@@ -258,3 +258,57 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   await page.locator("#detail-tab-photos").click();
   await expect(detailFab).toContainText("Add photos");
 });
+
+test("styled confirm sheet, place photo preview/confirm, desktop / & n shortcuts, and 12px badge floor", async ({ page }, testInfo) => {
+  await boot(page, "dark");
+  const isDesktop = !testInfo.project.name.includes("mobile");
+
+  // Desktop keyboard shortcuts: "/" focuses search, "n" opens Add restaurant (ignored inside inputs)
+  if (isDesktop) {
+    await page.keyboard.press("/");
+    await expect(page.locator("#searchInput")).toBeFocused();
+    await page.keyboard.type("n");
+    await expect(page.locator("#restaurantModal")).toBeHidden();
+    await page.locator("#searchClearButton").click();
+    await page.locator("#searchInput").evaluate((el) => el.blur());
+    await page.keyboard.press("n");
+    await expect(page.locator("#restaurantModal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#restaurantModal")).toBeHidden();
+  }
+
+  // Place photo preview & confirm sheet: selecting photos opens preview, allows removing/cancelling without upload, then uploads on confirm
+  const pngBuffer = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64"
+  );
+  await page.locator('.restaurant-row[data-id="place-hailong"] .restaurant-card-open').click();
+  await page.locator("#detail-tab-photos").click();
+  await page.locator("#photoLibraryInput").setInputFiles([
+    { name: "room-1.png", mimeType: "image/png", buffer: pngBuffer },
+    { name: "room-2.png", mimeType: "image/png", buffer: pngBuffer }
+  ]);
+  const confirmPhotoModal = page.locator("#placePhotoConfirmModal");
+  await expect(confirmPhotoModal).toBeVisible();
+  await expect(confirmPhotoModal.locator(".pending-photo-item")).toHaveCount(2);
+  await confirmPhotoModal.locator(".pending-photo-remove").first().click();
+  await expect(confirmPhotoModal.locator(".pending-photo-item")).toHaveCount(1);
+  await expect(confirmPhotoModal.locator("#submitPlacePhotoConfirm")).toContainText("Upload 1 photo");
+  await confirmPhotoModal.locator("#cancelPlacePhotoConfirm").click();
+  await expect(confirmPhotoModal).toBeHidden();
+  await expect(page.locator("#photoLibrary .library-tile")).toHaveCount(1);
+
+  // Confirm upload actually adds the photo
+  await page.locator("#photoLibraryInput").setInputFiles([
+    { name: "room-3.png", mimeType: "image/png", buffer: pngBuffer }
+  ]);
+  await expect(confirmPhotoModal).toBeVisible();
+  await confirmPhotoModal.locator("#submitPlacePhotoConfirm").click();
+  await expect(confirmPhotoModal).toBeHidden();
+  await expect(page.locator("#photoLibrary .library-tile")).toHaveCount(2);
+
+  // Readable micro-badges respect >= 12px typography floor
+  await page.locator("#detail-tab-dishes").click();
+  const verdictFontSize = await page.locator(".dish-verdict-badge").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(verdictFontSize).toBeGreaterThanOrEqual(12);
+});

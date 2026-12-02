@@ -36,7 +36,6 @@ const APP_SHELL = [
   "assets/danys-palate-wordmark-light.png",
   "assets/danys-palate-wordmark-dark-transparent.png",
   "assets/ceramic-speckle-light.svg",
-  "assets/ceramic-speckle-dark.svg",
   "icons/foodlog-portrait-16.png",
   "icons/foodlog-portrait-32.png",
   "icons/foodlog-portrait.ico",

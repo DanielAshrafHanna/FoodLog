@@ -616,6 +616,43 @@ __MODULE_PRELOADS__
         <button class="primary-action" type="submit" id="savePhotoContribution">Add photos</button>
       </form>
     </dialog>
+    <dialog class="modal t-modal dish-photos-modal place-photo-confirm-modal" id="placePhotoConfirmModal" aria-labelledby="placePhotoConfirmTitle">
+      <form class="modal-card" id="placePhotoConfirmForm">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 id="placePhotoConfirmTitle">Add place photos</h2>
+          <button type="button" class="icon-button ghost" id="closePlacePhotoConfirm" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+        </div>
+        <p class="confirm-dialog-message" id="placePhotoConfirmSubtitle">Review your selection before uploading.</p>
+        <div class="pending-photo-strip" id="placePhotoConfirmPreview"></div>
+        <div class="photo-capture-actions place-photo-confirm-more">
+          <label class="secondary-action compact">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="M3 17l6-6 4 4 3-3 5 5"/></svg>
+            Add more photos
+            <input id="placePhotoConfirmMoreInput" type="file" accept="image/*" multiple />
+          </label>
+        </div>
+        <p id="placePhotoConfirmStatus" role="status" aria-live="polite"></p>
+        <div class="confirm-dialog-actions">
+          <button class="secondary-action" type="button" id="cancelPlacePhotoConfirm">Cancel</button>
+          <button class="primary-action" type="submit" id="submitPlacePhotoConfirm">Upload photos</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="modal t-modal confirm-sheet" id="confirmDialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
+      <div class="modal-card confirm-sheet-card">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 id="confirmDialogTitle">Confirm action</h2>
+          <button type="button" class="icon-button ghost" id="closeConfirmDialog" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
+        </div>
+        <p class="confirm-dialog-message" id="confirmDialogMessage"></p>
+        <div class="confirm-dialog-actions">
+          <button class="secondary-action" type="button" id="confirmDialogCancel">Cancel</button>
+          <button class="danger-action" type="button" id="confirmDialogConfirm">Confirm</button>
+        </div>
+      </div>
+    </dialog>
     <dialog class="modal t-modal capture-modal" id="restaurantModal" aria-labelledby="modalTitle">
       <form method="dialog" class="modal-card capture-card" id="restaurantForm" novalidate>
         <div class="sheet-handle" aria-hidden="true"></div>

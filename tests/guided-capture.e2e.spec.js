@@ -179,7 +179,7 @@ function visibleFooterButtons(modal) {
   return modal.locator('.capture-actions > button:visible').evaluateAll((buttons) =>
     buttons.map((button) => {
       const box = button.getBoundingClientRect();
-      return { name: button.textContent.trim().replace(/\s+/g, ' '), width: Math.round(box.width), height: Math.round(box.height) };
+      return { name: button.textContent.trim().replace(/\s+/g, ' '), width: Math.round(box.width), height: Math.round(box.height), y: Math.round(box.y) };
     })
   );
 }
@@ -199,7 +199,7 @@ test('keeps restaurant and dish primary actions prominent with evenly spaced sec
   await restaurant.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(restaurant).toBeHidden();
   await page.locator('.restaurant-row').click();
-  await page.locator('#detailPanel').getByRole('button', { name: 'Add dish', exact: true }).click();
+  await page.locator('#detailFab').click();
   const dish = page.locator('#dishModal');
   await dish.getByLabel('Dish name').fill('Even footer dish');
   await openDishDetails(dish);
@@ -208,8 +208,10 @@ test('keeps restaurant and dish primary actions prominent with evenly spaced sec
   const secondary = photos.filter(button => button.name !== 'Save dish');
   expect(primary.height).toBeGreaterThanOrEqual(48);
   expect(secondary.map(button => button.name)).toEqual(['Save & add another']);
-  expect(secondary.every(button => button.height >= 44)).toBe(true);
-  expect(primary.width).toBeCloseTo(secondary[0].width, 0);
+  expect(secondary.every(button => button.height >= 44 && button.height <= 56)).toBe(true);
+  expect(Math.abs(primary.y - secondary[0].y)).toBeLessThanOrEqual(2);
+  expect(primary.width).toBeGreaterThanOrEqual(140);
+  expect(secondary[0].width).toBeGreaterThanOrEqual(160);
   await expect(dish.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
 });
 
@@ -570,8 +572,8 @@ test('dish More deletes the whole dish; own-review deletion stays in its focused
   await expect(more.getByRole('button',{name:'Move your review to Trash',exact:true})).toHaveCount(0);
   await expect(more.getByRole('button',{name:'Add photos',exact:true})).toHaveCount(0);
   await expect(more.getByRole('button',{name:/Reviews|Add a review/})).toHaveCount(0);
-  page.once('dialog',dialog=>dialog.dismiss());
   await more.getByRole('button',{name:'Move dish to Trash',exact:true}).click();
+  await page.locator('#confirmDialogCancel').click();
   await expect(more).toBeVisible();
   await more.getByRole('button',{name:'Close dish actions',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
@@ -594,8 +596,8 @@ test('dish More deletes the whole dish; own-review deletion stays in its focused
   await expect(sheet).toBeHidden();
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
   await card.getByRole('button',{name:'More actions for Roasted carrots'}).click();
-  page.once('dialog',dialog=>dialog.accept());
   await more.getByRole('button',{name:'Move dish to Trash',exact:true}).click();
+  await page.locator('#confirmDialogConfirm').click();
   await expect(card).toHaveCount(0);
   saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
   expect(saved.deletedAt).toBeTruthy();
@@ -680,7 +682,7 @@ test('dish card exposes review and photo contributions without opening More', as
   await page.locator('#dishReviewModal').getByRole('button',{name:'Increase review rating by half a star'}).click();
   await page.locator('#dishReviewModal').getByRole('button',{name:'Save my review',exact:true}).click();
   await card.locator('[data-action="open-dish-reviews"]').click();
-  await expect(sheet.getByRole('button',{name:'Edit review',exact:true})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Add a note',exact:true})).toBeVisible();
   await sheet.getByRole('button',{name:'Add photos',exact:true}).click();
   await expect(page.locator('#photoContributionModal')).toBeVisible();
   await expect(page.locator('#dishActionSheet')).toBeHidden();

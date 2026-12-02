@@ -1,6 +1,7 @@
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
+import { transform } from "esbuild";
 
 const sourceRoot = resolve(import.meta.dirname);
 const outputRoot = join(sourceRoot, "dist");
@@ -55,14 +56,36 @@ function stamp(source) {
     .replaceAll("__BUILT_AT__", builtAt);
 }
 
+const MINIFY_TARGETS = ["es2022", "safari16", "chrome107"];
+
+async function writeMinified(sourcePath, outputPath, loader) {
+  const source = await readFile(sourcePath, "utf8");
+  const { code } = await transform(source, { loader, minify: true, target: MINIFY_TARGETS });
+  await writeFile(outputPath, code);
+}
+
 await rm(outputRoot, { recursive: true, force: true });
 await mkdir(outputRoot, { recursive: true });
 
-for (const directory of ["assets", "icons", "lib", "vendor"]) {
+for (const directory of ["assets", "icons", "vendor"]) {
   await cp(join(sourceRoot, directory), join(outputRoot, directory), { recursive: true });
 }
 
-for (const filename of ["styles.css", "app.js", "offline.html", "manifest.json"]) {
+await mkdir(join(outputRoot, "lib"), { recursive: true });
+for (const entry of await readdir(join(sourceRoot, "lib"), { withFileTypes: true })) {
+  const srcPath = join(sourceRoot, "lib", entry.name);
+  const outPath = join(outputRoot, "lib", entry.name);
+  if (entry.isFile() && entry.name.endsWith(".js")) {
+    await writeMinified(srcPath, outPath, "js");
+  } else {
+    await cp(srcPath, outPath, { recursive: true });
+  }
+}
+
+await writeMinified(join(sourceRoot, "styles.css"), join(outputRoot, "styles.css"), "css");
+await writeMinified(join(sourceRoot, "app.js"), join(outputRoot, "app.js"), "js");
+
+for (const filename of ["offline.html", "manifest.json"]) {
   await cp(join(sourceRoot, filename), join(outputRoot, filename));
 }
 
@@ -72,7 +95,10 @@ for (const filename of ["index.html", "sw.js"]) {
   if (stamped.includes("__BUILD_ID__") || stamped.includes("__BUILT_AT__")) {
     throw new Error(`${filename} still contains an unstamped release placeholder.`);
   }
-  await writeFile(join(outputRoot, filename), stamped);
+  const output = filename === "sw.js"
+    ? (await transform(stamped, { loader: "js", minify: true, target: MINIFY_TARGETS })).code
+    : stamped;
+  await writeFile(join(outputRoot, filename), output);
 }
 
 await writeFile(

@@ -23,7 +23,9 @@ colors:
   dark-muted: "#cbc5bd"
   dark-accent: "#7cc4d2"
   dark-accent-text: "#8fd0dc"
-  dark-rating: "#d6b48f"
+  rating-amber: "#d97706"
+  rating-amber-ink: "#9a4e04"
+  dark-rating: "#f5b959"
   dark-viewer: "#0b0a09"
   danger: "#a13e34"
   dark-danger: "#f0a496"
@@ -106,7 +108,7 @@ components:
 - Start both forms at Restaurant name. Mark this field Required and give it a subtle 5% accent surface tint. Reserve the stronger outline for actual focus. Keep mobile opening keyboard-free and desktop focus on Restaurant name. Use one persistent Save restaurant action.
 
 - Put the Locations group and Cuisine after the name, then compact visit-intent choices in Add. Visited opens the optional personal rating and review beneath the choice. Not visited hides those fields while keeping draft values. Edit shows a collapsed personal review row with the current rating when available. One flat More details area contains price, playlists, private Bookmark for Add, shared description, and photos.
-- Keep the first Google Maps link visible in the optional Locations group. Use a URL keyboard, link glyph, full-width input, and short visible help. Preview complete links after a 500ms typing pause or on blur and when recovering an Add draft or share. Opening Edit shows the saved URL without starting a preview. Use one quiet 44px Retry link action after failure and an explicit Apply details action to fill empty fields. Keep Save independent of link checking and clear stale responses when the URL changes or capture closes. Lookup menus stay inside the capture body's visible bounds so they cannot cover the persistent footer.
+- Keep the first Google Maps link visible in the optional Locations group as a flat field (no nested card or `Apply details` preview box). Use a URL keyboard, link glyph, full-width input, and short visible help. Full Google Maps URLs save directly; `maps.app.goo.gl` short links silently expand in place via `/api/maps/resolve` (3.5s redirect deadline) so desktop Map pins receive `@lat,lng`, with one quiet 44px `Retry link` action on failure. Keep Save independent of link checking and clear stale responses when the URL changes or capture closes. Lookup menus stay inside the capture body's visible bounds so they cannot cover the persistent footer.
 - Price sits directly inside More details, without a second disclosure. It uses named radio choices with visible numeric ranges and one shared Approximate EGP per person hint: Quick bite 0–450, Casual 450–1,200, Treat 1,200–2,000, Splurge 2,000+. Use two columns on phones, four where space allows, and tabular numerals. Carry names and ranges through restaurant metadata and price filters. Metadata tags show only the name, range, and EGP; keep the per-person explanation in the form. Keep the stored legacy tier codes. New entries default to the separate 44px Not sure yet radio below the four tiles; it clears a chosen tier and stores an empty string. Never assign a guessed price or rewrite existing bands.
 - Playlist selection uses an alphabetically ordered, bounded checkbox list with search, selected-name/count feedback, Clear selection, and explicit Add new. Keep rows stable on toggle, 48px minimum height, and all selections through filtering. New choices save with the restaurant; exact normalized names reuse existing choices. Supporting help sits outside labels with aria-describedby.
 - Visit intent records the current person's name automatically. Do not offer free-text people attribution. Keep earlier saved visit names readable and unchanged through edits/drafts; shared visit status still includes reviews and dishes.
@@ -146,7 +148,8 @@ The light palette keeps white reading surfaces with dark teal structure and warm
 
 ### Secondary
 
-- **Dusty Taupe** (`#A78C76`): warmth in the media placeholders and restrained dark-theme rating stars. Pale taupe surfaces (`#F4EEE9`) support descriptions and reviews; `#765C48` gives warm small text sufficient contrast on white.
+- **Warm Amber Ratings** (`#D97706` stars, `#9A4E04` AA-safe score ink on `#FEF6E7` in light mode; `#F5B959` in dark mode): anchors restaurant and dish ratings across cards, detail summaries, and histograms (superseding earlier dusty-taupe ratings).
+- **Dusty Taupe** (`#A78C76`): subtle warmth in supporting accents and pale warm surfaces (`#F4EEE9`, `#765C48` contrast text on white).
 
 ### Neutral
 
@@ -159,15 +162,15 @@ The light palette keeps white reading surfaces with dark teal structure and warm
 
 ## Typography
 
-**Display Font:** Helvetica, provided by the device (with Arial and sans-serif fallbacks)
+**Display Font:** Self-hosted variable **Schibsted Grotesk** (`assets/fonts/schibsted-grotesk-latin-variable.woff2`, with `ui-sans-serif, system-ui, sans-serif` fallbacks; supersedes Helvetica/Arial).
 
-**Body Font:** Atkinson Hyperlegible Next (with system sans-serif fallback)
+**Body Font:** Self-hosted variable **Atkinson Hyperlegible Next** (with system sans-serif fallback).
 
-**Label Font:** Atkinson Hyperlegible Next
+**Label Font:** Atkinson Hyperlegible Next, with a **12px minimum floor** on readable badges, counts, and micro-labels.
 
-**Price Ranges:** Helvetica, Arial, sans-serif for plain zeros in price pills, capture choices, and filters.
+**Numerals & Price Ranges:** Schibsted Grotesk geometric numerals on price pills, capture choices, counters, and score badges (avoiding slashed technical zeros).
 
-**Character:** Helvetica gives restaurant names and headings a clean sans-serif voice. Atkinson keeps metadata, reviews, and controls highly legible.
+**Character:** Schibsted Grotesk gives restaurant names, headings, and numeric counters a crisp editorial voice; Atkinson keeps metadata, reviews, and controls highly legible.
 
 ### Hierarchy
 
@@ -183,7 +186,7 @@ The light palette keeps white reading surfaces with dark teal structure and warm
 
 Desktop uses a compact horizontal header followed by a two-zone workspace: a scannable restaurant list and a persistent detail stage. Dense information is separated by space and single hairlines rather than nested cards.
 
-Mobile collapses to one focused column with a sticky top rail and no bottom navigation dock. Approved editors and local-only mode get one 52px labeled Add restaurant pill at the bottom right, 16px from the edge plus safe-area insets. Map stays on the desktop rail. Phones show the restaurant list when a desktop Map preference or link is restored, while retaining that preference for wider windows. Selecting a place opens a full-screen detail state with a visible Back action and preserved list position. All viewport-filling states use dynamic viewport units and safe-area padding. The document viewport includes `viewport-fit=cover` so those insets apply on notched devices. Page zoom is locked (`minimum-scale=1`, `maximum-scale=1`, `user-scalable=no`, pan-only `touch-action`, plus blocked two-finger and ctrl/trackpad-wheel gestures). Pinch remains only inside the photo gallery. The Map tab still pinches the map itself.
+Mobile collapses to one focused column with a sticky search+filter top rail and a **floating glass bottom dock** (`Feed` | `Saved`) paired with a circular `52px` `+` FAB (for approved editors and local-only mode) at the lower right above safe-area insets. Place Detail uses a single context-aware lower-right floating action button (`#detailFab`: `Add dish` / `Write review` or `Edit review` / `Add photos`). Map stays on the desktop rail; desktop also supports `/` (focus search) and `n` (Add restaurant). Phones show the restaurant list when a desktop Map preference or link is restored, while retaining that preference for wider windows. Selecting a place opens a full-screen detail state with a collapsing frosted sticky header, visible Back action, horizontal tab swipes (`Dishes ↔ Reviews ↔ Photos` and Photos `All ↔ Place ↔ Dishes`), and preserved list position. Destructive/trash actions use a styled FoodLog confirmation sheet (`#confirmDialog`, never raw `window.confirm()`), and place photo uploads pass through a preview/confirm sheet (`#placePhotoConfirmModal`). All viewport-filling states use dynamic viewport units and safe-area padding (`viewport-fit=cover`). Page zoom lock remains intentional (`NAV-08`: `minimum-scale=1`, `maximum-scale=1`, `user-scalable=no`); pinch remains inside the photo gallery and desktop Map.
 
 The spacing system follows a 4px base with 8, 12, 16, 24, 32, and 48px steps. Information within one task stays tight; unrelated tasks receive clear separation.
 
@@ -228,7 +231,7 @@ Corners follow the nesting: 18px content surfaces, 16px sheets and dialogs, 12px
 - **Background:** White and pale teal in light mode; deep and elevated teal in dark mode.
 - **Shadow Strategy:** restaurant cards stay flat (no shadow); the selected card gets an accent border and soft accent fill instead of the earlier charcoal inset accent (2026-11-01). Menus, sheets, and dialogs use restrained elevation.
 - **Border:** each restaurant card has its own hairline outline and 18px radius, 12px apart (2026-11-01). Dish trays, dish cards, and review summaries stay borderless; keyboard focus remains explicit.
-- **Media:** use real stored restaurant and dish photography. Missing photos reserve the same space and show a deliberate initials fallback, preventing layout shifts.
+- **Media:** use real stored restaurant and dish photography. Missing photos reserve the same 16:9 / 44% space with a warm sand/graphite staggered dotted texture, centered utensil badge, and symmetrical bottom-left `+ Add photo` pill (leaving the card center clear to tap, superseding the older initials fallback).
 
 ### Inputs / Fields
 

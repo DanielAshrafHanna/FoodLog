@@ -96,9 +96,9 @@ test('empty playlists can be renamed, trashed and restored without losing other 
   await page.reload();
   await expect(chip(page, 'Rename empty')).toHaveCount(0);
   await expect(chip(page, 'Friday plans')).toHaveAttribute('aria-pressed', 'true');
-  page.on('dialog', value => value.accept());
   await page.getByRole('button', { name: 'Rename or delete playlist', exact: true }).click();
   await page.locator('#playlistManageModal').getByRole('button', { name: 'Move playlist to Trash', exact: true }).click();
+  await page.locator('#confirmDialogConfirm').click();
   await expect(chip(page, 'Friday plans')).toHaveCount(0);
   await expect(chip(page, 'Keep empty')).toBeVisible();
   await page.getByRole('button', { name: 'Create playlist', exact: true }).click();

@@ -179,8 +179,8 @@ test("moves a restaurant to Trash and restores it without permanent deletion", a
   await clickDetailAction(page, "Edit restaurant details");
   const editDialog = page.getByRole("dialog", { name: "Edit restaurant" });
   await editDialog.getByText("Trash & restore", { exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Move to Trash", exact: true }).click();
+  await page.locator("#confirmDialogConfirm").click();
   await openAccountAction(page, "Open Trash");
   await expect(page.locator(".trash-item")).toHaveCount(1);
   await page.getByRole("button", { name: "Restore" }).click();

@@ -1850,6 +1850,58 @@ function showToast(message, action = null) {
   scheduleToastDismiss(remainingMs);
 }
 
+const confirmDialogEl = document.querySelector("#confirmDialog");
+let activeConfirmResolve = null;
+let activeConfirmOpener = null;
+
+function finishConfirmDialog(confirmed) {
+  const resolve = activeConfirmResolve;
+  const opener = activeConfirmOpener;
+  activeConfirmResolve = null;
+  activeConfirmOpener = null;
+  if (confirmDialogEl?.open) confirmDialogEl.close();
+  if (opener?.isConnected) afterDialogFocusRestore(() => opener.focus({ preventScroll: true }));
+  resolve?.(Boolean(confirmed));
+}
+
+if (confirmDialogEl) {
+  bindBackdropDismiss(confirmDialogEl, () => finishConfirmDialog(false));
+  bindSheetSwipe(confirmDialogEl, {
+    handleSelector: ".sheet-handle, .modal-header",
+    surfaceSelector: ".modal-card",
+    enabled: () => window.innerWidth <= 680,
+    onDismiss: () => finishConfirmDialog(false)
+  });
+  confirmDialogEl.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    finishConfirmDialog(false);
+  });
+  document.querySelector("#closeConfirmDialog")?.addEventListener("click", () => finishConfirmDialog(false));
+  document.querySelector("#confirmDialogCancel")?.addEventListener("click", () => finishConfirmDialog(false));
+  document.querySelector("#confirmDialogConfirm")?.addEventListener("click", () => finishConfirmDialog(true));
+}
+
+function confirmAction({ title = "Confirm action", message = "", confirmLabel = "Confirm", cancelLabel = "Cancel", danger = true } = {}) {
+  if (!confirmDialogEl) return Promise.resolve(false);
+  if (activeConfirmResolve) finishConfirmDialog(false);
+  activeConfirmOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const titleEl = document.querySelector("#confirmDialogTitle");
+  const msgEl = document.querySelector("#confirmDialogMessage");
+  const cancelBtn = document.querySelector("#confirmDialogCancel");
+  const confirmBtn = document.querySelector("#confirmDialogConfirm");
+  if (titleEl) titleEl.textContent = title;
+  if (msgEl) msgEl.textContent = message;
+  if (cancelBtn) cancelBtn.textContent = cancelLabel;
+  if (confirmBtn) {
+    confirmBtn.textContent = confirmLabel;
+    confirmBtn.className = danger ? "danger-action" : "primary-action";
+  }
+  confirmDialogEl.showModal();
+  return new Promise((resolve) => {
+    activeConfirmResolve = resolve;
+  });
+}
+
 function saveFilterPrefs() {
   // Only a deliberate browse action can unpin desktop detail. Catalog/data
   // refreshes may alter available filters, but cannot choose another place.
@@ -2139,7 +2191,11 @@ async function removeRating(email) {
 
   const entry = restaurantRatings(restaurant).find((item) => item.email.toLowerCase() === target);
   const label = entry ? ratingLabelFor(entry) : target;
-  if (!confirm(`Remove ${label}'s rating for ${restaurant.name}?`)) return;
+  if (!(await confirmAction({
+    title: "Remove rating",
+    message: `Remove ${label}'s rating for ${restaurant.name}?`,
+    confirmLabel: "Remove rating"
+  }))) return;
 
   try {
     if (state.remoteReady) {
@@ -2207,7 +2263,11 @@ async function removeDishRating(dishId, email) {
 
   const entry = dishRatings(dish).find((item) => item.email.toLowerCase() === target);
   const label = entry ? ratingLabelFor(entry) : target;
-  if (!confirm(`Remove ${label}'s review for ${dish.name}?`)) return;
+  if (!(await confirmAction({
+    title: "Remove review",
+    message: `Remove ${label}'s review for ${dish.name}?`,
+    confirmLabel: "Remove review"
+  }))) return;
 
   try {
     if (state.remoteReady) {
@@ -4810,7 +4870,11 @@ async function deletePlaylist(name) {
       : count === 1
         ? `Move "${playlistName}" to Trash? The place will appear as Unsorted until the playlist is restored.`
         : `Move "${playlistName}" to Trash? ${count} places will appear as Unsorted until it is restored.`;
-  if (!confirm(message)) return;
+  if (!(await confirmAction({
+    title: "Move playlist to Trash",
+    message,
+    confirmLabel: "Move to Trash"
+  }))) return;
 
   const withoutName = (restaurant) => (restaurant.playlists ?? []).filter((name) => name !== playlistName);
 
@@ -8298,7 +8362,11 @@ async function deleteRestaurant() {
   if (!state.editingRestaurantId) return;
   const restaurant = state.data.find((item) => item.id === state.editingRestaurantId);
   if (!restaurant) return;
-  if (!confirm(`Move "${restaurant.name}" and its dishes, photos, and reviews to Trash? Nothing will be permanently deleted.`)) return;
+  if (!(await confirmAction({
+    title: "Move restaurant to Trash",
+    message: `Move "${restaurant.name}" and its dishes, photos, and reviews to Trash? Nothing will be permanently deleted.`,
+    confirmLabel: "Move to Trash"
+  }))) return;
 
   try {
     if (state.remoteReady) {
@@ -9044,7 +9112,11 @@ async function deleteRestaurantPhoto(photoId, { confirmed = false, rethrow = fal
     showToast("You can move only photos you added to Trash.");
     return;
   }
-  if (!confirmed && !confirm("Move this photo to Trash? The stored image will be retained indefinitely.")) return;
+  if (!confirmed && !(await confirmAction({
+    title: "Move photo to Trash",
+    message: "Move this photo to Trash? The stored image will be retained indefinitely.",
+    confirmLabel: "Move to Trash"
+  }))) return;
 
   try {
     if (state.remoteReady) {
@@ -9088,7 +9160,11 @@ async function trashDish(dishId, { fromEditor = false } = {}) {
     showToast("You can move only dishes you added to Trash.");
     return;
   }
-  if (!confirm(`Move "${dish.name}", all its photos, and all its reviews to Trash? Restore them together from Account menu → Trash. Nothing is permanently deleted.`)) return;
+  if (!(await confirmAction({
+    title: "Move dish to Trash",
+    message: `Move "${dish.name}", all its photos, and all its reviews to Trash? Restore them together from Account menu → Trash. Nothing is permanently deleted.`,
+    confirmLabel: "Move to Trash"
+  }))) return;
 
   if (canUseSupabase && !state.remoteReady) {
     showToast('Reconnect to Cloud before moving a dish to Trash.');
@@ -9738,7 +9814,11 @@ async function approvePending(email) {
 
 async function denyPending(email) {
   if (!isSuperuser()) return;
-  if (!confirm(`Deny access for ${email}? They can sign in again to request later.`)) return;
+  if (!(await confirmAction({
+    title: "Deny access",
+    message: `Deny access for ${email}? They can sign in again to request later.`,
+    confirmLabel: "Deny access"
+  }))) return;
 
   const { error } = await client.from("pending_approvals").delete().eq("email", email.toLowerCase());
 
@@ -9753,7 +9833,11 @@ async function denyPending(email) {
 
 async function revokeUser(email) {
   if (!isSuperuser()) return;
-  if (!confirm(`Remove edit access for ${email}?`)) return;
+  if (!(await confirmAction({
+    title: "Remove edit access",
+    message: `Remove edit access for ${email}?`,
+    confirmLabel: "Remove access"
+  }))) return;
 
   const { error } = await client.from("approved_users").delete().eq("email", email.toLowerCase());
 
@@ -10956,7 +11040,11 @@ els.discardQueuedPhotosButton?.addEventListener("click", async () => {
   const volatile = [...volatilePhotoQueue.values()].map((entry) => entry.pending).filter((item) => item.userId === userId && !discardable.some((saved) => saved.id === item.id));
   const count = discardable.length + volatile.length;
   if (!count) return;
-  if (!confirm(`Discard ${count} saved photo selection${count === 1 ? "" : "s"} from this device?`)) return;
+  if (!(await confirmAction({
+    title: "Discard saved photos",
+    message: `Discard ${count} saved photo selection${count === 1 ? "" : "s"} from this device?`,
+    confirmLabel: "Discard photos"
+  }))) return;
   await Promise.all(discardable.map((item) => photoQueueStore.remove(item.id)));
   for (const pending of volatile) volatilePhotoQueue.delete(pending.id);
   releasePhotoQueue(restaurantPhotoQueue);
@@ -11047,14 +11135,171 @@ bindSheetSwipe(document.querySelector("#photoContributionModal"), {
   onDismiss: () => document.querySelector("#photoContributionModal")?.close()
 });
 
+const placePhotoConfirmDialog = document.querySelector("#placePhotoConfirmModal");
+let placePhotoConfirmItems = [];
+let placePhotoConfirmRestaurantId = null;
+let placePhotoConfirmFromLibrary = false;
+let placePhotoConfirmOpener = null;
+let placePhotoConfirmBusy = false;
+
+function clearPlacePhotoConfirmItems() {
+  for (const item of placePhotoConfirmItems) {
+    if (item.url) URL.revokeObjectURL(item.url);
+  }
+  placePhotoConfirmItems = [];
+}
+
+function closePlacePhotoConfirm() {
+  if (placePhotoConfirmBusy) return;
+  const opener = placePhotoConfirmOpener;
+  placePhotoConfirmOpener = null;
+  placePhotoConfirmRestaurantId = null;
+  placePhotoConfirmFromLibrary = false;
+  clearPlacePhotoConfirmItems();
+  const preview = document.querySelector("#placePhotoConfirmPreview");
+  if (preview) preview.replaceChildren();
+  const status = document.querySelector("#placePhotoConfirmStatus");
+  if (status) status.textContent = "";
+  if (placePhotoConfirmDialog?.open) placePhotoConfirmDialog.close();
+  if (opener?.isConnected) afterDialogFocusRestore(() => opener.focus({ preventScroll: true }));
+}
+
+function renderPlacePhotoConfirmPreview() {
+  const preview = document.querySelector("#placePhotoConfirmPreview");
+  const submitBtn = document.querySelector("#submitPlacePhotoConfirm");
+  if (!preview) return;
+  preview.replaceChildren();
+  placePhotoConfirmItems.forEach((item, index) => {
+    const card = document.createElement("div");
+    card.className = "pending-photo-item";
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = item.file.name || `Selected photo ${index + 1}`;
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "pending-photo-remove";
+    removeBtn.setAttribute("aria-label", `Remove photo ${index + 1}`);
+    removeBtn.textContent = "×";
+    removeBtn.disabled = placePhotoConfirmBusy;
+    removeBtn.addEventListener("click", () => {
+      if (placePhotoConfirmBusy) return;
+      const [removed] = placePhotoConfirmItems.splice(index, 1);
+      if (removed?.url) URL.revokeObjectURL(removed.url);
+      renderPlacePhotoConfirmPreview();
+    });
+    card.append(img, removeBtn);
+    preview.append(card);
+  });
+  if (submitBtn) {
+    const n = placePhotoConfirmItems.length;
+    submitBtn.disabled = placePhotoConfirmBusy || n === 0;
+    submitBtn.textContent = placePhotoConfirmBusy
+      ? "Uploading…"
+      : n === 1 ? "Upload 1 photo" : n > 1 ? `Upload ${n} photos` : "Upload photos";
+  }
+}
+
+function openPlacePhotoConfirm(files, { restaurantId = null, fromLibrary = false, opener = document.activeElement } = {}) {
+  const validFiles = Array.from(files ?? []).filter(Boolean);
+  if (!validFiles.length || !placePhotoConfirmDialog) return;
+  const restaurant = restaurantId ? restaurantById(restaurantId) : currentRestaurant();
+  if (!restaurant) return;
+  clearPlacePhotoConfirmItems();
+  placePhotoConfirmRestaurantId = restaurant.id;
+  placePhotoConfirmFromLibrary = fromLibrary;
+  placePhotoConfirmOpener = opener instanceof HTMLElement ? opener : null;
+  placePhotoConfirmItems = validFiles.map((file) => ({ file, url: URL.createObjectURL(file) }));
+  const titleEl = document.querySelector("#placePhotoConfirmTitle");
+  const subtitleEl = document.querySelector("#placePhotoConfirmSubtitle");
+  const statusEl = document.querySelector("#placePhotoConfirmStatus");
+  if (titleEl) titleEl.textContent = `Photos for ${restaurant.name}`;
+  if (subtitleEl) subtitleEl.textContent = "Review your selection before uploading to the shared journal.";
+  if (statusEl) statusEl.textContent = "";
+  renderPlacePhotoConfirmPreview();
+  if (!placePhotoConfirmDialog.open) placePhotoConfirmDialog.showModal();
+}
+
+if (placePhotoConfirmDialog) {
+  bindBackdropDismiss(placePhotoConfirmDialog, () => closePlacePhotoConfirm());
+  bindSheetSwipe(placePhotoConfirmDialog, {
+    handleSelector: ".sheet-handle, .modal-header",
+    surfaceSelector: ".modal-card",
+    enabled: () => window.innerWidth <= 680 && !placePhotoConfirmBusy,
+    onDismiss: () => closePlacePhotoConfirm()
+  });
+  placePhotoConfirmDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePlacePhotoConfirm();
+  });
+  document.querySelector("#closePlacePhotoConfirm")?.addEventListener("click", () => closePlacePhotoConfirm());
+  document.querySelector("#cancelPlacePhotoConfirm")?.addEventListener("click", () => closePlacePhotoConfirm());
+  document.querySelector("#placePhotoConfirmMoreInput")?.addEventListener("change", (event) => {
+    const more = Array.from(event.target.files ?? []).filter(Boolean);
+    event.target.value = "";
+    if (!more.length || placePhotoConfirmBusy) return;
+    placePhotoConfirmItems.push(...more.map((file) => ({ file, url: URL.createObjectURL(file) })));
+    renderPlacePhotoConfirmPreview();
+  });
+  document.querySelector("#placePhotoConfirmForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (placePhotoConfirmBusy || !placePhotoConfirmItems.length) return;
+    const filesToUpload = placePhotoConfirmItems.map((item) => item.file);
+    const targetId = placePhotoConfirmRestaurantId;
+    const fromLibrary = placePhotoConfirmFromLibrary;
+    placePhotoConfirmBusy = true;
+    renderPlacePhotoConfirmPreview();
+    const statusEl = document.querySelector("#placePhotoConfirmStatus");
+    if (statusEl) statusEl.textContent = `Uploading ${filesToUpload.length} photo${filesToUpload.length === 1 ? "" : "s"}…`;
+    try {
+      if (fromLibrary && photoLibrary.filter === "dish") {
+        photoLibrary.filter = "all";
+        const view = detailSectionState();
+        if (view) view.filter = "all";
+      }
+      await addRestaurantPhotos(filesToUpload, targetId);
+      if (photoLibraryActive()) renderPhotoLibrary();
+      if (restaurantReviewsActive()) renderRestaurantReviewsSheet();
+      placePhotoConfirmBusy = false;
+      closePlacePhotoConfirm();
+    } catch (error) {
+      placePhotoConfirmBusy = false;
+      if (statusEl) statusEl.textContent = `Could not upload photos: ${error.message}`;
+      renderPlacePhotoConfirmPreview();
+    }
+  });
+}
+
 let pendingQuickCardPhotoRestaurantId = null;
-els.quickCardPhotoInput?.addEventListener("change", async (event) => {
+els.quickCardPhotoInput?.addEventListener("change", (event) => {
   const files = Array.from(event.target.files ?? []);
   event.target.value = "";
   const restaurantId = pendingQuickCardPhotoRestaurantId;
   pendingQuickCardPhotoRestaurantId = null;
   if (!files.length || !restaurantId) return;
-  await addRestaurantPhotos(files, restaurantId);
+  openPlacePhotoConfirm(files, { restaurantId, fromLibrary: false });
+});
+
+// Desktop keyboard shortcuts: "/" focuses search, "n" opens Add restaurant.
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.matches("input, textarea, select, [contenteditable]") || target.isContentEditable)) return;
+  if (document.querySelector("dialog[open], [popover]:popover-open")) return;
+  if (event.key === "/") {
+    if (!els.searchInput) return;
+    event.preventDefault();
+    if (state.mobileDetailOpen) closeMobileDetail({ restoreFocus: false });
+    if (state.panelView === "map") setPanelView("list");
+    els.searchInput.focus({ preventScroll: true });
+    els.searchInput.select();
+    return;
+  }
+  if ((event.key === "n" || event.key === "N") && window.innerWidth > 980 && !state.mobileDetailOpen) {
+    if (!els.quickAddButton || els.quickAddButton.hidden || els.quickAddButton.disabled) return;
+    if (canUseSupabase && !state.canEdit) return;
+    event.preventDefault();
+    els.quickAddButton.click();
+  }
 });
 
 bindVerdictPicker(els.dishVerdictPicker, els.dishVerdictInput, () => {
@@ -12631,14 +12876,11 @@ photoLibrary.dialog.addEventListener('click', (event) => {
   openLibraryViewer(restaurant, filterPhotoLibrary(restaurantPhotoLibrary(restaurant), photoLibrary.filter), key, () =>
     photoLibrary.body.querySelector(`[data-library-key="${CSS.escape(key)}"]`) ?? photoLibrary.dialog.querySelector('[aria-pressed="true"]'));
 });
-document.querySelector('#photoLibraryInput').addEventListener('change', async (event) => {
+document.querySelector('#photoLibraryInput').addEventListener('change', (event) => {
   const files = Array.from(event.target.files ?? []);
   event.target.value = '';
   if (!files.length) return;
-  if (photoLibrary.filter === 'dish') { photoLibrary.filter = 'all'; detailSectionState().filter = 'all'; }
-  await addRestaurantPhotos(files);
-  if (photoLibraryActive()) renderPhotoLibrary();
-  if (restaurantReviewsActive()) renderRestaurantReviewsSheet();
+  openPlacePhotoConfirm(files, { restaurantId: currentRestaurant()?.id ?? null, fromLibrary: true });
 });
 
 async function storedPhotoFile(photo) {

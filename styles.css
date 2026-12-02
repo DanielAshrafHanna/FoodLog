@@ -11214,6 +11214,8 @@ dialog.dish-review-modal .sheet-handle,
 dialog.dish-review-modal .modal-header,
 dialog.dish-photos-modal .sheet-handle,
 dialog.dish-photos-modal .modal-header,
+dialog.confirm-sheet .sheet-handle,
+dialog.confirm-sheet .modal-header,
 #dishReviewsSheet .dish-sheet-topbar,
 #dishReviewsSheet .dish-sheet-mini-header,
 .capture-choice-sheet > .sheet-handle,
@@ -13578,10 +13580,12 @@ html.dark-theme .dish-detail-carousel {
   height: 6px;
   border-radius: 999px;
   background: rgb(255 255 255 / 45%);
-  transition: width 180ms var(--ease-out), background-color 180ms var(--ease-out);
+  transform: scaleX(1);
+  transform-origin: center;
+  transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 .dish-photo-dot.is-active {
-  width: 16px;
+  transform: scaleX(2.4);
   background: #ffffff;
 }
 .dish-detail-carousel .dish-photo-pagination {
@@ -15802,8 +15806,9 @@ dialog.dish-photos-modal .sheet-handle {
   dialog.capture-modal::backdrop,
   dialog.restaurant-rating-modal::backdrop,
   dialog.dish-review-modal::backdrop,
-  dialog.dish-photos-modal::backdrop {
-    background: rgb(12 18 22 / 46%);
+  dialog.dish-photos-modal::backdrop,
+  dialog.confirm-sheet::backdrop {
+    background: var(--backdrop-scrim, rgb(12 18 22 / 46%));
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
   }
@@ -15815,10 +15820,13 @@ dialog.dish-photos-modal .sheet-handle {
   html #restaurantRatingModal,
   html #dishReviewModal,
   html #photoContributionModal,
+  html #placePhotoConfirmModal,
+  html #confirmDialog,
   dialog.capture-modal,
   dialog.restaurant-rating-modal,
   dialog.dish-review-modal,
-  dialog.dish-photos-modal {
+  dialog.dish-photos-modal,
+  dialog.confirm-sheet {
     position: fixed;
     inset: auto 0 0 0;
     top: auto;
@@ -15844,10 +15852,13 @@ dialog.dish-photos-modal .sheet-handle {
   html #restaurantRatingModal:not([open]),
   html #dishReviewModal:not([open]),
   html #photoContributionModal:not([open]),
+  html #placePhotoConfirmModal:not([open]),
+  html #confirmDialog:not([open]),
   dialog.capture-modal:not([open]),
   dialog.restaurant-rating-modal:not([open]),
   dialog.dish-review-modal:not([open]),
-  dialog.dish-photos-modal:not([open]) {
+  dialog.dish-photos-modal:not([open]),
+  dialog.confirm-sheet:not([open]) {
     transform: translateY(28px);
     opacity: 0;
   }
@@ -15856,10 +15867,13 @@ dialog.dish-photos-modal .sheet-handle {
   html #restaurantRatingModal[open],
   html #dishReviewModal[open],
   html #photoContributionModal[open],
+  html #placePhotoConfirmModal[open],
+  html #confirmDialog[open],
   dialog.capture-modal[open],
   dialog.restaurant-rating-modal[open],
   dialog.dish-review-modal[open],
-  dialog.dish-photos-modal[open] {
+  dialog.dish-photos-modal[open],
+  dialog.confirm-sheet[open] {
     transform: translateY(0);
     opacity: 1;
   }
@@ -15869,10 +15883,13 @@ dialog.dish-photos-modal .sheet-handle {
     html #restaurantRatingModal[open],
     html #dishReviewModal[open],
     html #photoContributionModal[open],
+    html #placePhotoConfirmModal[open],
+    html #confirmDialog[open],
     dialog.capture-modal[open],
     dialog.restaurant-rating-modal[open],
     dialog.dish-review-modal[open],
-    dialog.dish-photos-modal[open] {
+    dialog.dish-photos-modal[open],
+    dialog.confirm-sheet[open] {
       transform: translateY(28px);
       opacity: 0;
     }
@@ -15880,8 +15897,9 @@ dialog.dish-photos-modal .sheet-handle {
   dialog.capture-modal::backdrop,
   dialog.restaurant-rating-modal::backdrop,
   dialog.dish-review-modal::backdrop,
-  dialog.dish-photos-modal::backdrop {
-    background: rgb(12 18 22 / 48%);
+  dialog.dish-photos-modal::backdrop,
+  dialog.confirm-sheet::backdrop {
+    background: var(--backdrop-scrim, rgb(12 18 22 / 48%));
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.7);
@@ -15890,7 +15908,8 @@ dialog.dish-photos-modal .sheet-handle {
   dialog.capture-modal.is-swipe-closing,
   dialog.restaurant-rating-modal.is-swipe-closing,
   dialog.dish-review-modal.is-swipe-closing,
-  dialog.dish-photos-modal.is-swipe-closing {
+  dialog.dish-photos-modal.is-swipe-closing,
+  dialog.confirm-sheet.is-swipe-closing {
     transition-duration: 0s;
   }
   html #restaurantModal #restaurantForm,
@@ -16584,4 +16603,114 @@ html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .ca
 }
 html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo::after {
   inset: -6px -4px;
+}
+
+/* ==========================================================================
+   2026-12-02 Full Audit Closure: Confirm Sheet, Place Photo Preview,
+   12px Typography Floor & Semantic Overlay Tokens
+   ========================================================================== */
+
+:root {
+  --backdrop-scrim: rgb(12 18 22 / 46%);
+  --glass-overlay-bg: rgb(17 24 39 / 78%);
+  --glass-overlay-border: rgb(255 255 255 / 20%);
+  --glass-overlay-ink: #ffffff;
+}
+html.dark-theme {
+  --backdrop-scrim: rgb(0 0 0 / 62%);
+}
+
+/* Confirmation sheet & place photo preview confirmation modal */
+#confirmDialog .confirm-sheet-card,
+#placePhotoConfirmModal .modal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-radius: 24px;
+}
+@media (max-width: 680px) {
+  #confirmDialog .confirm-sheet-card,
+  #placePhotoConfirmModal .modal-card {
+    border-radius: 28px 28px 0 0;
+    padding: 8px 18px calc(20px + env(safe-area-inset-bottom));
+  }
+  html.dark-theme #confirmDialog .confirm-sheet-card,
+  html.dark-theme #placePhotoConfirmModal .modal-card {
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+}
+#confirmDialog #closeConfirmDialog,
+#placePhotoConfirmModal #closePlacePhotoConfirm {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--ink);
+}
+.confirm-dialog-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.confirm-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+.confirm-dialog-actions > button {
+  min-height: 46px;
+  padding: 0 18px;
+}
+@media (max-width: 480px) {
+  .confirm-dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .confirm-dialog-actions > button {
+    width: 100%;
+  }
+}
+.place-photo-confirm-more {
+  justify-content: flex-start;
+}
+.place-photo-confirm-more label {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* 12px minimum readable typography floor across badges, counts & micro-labels */
+.dish-verdict-badge,
+.dish-thumb-count,
+.restaurant-branch-pill,
+.rating-row-you,
+.mobile-dock-count,
+.dish-photo-caption,
+.rating-dist-label,
+.restaurant-visit-pill,
+.verdict-choice,
+html .top-search .filter-button .filter-badge:not(.is-unavailable) {
+  font-size: 12px;
+}
+
+/* Consolidated reduced-motion coverage for new dialogs & dot indicators */
+@media (prefers-reduced-motion: reduce) {
+  #confirmDialog,
+  #placePhotoConfirmModal,
+  #confirmDialog::backdrop,
+  #placePhotoConfirmModal::backdrop,
+  .dish-photo-dot {
+    transition-duration: 0s;
+    animation-duration: 0s;
+  }
 }

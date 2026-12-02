@@ -17,7 +17,7 @@ test('self-service likes preserve earlier names, reviews, photos and survive rel
   await page.reload();await openSheet(page);await expect(toggle).toHaveAttribute('aria-pressed','true');await toggle.click();await expect(toggle).toHaveAttribute('aria-pressed','false');expect((await saved(page)).likes.map(like=>like.userId)).toEqual(['friend-id','other-id']);
   await page.keyboard.press('Escape');
   await card(page).getByRole('button',{name:'More actions for Roasted carrots',exact:true}).click();await page.locator('#dishActionSheet').getByRole('button',{name:'Edit dish details',exact:true}).click();await expect(page.locator('#dishDetailsModal').getByRole('textbox')).toHaveCount(1);await page.keyboard.press('Escape');
-  await page.locator('#detailPanel .detail-primary-cta').click();await page.locator('#dishMoreDetails').getByRole('button',{name:/More details/}).click();await expect(page.locator('#dishModal').getByRole('textbox',{name:'Add a person'})).toHaveCount(0);await expect(page.locator('#dishModal')).not.toContainText('Who liked this?');
+  await page.locator('#detailFab').click();await page.locator('#dishMoreDetails').getByRole('button',{name:/More details/}).click();await expect(page.locator('#dishModal').getByRole('textbox',{name:'Add a person'})).toHaveCount(0);await expect(page.locator('#dishModal')).not.toContainText('Who liked this?');
 });
 test('people panel shows everyone, supports Escape and fits narrow layouts in both themes',async({page})=>{
   await page.setViewportSize({width:320,height:740});await page.reload();await expect(card(page)).toBeVisible();
@@ -44,7 +44,7 @@ test('a local storage failure does not pretend the new preference was saved',asy
   expect((await saved(page)).likes).toEqual(before.likes);
 });
 test('whole-dish Trash restores likes along with its reviews and earlier names',async({page})=>{
-  const before=await saved(page);page.on('dialog',dialog=>dialog.accept());await card(page).getByRole('button',{name:'More actions for Roasted carrots'}).click();await page.locator('#dishActionSheet').getByRole('button',{name:'Move dish to Trash'}).click();await expect(card(page)).toHaveCount(0);
+  const before=await saved(page);await card(page).getByRole('button',{name:'More actions for Roasted carrots'}).click();await page.locator('#dishActionSheet').getByRole('button',{name:'Move dish to Trash'}).click();await page.locator('#confirmDialogConfirm').click();await expect(card(page)).toHaveCount(0);
   const back=page.getByRole('button',{name:'Back to places',exact:true});if(await back.isVisible())await back.click();
   await page.getByRole('button',{name:'Open account menu'}).click();await page.getByRole('menuitem',{name:'Open Trash',exact:true}).click();await page.locator('#trashList').getByRole('button',{name:'Restore',exact:true}).click();
   await expect.poll(async()=> (await saved(page)).deletedAt??null).toBe(null);const after=await saved(page);expect(after.likes).toEqual(before.likes);expect(after.ratings).toEqual(before.ratings);expect(after.likedBy).toEqual(before.likedBy);
