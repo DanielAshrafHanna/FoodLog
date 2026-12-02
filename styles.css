@@ -77,7 +77,7 @@
   --rating-track: #ddd9ce;
 
   --hero-bg: linear-gradient(135deg, rgba(232, 237, 227, 0.95), rgba(255, 253, 248, 0.98) 52%, rgba(249, 236, 216, 0.88));
-  --body-pattern: repeating-linear-gradient(135deg, rgba(var(--forest-rgb), 0.025) 0 1px, transparent 1px 9px);
+  --body-pattern: none;
   --body-gradient: linear-gradient(180deg, var(--brand-cream) 0, #faf6ee 42%, #f9ecd8 100%);
   --body-glow-warm: rgba(243, 154, 31, 0.08);
   --card-gradient: linear-gradient(145deg, var(--panel-soft), var(--panel));
@@ -125,7 +125,7 @@
   --notes-text: var(--ink);
 
   --hero-bg: linear-gradient(135deg, #1c1e22, #131416);
-  --body-pattern: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 9px);
+  --body-pattern: none;
   --body-gradient: linear-gradient(180deg, #131416 0%, #0e0f11 100%);
   --body-glow-warm: rgba(243, 154, 31, 0.04);
   --card-gradient: linear-gradient(145deg, var(--panel-soft), var(--panel));
@@ -791,18 +791,12 @@ textarea:focus {
   min-height: 0;
   overflow: hidden;
   opacity: 0;
-  filter: blur(2px);
-  transition:
-    opacity var(--acc-collapse) var(--acc-ease),
-    filter var(--acc-collapse) var(--acc-ease);
+  transition: opacity var(--acc-collapse) var(--acc-ease);
 }
 
 .t-acc[data-open="true"] > .t-acc-panel > .t-acc-panel-inner {
   opacity: 1;
-  filter: blur(0);
-  transition:
-    opacity var(--acc-expand) var(--acc-ease),
-    filter var(--acc-expand) var(--acc-ease);
+  transition: opacity var(--acc-expand) var(--acc-ease);
 }
 
 .sync-label {
@@ -987,23 +981,18 @@ textarea:focus {
   font-weight: 650;
   box-shadow: var(--shadow-hover);
   opacity: 0;
-  filter: blur(var(--toast-blur));
   pointer-events: none;
-  will-change: transform, opacity, filter;
   transition:
     opacity var(--toast-close) var(--toast-ease),
-    transform var(--toast-close) var(--toast-ease),
-    filter var(--toast-close) var(--toast-ease);
+    transform var(--toast-close) var(--toast-ease);
 }
 
 .toast.is-open {
   opacity: 1;
   transform: translateX(-50%) translateY(0) scale(1);
-  filter: blur(0);
   transition:
     opacity var(--toast-open) var(--toast-ease),
-    transform var(--toast-open) var(--toast-ease),
-    filter var(--toast-open) var(--toast-ease);
+    transform var(--toast-open) var(--toast-ease);
 }
 
 .map-action {
@@ -1087,8 +1076,23 @@ textarea:focus {
   flex-shrink: 0;
 }
 
+.import-action {
+  position: relative;
+}
+
 .import-action input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.import-action:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .list-layout {
@@ -2469,10 +2473,6 @@ img.dish-photo {
   color: var(--ink);
 }
 
-.t-modal {
-  will-change: transform, opacity;
-}
-
 .t-modal[open] {
   transform: translateY(0);
   opacity: 1;
@@ -3268,9 +3268,8 @@ img.dish-photo {
     --shadow: 0 10px 24px rgba(36, 55, 47, 0.08);
   }
 
-  html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* No diagonal hatch on mobile — soft wash + flat cards read cleaner. */
@@ -5593,7 +5592,6 @@ textarea,
   transition:
     transform var(--dropdown-open-dur) var(--dropdown-ease),
     opacity var(--dropdown-open-dur) var(--dropdown-ease);
-  will-change: transform, opacity;
 }
 
 .t-dropdown[data-origin="top-right"] { transform-origin: top right; }
@@ -6514,6 +6512,11 @@ textarea,
   height: 1px;
   opacity: 0;
   pointer-events: none;
+}
+
+.photo-capture-actions label:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .photo-preview {
@@ -10649,7 +10652,7 @@ html.dark-theme .photo-library-filter button[aria-pressed="true"] { background: 
 .detail-reviews-view .sheet-body { grid-column: 1 / -1; grid-row: 2; max-height: none; overflow: visible; padding: 0; }
 .detail-reviews-view .sheet-actions { grid-column: 2; grid-row: 1; padding: 0; margin: 0; border: 0; }
 .detail-reviews-view .sheet-actions button { min-height: 44px; font-size: .875rem; }
-.detail-photos-view #photoLibrary { position: static; inset: auto; display: block; width: 100%; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.detail-photos-view #photoLibrary { position: static; inset: auto; display: block; width: 100%; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
 .detail-photos-view .photo-library-card { display: block; height: auto; }
 .detail-photos-view .photo-library-header { padding: 0 0 12px; }
 .detail-photos-view .photo-library-header h2 { font-size: 20px; }
@@ -11198,6 +11201,14 @@ html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
 }
 dialog.sheet .sheet-handle,
 dialog.sheet .sheet-header,
+dialog.capture-modal .sheet-handle,
+dialog.capture-modal .capture-header,
+dialog.restaurant-rating-modal .sheet-handle,
+dialog.restaurant-rating-modal .modal-header,
+dialog.dish-review-modal .sheet-handle,
+dialog.dish-review-modal .modal-header,
+dialog.dish-photos-modal .sheet-handle,
+dialog.dish-photos-modal .modal-header,
 #dishReviewsSheet .dish-sheet-topbar,
 #dishReviewsSheet .dish-sheet-mini-header,
 .capture-choice-sheet > .sheet-handle,
@@ -14019,17 +14030,20 @@ html.dark-theme .rating-dist-fill {
   cursor: pointer;
   transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
 }
-#dishReviewsSheet .review-filter-pill {
+#dishReviewsSheet .review-filter-pill:not(.is-active) {
   background: var(--panel-soft);
 }
-.review-filter-pill.is-active {
+.review-filter-pill.is-active,
+#dishReviewsSheet .review-filter-pill.is-active {
   background: var(--ink);
   color: var(--panel);
   border-color: transparent;
 }
-html.dark-theme .review-filter-pill.is-active {
+html.dark-theme .review-filter-pill.is-active,
+html.dark-theme #dishReviewsSheet .review-filter-pill.is-active {
   background: #eceae4;
   color: #16181d;
+  border-color: transparent;
 }
 .reviews-write-cta {
   display: inline-flex;
@@ -14420,7 +14434,7 @@ html.dark-theme .review-filter-pill.is-active {
   margin-left: 0;
   font-size: 0.8125rem;
   font-weight: 500;
-  opacity: 0.72;
+  color: inherit;
 }
 .detail-photos-view .photo-library-filter button[aria-pressed="true"] {
   border: 0;
@@ -14748,8 +14762,18 @@ html .list-header .playlist-bar-scroll {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+}
+html .list-header .playlist-bar-scroll[data-overflow-end] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+}
+html .list-header .playlist-bar-scroll[data-overflow-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px);
+}
+html .list-header .playlist-bar-scroll[data-overflow-start][data-overflow-end] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
 }
 html .list-header .playlist-manage-btn {
   order: 2;
@@ -15074,13 +15098,11 @@ html .restaurant-row .card-media-pill.card-media-visit {
   gap: 5px;
   min-height: 28px;
   padding: 0 10px;
-  border: 0;
+  border: 1px solid rgb(255 255 255 / 16%);
   border-radius: 999px;
-  background: rgb(17 24 39 / 66%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgb(17 24 39 / 78%);
   color: #ffffff;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -15095,17 +15117,16 @@ html .restaurant-row .card-media-pill.card-media-visit {
 .card-media-bookmark {
   pointer-events: auto;
   position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 999px;
-  background: rgb(17 24 39 / 58%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgb(17 24 39 / 76%);
   color: #ffffff;
   cursor: pointer;
   transition: transform 140ms var(--ease-spring), background-color 150ms var(--ease-out);
@@ -15955,4 +15976,600 @@ html[data-overlay-input="keyboard"] :is(
   dialog.dish-photos-modal
 ) {
   transition-duration: 0s;
+}
+
+/* ==========================================================================
+   2026-12-02 UX & Technical Audit Fixes (Phone-First Polish + WCAG 2.2 AA)
+   ========================================================================== */
+
+/* 1. Stretched-link restaurant card open button (eliminates nested-interactive) */
+.restaurant-row {
+  position: relative;
+}
+.restaurant-card-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.restaurant-card-open:focus-visible {
+  outline: none;
+}
+.restaurant-row:focus-visible,
+.restaurant-row:has(.restaurant-card-open:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Keep "active" selection tint strictly for Desktop split-view; phone cards stay uniform */
+@media (max-width: 980px) {
+  html .restaurant-list .restaurant-row.active {
+    background: var(--panel);
+    border-color: var(--line);
+    box-shadow: var(--card-shadow, none);
+  }
+  html.dark-theme .restaurant-list .restaurant-row.active {
+    background: var(--panel);
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* 2. Fix #detailFab bottom scroll clearance specificity & prevent .toast overlap */
+body.has-detail-fab .list-layout.mobile-detail-open .detail-panel,
+body.has-detail-fab .detail-panel {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+body.has-detail-fab .toast {
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+
+/* 3. Subtle bottom gradient fade behind floating phone dock so scrolling cards dissolve cleanly */
+@media (max-width: 980px) {
+  .mobile-floating-dock:not([hidden])::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(104px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 0%, color-mix(in oklab, var(--bg) 78%, transparent) 46%, transparent 100%);
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
+/* 4. Dedicated Saved empty state */
+.empty-state--saved {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.empty-state--saved .empty-state-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  margin-bottom: 4px;
+}
+.empty-state--saved h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.empty-state--saved p {
+  margin: 0 0 8px;
+  max-width: 28ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* 5. Consistent >= 44x44px mobile touch targets via hit-area expansion (WCAG 2.5.8 / Apple HIG) */
+.detail-good-to-know-more,
+.review-read-more,
+.detail-good-to-know-edit,
+.rating-clear,
+.detail-chips-row .inline-detail-action,
+.dishes-filter-pill,
+.review-filter-pill,
+.review-filter-reset,
+#dishReviewsSheet .dish-likes-facepile,
+.dish-detail-carousel .dish-photo-pagination button,
+html .list-header .playlist-chip,
+html .theme-choice {
+  position: relative;
+}
+.detail-good-to-know-more::after,
+.review-read-more::after {
+  content: "";
+  position: absolute;
+  inset: -14px -10px;
+}
+.detail-good-to-know-edit::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+.rating-clear {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.detail-chips-row .inline-detail-action::after,
+.dishes-filter-pill::after,
+.review-filter-pill::after,
+.review-filter-reset::after,
+#dishReviewsSheet .dish-likes-facepile::after,
+html .list-header .playlist-chip::after,
+html .theme-choice::after {
+  content: "";
+  position: absolute;
+  inset: -5px -2px;
+}
+.dish-detail-carousel .dish-photo-pagination button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+html #dishReviewsSheet .dish-sheet-circle-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.detail-hero .hero-photos-button::after {
+  inset: -6px -4px;
+}
+.card-quick-add-photo::after {
+  inset: -3px -4px -9px -4px;
+}
+@media (max-width: 980px) {
+  html .top-search .filter-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mobile-dock-tab {
+    min-height: 44px;
+  }
+  .visit-filter .visit-chip {
+    min-width: 44px;
+  }
+}
+
+/* 6. Narrow-phone (<=375px) .list-header-chips squeeze guard */
+@media (max-width: 375px) {
+  html .list-header-chips .visit-chip {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  html .list-header-chips .mobile-browse-meta {
+    gap: 6px;
+    min-width: 0;
+  }
+  html .list-header-chips .mobile-sort-trigger {
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+}
+
+/* 7. #filterSheet unified bottom-sheet chrome & clean full-width mobile footer */
+#filterSheet::backdrop {
+  background: rgb(12 18 22 / 46%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+@media (max-width: 680px) {
+  #filterSheet {
+    border-radius: 28px 28px 0 0;
+  }
+  #filterSheet > .sheet-card {
+    border-radius: 28px 28px 0 0;
+  }
+  html.dark-theme #filterSheet > .sheet-card {
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 430px) {
+  #filterSheet .sheet-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #filterSheet .sheet-footer > #clearFiltersButton,
+  #filterSheet .sheet-footer > #applyFiltersButton {
+    width: 100%;
+    flex: none;
+  }
+}
+@media (min-width: 431px) {
+  #filterSheet .sheet-footer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+/* 8. Unified circular close buttons, dark-mode elevated sheet surface & unclipped rating sheet footer */
+#filterSheet #closeFilterSheet,
+#restaurantRatingModal #closeRestaurantRatingModal,
+#dishReviewModal #closeDishReviewModal,
+#photoContributionModal #closePhotoContribution {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--ink);
+  position: relative;
+}
+@media (max-width: 680px) {
+  html.dark-theme #restaurantModal #restaurantForm,
+  html.dark-theme #dishModal #dishForm,
+  html.dark-theme dialog.capture-modal > .capture-card,
+  html.dark-theme dialog.capture-modal .capture-header,
+  html.dark-theme dialog.restaurant-rating-modal > .modal-card,
+  html.dark-theme dialog.dish-review-modal > .modal-card,
+  html.dark-theme dialog.dish-photos-modal > .modal-card {
+    background: var(--panel);
+  }
+  html.dark-theme #restaurantModal #restaurantForm,
+  html.dark-theme #dishModal #dishForm,
+  html.dark-theme dialog.capture-modal > .capture-card,
+  html.dark-theme dialog.restaurant-rating-modal > .modal-card,
+  html.dark-theme dialog.dish-review-modal > .modal-card,
+  html.dark-theme dialog.dish-photos-modal > .modal-card {
+    border-top: 1px solid var(--line);
+  }
+  html.dark-theme #restaurantForm .restaurant-location-fields {
+    background: #1f1e1c;
+    border: 1px solid var(--line);
+  }
+  dialog.restaurant-rating-modal > .modal-card,
+  dialog.dish-review-modal > .modal-card,
+  dialog.dish-photos-modal > .modal-card {
+    padding: 6px 20px calc(24px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  dialog.restaurant-rating-modal .dish-review-identity,
+  dialog.dish-review-modal .dish-review-identity {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  dialog.restaurant-rating-modal .star-input,
+  dialog.dish-review-modal .star-input {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  dialog.restaurant-rating-modal textarea,
+  dialog.dish-review-modal textarea {
+    min-height: 84px;
+  }
+  dialog.restaurant-rating-modal .dish-review-actions,
+  dialog.dish-review-modal .dish-review-actions {
+    padding-top: 12px;
+    gap: 8px;
+  }
+  dialog.capture-modal .capture-actions {
+    box-shadow: 0 -6px 16px -8px rgb(0 0 0 / 12%);
+  }
+  html.dark-theme dialog.capture-modal .capture-actions {
+    background: var(--panel);
+    box-shadow: 0 -8px 20px -8px rgb(0 0 0 / 45%);
+  }
+  /* Tighten Add restaurant Locations rhythm so Visit status is not 2px-clipped on 844px phones */
+  #restaurantForm .restaurant-location-fields {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  #restaurantForm .restaurant-location-actions {
+    padding-top: 8px;
+  }
+  /* Keep Add dish footer buttons cleanly on one line at 390px */
+  #dishForm .capture-actions--dish {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  #dishForm .capture-actions--dish > button {
+    font-size: 14px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+}
+
+/* 9. Account menu light-mode legibility & semantic heading reset on action sheets */
+html:not(.dark-theme) {
+  --menu-glass: rgb(255 255 255 / 92%);
+}
+h2.place-action-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.account-avatar svg {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-photo-dot,
+  .restaurant-location-chooser summary .location-chevron {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   2026-12-02 Senior UX Elevation (Above-the-Fold Rhythm, Desktop Polish & Craft)
+   ========================================================================== */
+
+/* 1. Geometric editorial numerals on counts & scores (replaces slashed Atkinson 0) */
+.playlist-chip-count,
+.detail-tab-count,
+.mobile-dock-count,
+.mobile-browse-count,
+.visit-chip-count,
+.rating-badge-value,
+.rating-summary-pill strong,
+.rating-pill-count,
+.rating-dist-count,
+.reviews-overview-number,
+.dish-thumb-count {
+  font-family: var(--font-display);
+}
+
+/* 2. Leaner Place Detail Hero + Inline Visit Pill (brings Dishes & Tabs above the fold) */
+html .detail-title .detail-hero,
+html .detail-title .detail-hero--placeholder {
+  height: clamp(212px, 56vw, 242px);
+  min-height: 204px;
+  max-height: 248px;
+}
+html .detail-title .detail-hero--placeholder .detail-hero-placeholder {
+  min-height: 204px;
+  padding: calc(40px + env(safe-area-inset-top)) 20px 36px;
+}
+@media (min-width: 981px) {
+  html .detail-title .detail-hero,
+  html .detail-title .detail-hero--placeholder {
+    height: clamp(220px, 19vw, 228px);
+    min-height: 220px;
+    max-height: 232px;
+  }
+  html .detail-title .detail-hero--placeholder .detail-hero-placeholder {
+    min-height: 220px;
+    padding: 24px 20px 34px;
+  }
+}
+html .detail-sheet .detail-meta-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+html .detail-sheet .detail-meta-row .visit-pill {
+  flex: none;
+}
+html .detail-sheet .detail-meta-row .detail-meta-line {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* 3. Dish Detail Sheet: 16:10 photo cap + sticky footer fade so friend reviews sit above the fold */
+@media (max-width: 680px) {
+  #dishReviewsSheet .dish-detail-carousel .dish-photo {
+    aspect-ratio: 16 / 10;
+    max-height: 215px;
+  }
+  #dishReviewsSheet .dish-reviews-body {
+    gap: 11px;
+    padding-bottom: 22px;
+  }
+  #dishReviewsSheet .dish-sheet-verdict-section {
+    margin-top: 6px;
+  }
+}
+#dishReviewsSheet #dishDetailFooter {
+  box-shadow: 0 -8px 20px -10px rgb(0 0 0 / 12%);
+}
+html.dark-theme #dishReviewsSheet #dishDetailFooter {
+  box-shadow: 0 -10px 24px -10px rgb(0 0 0 / 50%);
+}
+
+/* 4. Compact Editorial Review Summary Strip (for 3-4 friend ratings before 5-bar histogram) */
+.rating-snapshot-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.rating-snapshot-compact-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.rating-snapshot-compact-score .rating-pill-star {
+  color: var(--star-color);
+}
+html.dark-theme .rating-snapshot-compact {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+/* 5. Refined Calm Tonal Empty-State Cards (replaces wireframe dashed boxes) */
+html .detail-empty-card,
+html .empty-state--saved {
+  border: 1px solid var(--line);
+  border-style: solid;
+  background: var(--panel-soft);
+  border-radius: 18px;
+}
+html.dark-theme .detail-empty-card,
+html.dark-theme .empty-state--saved {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+/* 6. Compact Guest Strip & Quiet Guest Affordances (reclaims mobile & desktop viewport) */
+html .guest-access {
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+html .guest-access strong {
+  font-size: 14px;
+}
+html .guest-access p {
+  font-size: 12.5px;
+  margin-top: 1px;
+}
+@media (max-width: 980px) {
+  html .guest-access {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  html .guest-access-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  html .guest-access-actions .google-action {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+  html .guest-access-actions .secondary-action {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+}
+html .detail-guest-access {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+}
+html.dark-theme .detail-guest-access {
+  background: var(--panel);
+}
+html .detail-guest-access .google-action {
+  min-height: 44px;
+}
+html .detail-guest-access p {
+  margin: 0;
+  font-size: 12.5px;
+}
+#quickAddButton[data-requires-sign-in="true"] {
+  opacity: 0.68;
+  border-color: var(--line);
+  color: var(--muted);
+}
+#quickAddButton[data-requires-sign-in="true"]:hover {
+  opacity: 1;
+  color: var(--ink);
+}
+
+/* 7. Cleaner Desktop Split-View Chrome, Segmented Nav & Balanced List Cards */
+html .primary-nav .primary-nav-item.active {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+  border: 1px solid var(--line);
+}
+html.dark-theme .primary-nav .primary-nav-item.active {
+  background: var(--surface-pressed);
+  border-color: var(--line-strong);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+@media (min-width: 981px) {
+  html .list-header {
+    gap: 8px 14px;
+    margin-bottom: 12px;
+  }
+  html .list-header .filter-summary {
+    min-height: 30px;
+    padding-block: 0;
+  }
+  html .restaurant-row .restaurant-main {
+    padding: 16px 18px;
+    justify-content: center;
+  }
+}
+
+/* 8. Add Restaurant Mobile: Bring Visit status cleanly above the fold (zero 2px clip) */
+@media (max-width: 680px) {
+  #restaurantForm .capture-scroll {
+    gap: 12px;
+    padding-top: 8px;
+  }
+  #restaurantForm .capture-section--essential {
+    gap: 12px;
+  }
+  #restaurantForm .capture-two-column {
+    gap: 12px;
+  }
+  #restaurantForm .restaurant-location-fields {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  #restaurantForm #mapsHelp {
+    display: none;
+  }
+  #restaurantForm .restaurant-location-actions {
+    padding-top: 4px;
+    border-top: 0;
+  }
+  #restaurantForm .location-add {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+}
+
+/* 9. Imageless Card + Add Photo: symmetrical bottom-left pill leaving card center 100% clear to tap */
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .restaurant-ticket-placeholder {
+  padding: 0;
+  pointer-events: none;
+}
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo {
+  position: absolute;
+  left: 11px;
+  bottom: 11px;
+  margin: 0;
+  z-index: 2;
+}
+html .restaurant-row .restaurant-ticket-media.restaurant-ticket-media--empty .card-quick-add-photo::after {
+  inset: -6px -4px;
 }

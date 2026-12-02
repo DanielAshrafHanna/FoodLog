@@ -119,11 +119,11 @@ __MODULE_PRELOADS__
               <span class="account-trigger-chevron" aria-hidden="true"></span>
             </button>
             <div class="account-menu-panel" id="accountMenu" popover role="menu" aria-label="Account and app settings">
-              <div class="account-menu-heading">
+              <div class="account-menu-heading" role="presentation">
                 <span class="account-avatar account-avatar--large" id="accountMenuAvatar" aria-hidden="true">F</span>
                 <span><strong id="accountMenuIdentity">FoodLog journal</strong><small id="accountMenuStatus">Browsing</small></span>
               </div>
-              <div class="account-menu-items">
+              <div class="account-menu-items" role="none">
                 <button id="settingsButton" class="account-menu-item" type="button" role="menuitem" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsModal">
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"></path></svg>
                   <span><strong>Settings &amp; sync</strong></span>
@@ -134,8 +134,8 @@ __MODULE_PRELOADS__
                 </button>
               </div>
               <div class="account-menu-theme" role="group" aria-labelledby="accountThemeLabel">
-                <span class="account-menu-label" id="accountThemeLabel">Appearance</span>
-                <div class="theme-choice-group">
+                <span class="account-menu-label" id="accountThemeLabel" role="presentation">Appearance</span>
+                <div class="theme-choice-group" role="none">
                   <button class="theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="light">
                     <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
                     <span>Light</span>
@@ -150,7 +150,7 @@ __MODULE_PRELOADS__
                   </button>
                 </div>
               </div>
-              <div class="account-menu-items account-menu-items--secondary">
+              <div class="account-menu-items account-menu-items--secondary" role="none">
                 <button id="refreshLogButton" class="account-menu-item" type="button" role="menuitem" aria-label="Refresh log">
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"></path><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"></path></svg>
                   <span><strong>Refresh journal</strong><small id="refreshLogStatus"></small></span>
@@ -210,8 +210,8 @@ __MODULE_PRELOADS__
         </section>
 
         <div class="list-header">
+          <h2 class="visually-hidden">Your shared places</h2>
           <div class="browse-heading">
-            <h2 class="visually-hidden">Your shared places</h2>
             <div class="filter-bar" id="filterBar" role="group" aria-label="Quick filters">
               <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
                 <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
@@ -234,7 +234,7 @@ __MODULE_PRELOADS__
               <button class="visit-chip" type="button" data-visit="been" aria-pressed="false"><span class="visit-chip-label">Visited</span><span class="visit-chip-count">–</span></button>
             </div>
             <div class="mobile-browse-meta" id="mobileBrowseMeta">
-              <span class="mobile-browse-count" id="mobileBrowseCount" aria-hidden="true"></span>
+              <span class="mobile-browse-count" id="mobileBrowseCount" aria-live="polite" aria-atomic="true"></span>
               <button class="mobile-sort-trigger" id="mobileSortButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu" aria-label="Sort: Recent">
                 <span id="mobileSortLabel">Recent</span>
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
@@ -556,7 +556,7 @@ __MODULE_PRELOADS__
             <button type="button" class="viewer-action viewer-action--danger" data-gallery-remove aria-label="Move to Trash" title="Move this photo to Trash" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Trash</span></button>
           </div>
           <div class="photo-viewer-confirm" data-gallery-confirm role="group" aria-labelledby="galleryConfirmText" hidden>
-            <p id="galleryConfirmText">Move this photo to Trash? You can restore it from Settings → Trash.</p>
+            <p id="galleryConfirmText">Move this photo to Trash? You can restore it from Account menu → Trash.</p>
             <div class="photo-viewer-confirm-actions">
               <button type="button" class="viewer-action" data-gallery-confirm-cancel>Keep photo</button>
               <button type="button" class="viewer-action viewer-action--danger viewer-action--solid" data-gallery-confirm-remove>Move to Trash</button>
@@ -715,7 +715,10 @@ __MODULE_PRELOADS__
                 </div>
               </section>
               <div class="lookup-field">
-                <label for="cuisineSelect"><span>Cuisine <span class="optional-label">(optional)</span></span></label>
+                <div class="restaurant-location-group-heading">
+                  <label for="cuisineSelect">Cuisine</label>
+                  <span class="field-help">Optional</span>
+                </div>
                 <div class="lookup-combobox">
                   <input id="cuisineSelect" name="cuisine" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cuisineOptions" aria-describedby="cuisineHelp cuisineMatchStatus" placeholder="Search cuisines" autocomplete="off" />
                   <ul class="lookup-options t-dropdown" id="cuisineOptions" role="listbox" aria-label="Existing cuisines" data-origin="top-left" hidden></ul>
@@ -754,7 +757,7 @@ __MODULE_PRELOADS__
                 <div class="rating-field">
                   <span class="field-label">Your rating <span class="optional-label">(optional)</span></span>
                   <div class="star-input">
-                    <div class="star-input-track" id="ratingStarsRow" role="slider" aria-label="Your rating" aria-valuemin="0" aria-valuemax="5" aria-valuetext="No rating" tabindex="0">
+                    <div class="star-input-track" id="ratingStarsRow" role="slider" aria-label="Your rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="No rating" tabindex="0">
                       <span class="stars stars--lg" aria-hidden="true">
                         <span class="stars-empty">★★★★★</span>
                         <span class="stars-fill"><span class="stars-glyph">★★★★★</span></span>
@@ -810,7 +813,7 @@ __MODULE_PRELOADS__
               <span>Restaurant description <span class="optional-label">(shared · optional)</span></span>
               <textarea id="notesInput" name="notes" rows="3" placeholder="Useful details for everyone: seating, reservations, or what this place offers…" aria-describedby="restaurantDescriptionHelp"></textarea>
             </label>
-            <p class="field-help" id="restaurantDescriptionHelp">Shown in About this place. Keep your personal opinion in Your review.</p>
+            <p class="field-help" id="restaurantDescriptionHelp">Shown in Good to know. Keep your personal opinion in Your review.</p>
           </section>
 
           <section class="capture-disclosure capture-danger t-acc" id="restaurantDangerDetails" data-open="false" hidden>
@@ -966,7 +969,7 @@ __MODULE_PRELOADS__
           <div class="rating-field">
             <span class="field-label">Your rating <span class="optional-label">(optional)</span></span>
             <div class="star-input">
-              <div class="star-input-track" id="dishRatingStarsRow" role="slider" aria-label="Your dish rating" aria-valuemin="0" aria-valuemax="5" aria-valuetext="No rating" tabindex="0">
+              <div class="star-input-track" id="dishRatingStarsRow" role="slider" aria-label="Your dish rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="No rating" tabindex="0">
                 <span class="stars stars--lg" aria-hidden="true">
                   <span class="stars-empty">★★★★★</span>
                   <span class="stars-fill"><span class="stars-glyph">★★★★★</span></span>
@@ -1077,7 +1080,7 @@ __MODULE_PRELOADS__
         <div class="rating-field">
           <span class="field-label">Your rating</span>
           <div class="star-input">
-            <div class="star-input-track" id="restaurantRatingStarsRow" role="slider" aria-label="Your restaurant rating" aria-valuemin="0" aria-valuemax="5" aria-valuetext="No rating" tabindex="0">
+            <div class="star-input-track" id="restaurantRatingStarsRow" role="slider" aria-label="Your restaurant rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="No rating" tabindex="0">
               <span class="stars stars--lg" aria-hidden="true">
                 <span class="stars-empty">★★★★★</span>
                 <span class="stars-fill"><span class="stars-glyph">★★★★★</span></span>
@@ -1131,7 +1134,7 @@ __MODULE_PRELOADS__
         <div class="rating-field">
           <span class="field-label">Your rating</span>
           <div class="star-input">
-            <div class="star-input-track" id="dishReviewStarsRow" role="slider" aria-label="Your review rating" aria-valuemin="0" aria-valuemax="5" aria-valuetext="No rating" tabindex="0">
+            <div class="star-input-track" id="dishReviewStarsRow" role="slider" aria-label="Your review rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="No rating" tabindex="0">
               <span class="stars stars--lg" aria-hidden="true">
                 <span class="stars-empty">★★★★★</span>
                 <span class="stars-fill"><span class="stars-glyph">★★★★★</span></span>
@@ -1203,7 +1206,7 @@ __MODULE_PRELOADS__
     <div class="choice-menu" id="filterChoiceMenu" popover="auto">
       <div class="choice-menu-search" data-choice-search-field hidden>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" data-choice-search autocomplete="off" spellcheck="false" />
+        <input type="search" data-choice-search aria-label="Filter options" autocomplete="off" spellcheck="false" />
       </div>
       <div class="choice-menu-list" role="menu" data-choice-list></div>
       <p class="choice-menu-empty" role="status" data-choice-empty hidden>No matches. Try another search.</p>
@@ -1212,7 +1215,7 @@ __MODULE_PRELOADS__
     <dialog class="sheet place-action-sheet" id="placeActionSheet" aria-label="Place actions">
       <div class="sheet-card place-action-card">
         <div class="sheet-handle" aria-hidden="true"></div>
-        <div class="sheet-header"><p class="place-action-title" id="placeActionTitle"></p><button class="icon-button ghost" id="closePlaceActionSheet" type="button" aria-label="Close place actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
+        <div class="sheet-header"><h2 class="place-action-title" id="placeActionTitle"></h2><button class="icon-button ghost" id="closePlaceActionSheet" type="button" aria-label="Close place actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <div class="place-action-quick">
           <button class="place-action-item place-action-tile" id="placeActionWantToGo" type="button" aria-label="Add to Bookmarks">
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
@@ -1257,7 +1260,7 @@ __MODULE_PRELOADS__
           <input type="hidden" id="dishDetailsVerdictInput" name="dishDetailsVerdict" value="" />
         </div>
         <div id="dishDetailsDuplicate" class="duplicate-warning" hidden><p id="dishDetailsDuplicateText"></p><label class="checkbox-label"><input id="dishDetailsSeparate" type="checkbox" />This is a separate dish</label></div>
-        <p class="field-help">Your reviews, photos, and likes stay as they are. Like a dish directly on its card.</p>
+        <p class="field-help">Your reviews, photos, and likes stay as they are. Open a dish to like it.</p>
         <div class="dish-focused-actions"><button class="primary-action" type="submit">Save details</button></div>
       </form>
     </dialog>
@@ -1271,7 +1274,7 @@ __MODULE_PRELOADS__
     <dialog class="sheet place-action-sheet dish-action-sheet" id="dishActionSheet" aria-labelledby="dishActionTitle" aria-describedby="dishActionDescription">
       <div class="sheet-card dish-action-card">
         <div class="sheet-handle" aria-hidden="true"></div>
-        <div class="sheet-header"><p class="place-action-title" id="dishActionTitle">Dish actions</p><button class="icon-button ghost" id="closeDishActionSheet" type="button" aria-label="Close dish actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
+        <div class="sheet-header"><h2 class="place-action-title" id="dishActionTitle">Dish actions</h2><button class="icon-button ghost" id="closeDishActionSheet" type="button" aria-label="Close dish actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <div class="place-action-list">
           <button class="place-action-item" id="dishActionEditDetails" type="button" aria-haspopup="dialog" aria-controls="dishDetailsModal">
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><span>Edit dish details</span>
@@ -1280,7 +1283,7 @@ __MODULE_PRELOADS__
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span>Move dish to Trash</span>
           </button>
         </div>
-        <p class="field-help" id="dishActionDescription">Includes all photos and reviews. Restore the whole dish from Settings → Trash.</p>
+        <p class="field-help" id="dishActionDescription">Includes all photos and reviews. Restore the whole dish from Account menu → Trash.</p>
       </div>
     </dialog>
 

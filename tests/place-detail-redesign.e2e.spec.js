@@ -413,10 +413,11 @@ for (const theme of ['light', 'dark']) {
     await page.keyboard.press('Escape');
     await expect(dishSheet).toBeHidden();
 
-    // Reviews tab (>= 3 ratings): histogram + filter pills, written first + compact star-only, single #detailFab CTA (no duplicate Edit/Write buttons)
+    // Reviews tab (3–4 ratings): compact summary strip + filter pills (5-bar histogram at >=5), written first + compact star-only, single #detailFab CTA
     await detail.locator('#detail-tab-reviews').click();
     await expect(page.locator('#restaurantReviewsOverview')).toBeVisible();
-    await expect(page.locator('#restaurantReviewsOverview .rating-dist-row')).toHaveCount(5);
+    await expect(page.locator('#restaurantReviewsOverview .rating-snapshot-compact')).toBeVisible();
+    await expect(page.locator('#restaurantReviewsOverview .review-filter-pill')).toHaveCount(4);
     await expect(page.locator('#restaurantReviewsWriteButton')).toBeHidden();
     await expect(page.locator('#restaurantReviewsBody [data-action="edit-my-restaurant-review"]')).toHaveCount(0);
     await expect(page.locator('#restaurantReviewsBody .reviews-star-only-nudge')).toHaveCount(0);
@@ -458,7 +459,7 @@ for (const theme of ['light', 'dark']) {
     // 2. Unvisited & Empty (Burro Blanco)
     await page.locator('.restaurant-row[data-id="burro"]').click();
     await expect(detail.locator('.detail-name-row h2')).toHaveText('Burro Blanco');
-    await expect(detail.locator('.visit-pill--want')).toContainText('Want to try');
+    await expect(detail.locator('.visit-pill--want')).toContainText('Not visited');
     await expect(detail.locator('.detail-primary-cta')).toHaveText('Log visit & rate');
     await expect(detail.locator('.detail-empty-card .dish-empty-cta')).toHaveText('+ Add first dish');
     await expect(detail.locator('.dishes-toolbar')).toHaveCount(0);
