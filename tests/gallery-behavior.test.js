@@ -115,33 +115,35 @@ it('adds the dish name to the caption when a photo carries one',()=>{
 it('updates dish context with each photo, renders authored text safely and closes old review sheets',()=>{
  const context={name:'<img src=x onerror=alert(1)>',average:'4.5',reviews:[{name:'<b>Sam</b>',score:'4.5',rating:4.5,notes:'Full review <script>alert(1)</script>'},{name:'Jo',score:'4',rating:4,notes:'Nice'}]};
  const {dialog,next}=setup({getContext:p=>p.id==='b'?context:null});
- const region=dialog.querySelector('[data-gallery-context]');
+ const trigger=dialog.querySelector('[data-gallery-open-reviews]');
+ const photoName=dialog.querySelector('[data-gallery-photo-name]');
  const sheet=dialog.querySelector('[data-gallery-reviews-sheet]');
- expect(region.hidden).toBe(true);
+ expect(trigger.hidden).toBe(true);
  next.click();
- expect(region.hidden).toBe(false);
- expect(region.querySelector('h3').textContent).toBe(context.name);
- expect(region.querySelector('img,script,b')).toBeNull();
- expect(region.querySelector('.gallery-review-author').textContent).toContain('<b>Sam</b>');
- region.querySelector('[data-gallery-open-reviews]').click();
+ expect(trigger.hidden).toBe(false);
+ expect(photoName.textContent).toBe(context.name);
+ expect(photoName.querySelector('img')).toBeNull();
+ trigger.click();
  expect(sheet.hidden).toBe(false);
+ expect(sheet.querySelector('.gallery-review-author').textContent).toContain('<b>Sam</b>');
  expect(sheet.querySelector('img,script,b')).toBeNull();
- next.click();expect(region.hidden).toBe(true);expect(region.children).toHaveLength(0);expect(sheet.hidden).toBe(true);
+ next.click();expect(trigger.hidden).toBe(true);expect(sheet.hidden).toBe(true);
  next.click();expect(sheet.hidden).toBe(true);
- dialog.onclose();expect(region.hidden).toBe(true);expect(sheet.hidden).toBe(true);
+ dialog.onclose();expect(trigger.hidden).toBe(true);expect(sheet.hidden).toBe(true);
 });
-it('shows score-only context without inventing review text or an empty disclosure',()=>{
- const {dialog}=setup({getContext:()=>({name:'Soup',average:'3',reviews:[{name:'Jo',score:'3',rating:3,notes:''}]})});
- const region=dialog.querySelector('[data-gallery-context]');
- expect(region.querySelector('.gallery-dish-score').getAttribute('aria-label')).toBe('3 out of 5, 1 rating');
- expect(region.querySelector('.gallery-dish-score').textContent).toContain('3');
- expect(region.querySelector('.gallery-dish-score').textContent).toContain('(1)');
- expect(region.querySelector('.gallery-review-prose,[data-gallery-open-reviews]')).toBeNull();
+it('shows score-only context with the author and no review prose',()=>{
+ const {dialog}=setup({getContext:()=>({name:'Soup',average:'3',reviews:[{name:'Jo',score:'3',notes:''}]})});
+ const trigger=dialog.querySelector('[data-gallery-open-reviews]');
+ expect(trigger.getAttribute('aria-label')).toBe('Reviews, 3 out of 5, 1 rating');
+ expect(trigger.querySelector('[data-gallery-review-score]').textContent).toBe('3 (1)');
+ trigger.click();
+ expect(dialog.querySelector('.gallery-reviews-list').textContent).toContain('Jo');
+ expect(dialog.querySelector('.gallery-review-prose')).toBeNull();
 });
 it('replaces dish context after photo removal with the surviving photo context',async()=>{
  const {dialog,remove,confirm}=setup({canRemove:()=>true,onRemove:vi.fn(),getContext:p=>({name:p.id,average:'4',reviews:[{name:'Sam',score:'4',notes:''}]})});
  remove.click();await confirm.onclick();
- expect(dialog.querySelector('#galleryDishTitle').textContent).toBe('b');
+ expect(dialog.querySelector('[data-gallery-photo-name]').textContent).toBe('b');
  expect(dialog.querySelector('[data-gallery-caption]').textContent).toContain('1 of 1');
 });
 

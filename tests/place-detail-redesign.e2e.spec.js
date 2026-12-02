@@ -457,8 +457,8 @@ for (const theme of ['light', 'dark']) {
     const photoFilterBox = await page.locator('#photoLibrary .photo-library-filter').boundingBox();
     const photoGridBox = await page.locator('#photoLibrary .photo-library-grid').boundingBox();
     expect(Math.abs(photoFilterBox.width - photoGridBox.width)).toBeLessThanOrEqual(2);
-    const photoFilterBtnHeights = await page.locator('#photoLibrary .photo-library-filter button').evaluateAll(btns => btns.map(b => b.getBoundingClientRect().height));
-    expect(photoFilterBtnHeights.every(h => h >= 44)).toBe(true);
+    const filterButtons = page.locator('#photoLibrary .photo-library-filter button');
+    await expect.poll(() => filterButtons.evaluateAll(buttons => Math.min(...buttons.map(button => button.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#photoLibrary .library-tile')).toHaveCount(3);
     await page.locator('#photoLibrary .library-tile').first().click();
     await expect(page.locator('#sharedGallery')).toBeVisible();

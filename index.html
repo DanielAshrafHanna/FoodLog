@@ -558,11 +558,20 @@ __MODULE_PRELOADS__
         </div>
         <div class="photo-viewer-footer">
           <div class="photo-viewer-filmstrip" data-gallery-filmstrip role="list" aria-label="Photo thumbnails" hidden></div>
-          <section class="gallery-dish-context" data-gallery-context tabindex="0" aria-labelledby="galleryDishTitle" hidden></section>
           <p data-gallery-error role="alert" hidden></p>
           <div class="photo-viewer-meta-row">
-            <p data-gallery-caption role="status" aria-live="polite"></p>
-            <div class="photo-viewer-navigation" data-gallery-navigation hidden></div>
+            <div class="photo-viewer-identity">
+              <p class="photo-viewer-photo-name" data-gallery-photo-name></p>
+              <p data-gallery-caption role="status"><span class="sr-only" data-gallery-caption-prefix></span><span data-gallery-credit></span></p>
+              <div class="photo-viewer-navigation" data-gallery-navigation hidden></div>
+            </div>
+            <button type="button" class="gallery-reviews-trigger" data-gallery-open-reviews aria-haspopup="dialog" aria-controls="galleryReviewsSheet" hidden>
+              <span class="gallery-reviews-trigger-copy">
+                <span>Reviews</span>
+                <span class="gallery-dish-score" aria-hidden="true"><span class="gallery-score-star">★</span> <span data-gallery-review-score></span></span>
+              </span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 14 6-6 6 6"/></svg>
+            </button>
           </div>
           <div class="photo-viewer-confirm" data-gallery-confirm role="group" aria-labelledby="galleryConfirmText" hidden>
             <p id="galleryConfirmText">Move this photo to Trash? You can restore it from Account menu → Trash.</p>
@@ -572,17 +581,18 @@ __MODULE_PRELOADS__
             </div>
           </div>
         </div>
-        <div class="gallery-reviews-sheet-backdrop" data-gallery-reviews-sheet role="dialog" aria-modal="true" aria-labelledby="galleryReviewsSheetTitle" hidden>
+        <div class="gallery-reviews-sheet-backdrop" id="galleryReviewsSheet" data-gallery-reviews-sheet role="dialog" aria-modal="true" aria-labelledby="galleryReviewsSheetTitle" hidden>
           <div class="gallery-reviews-sheet-card" data-gallery-reviews-card>
             <div class="sheet-handle" data-gallery-reviews-handle aria-hidden="true"></div>
             <div class="gallery-reviews-sheet-header">
               <div class="gallery-reviews-sheet-heading">
                 <h3 id="galleryReviewsSheetTitle"></h3>
                 <p class="gallery-reviews-sheet-subtitle" data-gallery-reviews-subtitle></p>
+                <span data-gallery-review-verdict hidden></span>
               </div>
               <button type="button" class="viewer-icon gallery-reviews-sheet-close" data-gallery-reviews-close aria-label="Close reviews" title="Close reviews"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
             </div>
-            <div class="gallery-reviews-sheet-body" data-gallery-reviews-body></div>
+            <div class="gallery-reviews-sheet-body" data-gallery-reviews-body role="region" aria-label="Dish reviews" tabindex="0"></div>
           </div>
         </div>
       </div>

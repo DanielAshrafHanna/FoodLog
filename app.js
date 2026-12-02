@@ -12765,7 +12765,7 @@ els.detailPanel.addEventListener('click', event => {
 
 function openLibraryViewer(restaurant, entries, startKey, focusTarget) {
   if (!entries.length) return;
-  const photos = entries.map((entry) => ({ ...entry.photo, id: entry.key, galleryLabel: entry.kind === 'dish' ? entry.dishName : '', entry }));
+  const photos = entries.map((entry) => ({ ...entry.photo, id: entry.key, galleryLabel: entry.kind === 'dish' ? entry.dishName : 'Place photo', entry }));
   mountGallery({
     dialog: document.querySelector('#sharedGallery'),
     photos,
