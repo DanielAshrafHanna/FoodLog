@@ -42,6 +42,7 @@ test('phone return preserves filters, list position, focus and records while kee
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('body')).toHaveClass(/has-mobile-create/);
   await page.locator('#searchInput').fill('Table'); await page.locator('#searchInput').blur();
+  await expect(page.getByRole('button', { name: 'Remove search Table', exact: true })).toBeVisible();
   const before = await page.evaluate(() => localStorage.getItem('plate-log-data-v1'));
   const last = page.locator('.restaurant-row').last(); await last.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
@@ -51,11 +52,19 @@ test('phone return preserves filters, list position, focus and records while kee
   const scrollBefore = await page.evaluate(() => window.scrollY);
   await last.click(); await expect(page.locator('body')).toHaveClass(/mobile-detail-view/);
   await expect(page.locator('#dockAddButton')).toBeHidden();
+  expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrollBefore, 0);
   await page.getByRole('button', { name: 'Back to places', exact: true }).click();
   await expect(last).toBeFocused(); await expect(page.locator('#dockAddButton')).toBeVisible();
   await expect(page.locator('#searchInput')).toHaveValue('Table');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scrollBefore, 0);
   expect(await page.evaluate(() => localStorage.getItem('plate-log-data-v1'))).toBe(before);
+
+  await last.click();
+  await expect(page.locator('body')).toHaveClass(/mobile-detail-view/);
+  await page.keyboard.press('/');
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await expect(page.locator('#searchInput')).toBeFocused();
+  await expect(page.locator('#searchInput')).toHaveValue('Table');
 });
 
 test('Map preference remains usable across phone and desktop sizes and deep links', async ({ page }) => {

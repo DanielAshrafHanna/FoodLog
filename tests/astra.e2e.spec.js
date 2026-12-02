@@ -67,9 +67,9 @@ test('keeps rating and dish actions on the restaurant instead of a recap', async
   const detail = page.locator('#detailPanel');
   const maps = detail.getByRole('link', { name: 'Open in Maps', exact: true });
   await expect(maps).toBeVisible();
-  await expect(detail.getByRole('button', { name: 'Add dish', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add dish', exact: true })).toBeVisible();
   await detail.locator('#detail-tab-reviews').click();
-  await expect(detail.locator('#restaurantReviewsSheet').getByRole('button', { name: 'Write a review', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Write review', exact: true })).toBeVisible();
 
   await detail.getByRole('button', { name: 'More', exact: true }).click();
   const actions = page.getByRole('dialog', { name: 'Place actions' });
@@ -79,7 +79,7 @@ test('keeps rating and dish actions on the restaurant instead of a recap', async
 
 test('opens the existing guided dish form directly from its restaurant', async ({ page }) => {
   await page.locator('.restaurant-row').first().click();
-  await page.locator('#detailPanel').getByRole('button', { name: 'Add dish', exact: true }).click();
+  await page.getByRole('button', { name: 'Add dish', exact: true }).click();
 
   const dialog = page.locator('#dishModal');
   await expect(dialog).toBeVisible();
@@ -147,16 +147,6 @@ test('quickly adds missing location and cuisine without opening the restaurant e
 
 test('quick metadata cancel and failed save preserve the restaurant and allow retry', async ({page}) => {
   await useAnchoredChoices(page);
-  await page.route('**/app.js*', async route => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const start = 'async function saveQuickRestaurantField(restaurant, field, value) {';
-    expect(source).toContain(start);
-    await route.fulfill({response,body:source.replace(start, `${start}
-      window.__quickSaveAttempts = (window.__quickSaveAttempts || 0) + 1;
-      if (window.__quickSaveAttempts === 1) { await new Promise(resolve => setTimeout(resolve, 100)); throw new Error('Temporary save failure. Try again.'); }
-    `)});
-  });
   await prepareMissingRestaurantDetails(page);
   await page.getByRole('button',{name:'+ Add location',exact:true}).click();
   const dialog = page.locator('#quickMetadataModal');
@@ -170,8 +160,18 @@ test('quick metadata cancel and failed save preserve the restaurant and allow re
   await dialog.getByLabel('Location',{exact:true}).fill('Garden City');
   await dialog.getByRole('option',{name:/Add “Garden City” New location/}).click();
   await dialog.getByRole('button',{name:'Create new location',exact:true}).click();
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    window.__quickSaveAttempts = 0;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key === 'plate-log-data-v1' && ++window.__quickSaveAttempts === 1) {
+        throw new DOMException('Fixture storage limit', 'QuotaExceededError');
+      }
+      return setItem.call(this, key, value);
+    };
+  });
   await dialog.locator('form').evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
-  await expect(dialog.locator('.form-status')).toContainText('Temporary save failure');
+  await expect(dialog.locator('.form-status')).toContainText('This device could not save the change');
   expect(await page.evaluate(() => window.__quickSaveAttempts)).toBe(1);
   await expect(dialog.getByLabel('Location',{exact:true})).toHaveValue('Garden City');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1'))[0].location)).toBe('');

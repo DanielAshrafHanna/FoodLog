@@ -128,7 +128,7 @@ test('playlist and Bookmarks remain independent, and Show all retains the chosen
 });
 
 
-test('pending order, recovery and removable filters share the strip without moving results', async ({ page }) => {
+test('pending order and filter recovery are keyboard reachable without moving results', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const fixture = [...rows, { ...rows[1], id: 'place-C', cuisine: 'Italian', dishes: [] }];
   await bootRemote(page, '/?cuisine=Egyptian', { count: 2, fixture });
@@ -138,14 +138,15 @@ test('pending order, recovery and removable filters share the strip without movi
   await expect(update).toBeEnabled();
   const recovery = page.locator('#playlistShowAllButton');
   await expect(recovery).toBeEnabled();
-  expect((await page.locator('#restaurantList').boundingBox()).y).toBeLessThanOrEqual(before.y);
-  await recovery.focus();
-  for (const action of [recovery, update, page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true })]) {
+  expect((await page.locator('#restaurantList').boundingBox()).y).toBe(before.y);
+  await update.focus();
+  const remove = page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true });
+  for (const [action, parent] of [[update, '.playlist-bar'], [recovery, '.browse-results'], [remove, '.browse-results']]) {
     await expect(action).toBeFocused();
     expect((await action.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect.poll(async () => {
       const box = await action.boundingBox();
-      const clip = await page.locator('.browse-results').boundingBox();
+      const clip = await page.locator(parent).boundingBox();
       return box.x >= clip.x - 1 && box.x + box.width <= clip.x + clip.width + 1;
     }).toBe(true);
     if (action === recovery || action === update) await page.keyboard.press('Tab');
@@ -153,7 +154,7 @@ test('pending order, recovery and removable filters share the strip without movi
   await update.focus(); await page.keyboard.press('Enter');
   await expect(update).toBeDisabled();
   await expect(page.locator('.restaurant-row').first()).toHaveAttribute('data-id', 'place-A');
-  await page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true }).focus();
+  await remove.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#appliedFilters button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open filters', exact: true })).toBeFocused();

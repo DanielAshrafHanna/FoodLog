@@ -861,9 +861,12 @@ test("chooses a main restaurant photo without removing gallery images", async ({
   expect(await tiles.evaluateAll(nodes => nodes.map(node => node.querySelectorAll('button').length))).toEqual([0, 0]);
   await page.locator('[data-action="library-photo"][data-library-key="place:photo-chosen"]').click();
   const gallery = page.locator("#sharedGallery");
+  await gallery.getByRole("button", { name: "Photo actions", exact: true }).click();
   await expect(gallery.getByRole("button", { name: "Move to Trash", exact: true })).toBeVisible();
   await gallery.getByRole("button", { name: "Set as main photo", exact: true }).click();
+  await gallery.getByRole("button", { name: "Photo actions", exact: true }).click();
   await expect(gallery.getByRole("button", { name: "Main photo", exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await gallery.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator("#detailPanel .library-tile.is-main .library-tile-badge")).toHaveText("Main photo");
   await expect(page.locator("#detailPanel .detail-hero img")).toHaveAttribute("src", chosenPhoto);

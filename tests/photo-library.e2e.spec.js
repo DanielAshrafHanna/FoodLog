@@ -144,6 +144,47 @@ test('Make it a dish keeps the main place photo in place', async ({ page }) => {
   expect(restaurant.photos.find(entry => entry.id === 'room-main').deletedAt).toBeFalsy();
 });
 
+test('a pending photo handoff stays with the editor that requested it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  let resumePhoto;
+  const photoGate = new Promise(resolve => { resumePhoto = resolve; });
+  const isPhotoFetch = request => request.url() === photo && request.resourceType() === 'fetch';
+  await page.route('**/fixture-salad.jpg', async route => {
+    if (!isPhotoFetch(route.request())) return route.fallback();
+    await photoGate;
+    return route.fulfill({ contentType: 'image/jpeg', body: photograph });
+  });
+  try {
+    await page.locator('#detailPanel .hero-photos-button').click();
+    await page.locator('#photoLibrary [data-library-key="place:room-menu"]').click();
+    await page.locator('#sharedGallery [data-gallery-more]').click();
+    await Promise.all([
+      page.waitForRequest(isPhotoFetch),
+      page.locator('#sharedGallery').getByRole('button', { name: 'Make it a dish', exact: true }).click()
+    ]);
+    await page.locator('#dishNameInput').fill('Pending transfer');
+    await page.locator('#saveDishButton').click();
+    await expect(page.locator('#dishModal')).toBeVisible();
+    expect((await stored(page)).dishes).not.toContainEqual(expect.objectContaining({ name: 'Pending transfer' }));
+
+    await page.locator('#closeDishModal').click();
+    await page.getByRole('button', { name: 'Back to places', exact: true }).click();
+    await page.locator('.restaurant-row[data-id=photo-none]').click();
+    await page.getByRole('button', { name: /Add first dish/ }).click();
+    await expect(page.locator('#dishModalEyebrow')).toHaveText('Next Kitchen');
+    const responseReceived = page.waitForResponse(response => isPhotoFetch(response.request()));
+    resumePhoto();
+    await (await responseReceived).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.locator('#photoPreview img')).toHaveCount(0);
+    await expect(page.locator('#dishDraftStatus')).toBeHidden();
+    expect((await stored(page)).photos.find(entry => entry.id === 'room-menu').deletedAt).toBeFalsy();
+  } finally {
+    resumePhoto();
+  }
+});
+
 test('an empty restaurant keeps the Photos view and Add photos', async ({ page }) => {
   await boot(page);
   if (test.info().project.use.isMobile) await page.getByRole('button', { name: 'Back to places' }).click();
@@ -275,6 +316,56 @@ async function openReviewedPhoto(page, theme = 'light') {
   await expect.poll(() => viewer.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished'))).toBe(true);
   return { tile, viewer, viewport, shell: viewer.locator('.photo-viewer-shell') };
 }
+
+test('viewer confirmation keeps photo geometry and leaves the safest action focused', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { viewer } = await openReviewedPhoto(page);
+  const measure = () => viewer.evaluate(element => ['.photo-viewer-stage', '.photo-viewer-filmstrip', '.photo-viewer-meta-row', '[data-gallery-next]']
+    .map(selector => element.querySelector(selector).getBoundingClientRect().toJSON()));
+  const initial = await measure();
+  await expect(viewer.getByRole('group', { name: 'Photo thumbnails' }).getByRole('button')).toHaveCount(4);
+  await viewer.getByRole('button', { name: 'Photo actions' }).click();
+  await viewer.getByRole('button', { name: 'Move to Trash', exact: true }).click();
+  const keep = viewer.getByRole('button', { name: 'Keep photo' });
+  await expect(keep).toBeFocused();
+  await expect(viewer.locator('.photo-viewer-stage')).toHaveJSProperty('inert', true);
+  expect(await measure()).toEqual(initial);
+  await keep.click();
+  await expect(viewer.getByRole('button', { name: 'Photo actions' })).toBeFocused();
+  expect(await measure()).toEqual(initial);
+});
+
+test('narrow review filters retain their visible buttons and return from editing to the photo tile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const data = structuredClone(records);
+  data[0].dishes[0].ratings = Array.from({ length: 5 }, (_, i) => ({
+    email: i ? `friend${i}@example.test` : 'you', name: `Reviewer ${i + 1}`, rating: i + 1,
+    notes: i % 2 ? '' : 'Fresh and well seasoned.'
+  }));
+  await boot(page, { data });
+  await page.locator('#detailPanel .hero-photos-button').click();
+  const tile = page.locator('#photoLibrary [data-library-key="dish:photo-dish:food-one"]');
+  await tile.click();
+  const viewer = page.locator('#sharedGallery');
+  await viewer.locator('[data-gallery-open-reviews]').click();
+  const sheet = viewer.locator('[data-gallery-reviews-sheet]');
+  const filters = sheet.locator('.gallery-reviews-filters');
+  const lowest = filters.getByRole('button', { name: 'Lowest' });
+  await lowest.scrollIntoViewIfNeeded();
+  const before = await filters.evaluate(element => ({ left: element.scrollLeft, max: element.scrollWidth - element.clientWidth }));
+  expect(before.max).toBeGreaterThan(0);
+  expect(before.left).toBeGreaterThan(0);
+  await lowest.click();
+  await expect(lowest).toHaveAttribute('aria-pressed', 'true');
+  await expect(lowest).toBeFocused();
+  expect(await filters.evaluate(element => element.scrollLeft)).toBeCloseTo(before.left, 0);
+  await expect(sheet.locator('.gallery-review-author').first()).toContainText('Reviewer 1');
+  await sheet.getByRole('button', { name: 'Edit yours' }).click();
+  await expect(viewer).toBeHidden();
+  await expect(page.locator('#dishReviewModal')).toBeVisible();
+  await page.locator('#closeDishReviewModal').click();
+  await expect(tile).toBeFocused();
+});
 
 const pointer = (viewport, type, y, id = 61, x = 180) => viewport.dispatchEvent(type, { pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y });
 const offset = shell => shell.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);

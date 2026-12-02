@@ -81,8 +81,8 @@ for (const theme of ['light', 'dark']) test(`${theme} hierarchy remains legible 
   await expect(detail.getByRole('button',{name:'More',exact:true})).toBeVisible();
   await expect(detail.locator('[data-section="photos"]')).toHaveText('Photos 0');
   await expect(detail.locator('#photoLibraryInput')).toHaveCount(1);
-  await expect(detail.locator('.detail-primary-cta')).toHaveClass(/primary-action/);
-  await expect(detail.getByRole('link',{name:'Open in Maps',exact:true})).toHaveClass(/secondary-action/);
+  await expect(page.getByRole('button',{name:'Add dish',exact:true})).toBeVisible();
+  await expect(detail.getByRole('link',{name:'Open in Maps',exact:true})).toHaveClass(/detail-maps-btn--full/);
   await detail.locator('.dish-card[data-dish-id="ux-dish"] [data-action="open-dish-reviews"]').click();
   await expect(page.locator('#dishReviewsSheet').getByRole('button',{name:'Rate dish',exact:true})).toBeVisible();
   await expect(page.locator('#dishReviewsSheet').getByRole('button',{name:'Add photos',exact:true})).toBeVisible();

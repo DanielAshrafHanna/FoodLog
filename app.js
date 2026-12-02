@@ -4,7 +4,7 @@ import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.j
 import { bindPageZoomLock } from './lib/page-zoom.js';
 import { afterOverlayExit, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
 import { bindSheetSwipe } from './lib/sheet-swipe.js';
-import { galleryPhotos, mountGallery, mountDishCarousels, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
+import { galleryPhotos, mountGallery, mountDishCarousels, syncDishCarouselPosition, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
 import { buildPhotoLibrary, filterPhotoLibrary, groupLibraryByDish, photoLibraryCounts } from './lib/photo-library.js';
 import {
   readPendingOperations,
@@ -455,6 +455,7 @@ const state = {
   restaurantFormPlaylists: [],
   restaurantBookmarkTouched: false,
   editingDishId: null,
+  dishEditorContext: null,
   sort: "recent",
   pendingPhoto: "",
   pendingPhotoFile: null,
@@ -521,6 +522,7 @@ let refreshAccessGeneration = 0;
 let realtimeChannel = null;
 let applyingHistory = false;
 let pendingPopstateNavigation = null;
+let historyClosingDetail = false;
 let lastPaintFingerprint = {};
 let browseSelectionChanged = false;
 let filterBar = null;
@@ -667,6 +669,7 @@ async function withSubmission(key, form, task) {
 const els = {
   restaurantList: document.querySelector("#restaurantList"),
   detailPanel: document.querySelector("#detailPanel"),
+  guestAccess: document.querySelector('#guestAccess'),
   quickAddButton: document.querySelector("#quickAddButton"),
   mobileFloatingDock: document.querySelector("#mobileFloatingDock"),
   mobileDockNav: document.querySelector("#mobileDockNav"),
@@ -906,6 +909,7 @@ const els = {
 };
 
 const initialUrlPlace = readPlaceFromUrl();
+let initialPlacePending = Boolean(canUseSupabase && initialUrlPlace);
 state.selectedId = initialUrlPlace ?? activeRecords(state.data)[0]?.id ?? null;
 state.mobileDetailOpen = Boolean(initialUrlPlace) && window.innerWidth <= 980;
 loadFilterPrefs();
@@ -1655,6 +1659,10 @@ function readPlaceFromUrl() {
   return id || null;
 }
 
+function waitingForLinkedPlace() {
+  return initialPlacePending && state.selectedId === initialUrlPlace && readPlaceFromUrl() === initialUrlPlace;
+}
+
 function browseUrl(snapshot = currentBrowseSnapshot()) {
   const includePlace = snapshot.mobileDetailOpen || window.innerWidth > 980;
   return writeBrowseQuery(window.location.href, browseQueryValues({
@@ -1700,11 +1708,16 @@ function preservedBrowseHistoryState() {
 }
 
 function writeBrowseHistory({ push = false } = {}) {
-  if (applyingHistory || hasOAuthParams()) return;
+  if (applyingHistory || historyClosingDetail || hasOAuthParams()) return;
   const snapshot = currentBrowseSnapshot();
-  const previous = window.history.state?.foodlog ? window.history.state : snapshotFromLocation();
+  const entry = window.history.state;
+  const previous = entry?.foodlog ? entry : snapshotFromLocation();
   const url = browseUrl(snapshot);
   const shouldPush = shouldPushBrowseSnapshot(previous, snapshot, { push });
+  if (snapshot.mobileDetailOpen && entry?.foodlog
+    && (shouldPush ? !entry.mobileDetailOpen : entry.openedFromBrowse)) {
+    snapshot.openedFromBrowse = true;
+  }
   window.history[shouldPush ? "pushState" : "replaceState"](snapshot, document.title, url);
 }
 
@@ -1717,12 +1730,39 @@ function updateBrowseUrl() {
   writeBrowseHistory({ push: false });
 }
 
-function applyBrowseSnapshot(snapshot, { transition = false, restoreFocus = true } = {}) {
+function closePlaceViewOverlays() {
+  const gallery = document.querySelector("#sharedGallery");
+  if (gallery.open) gallery.close("navigation");
+  if (els.dishReviewsSheet?.open) closeDishReviewsSheet({ restoreFocus: false });
+  if (els.dishActionSheet?.open) closeDishActionSheet({ restoreFocus: false });
+  if (els.placeActionSheet?.open) {
+    placeActionReturnFocus = null;
+    closePlaceActionSheet();
+  }
+  closeOwnReviewActions({ restoreFocus: false });
+  document.querySelector("#dishLikesPopover:popover-open")?.hidePopover();
+}
+
+function focusSelectedBrowseRow() {
+  els.restaurantList.querySelector(`[data-id="${CSS.escape(state.selectedId ?? "")}"]`)?.focus({ preventScroll: true });
+}
+
+function restoreBrowsePosition(focus) {
+  window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
+  focus?.();
+}
+
+function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelectedBrowseRow } = {}) {
   if (!snapshot) return;
   const resumingDetail = state.mobileDetailOpen && snapshot.mobileDetailOpen && isDetailSwipeSettling();
   detailNavigation.begin();
   clearDetailSwipeGesture();
   const wasMobileDetailOpen = state.mobileDetailOpen;
+  if ((wasMobileDetailOpen && !snapshot.mobileDetailOpen)
+    || (snapshot.selectedId && snapshot.selectedId !== state.selectedId)
+    || snapshot.activeSurface !== state.activeSurface) {
+    closePlaceViewOverlays();
+  }
   state.selectedId = snapshot.selectedId ?? state.selectedId;
   state.activeSurface = snapshot.activeSurface === "map" ? "map" : "places";
   state.panelView = state.activeSurface === "map" ? "map" : "list";
@@ -1734,7 +1774,6 @@ function applyBrowseSnapshot(snapshot, { transition = false, restoreFocus = true
   const openingMobileDetail = (!wasMobileDetailOpen || resumingDetail) && state.mobileDetailOpen && window.innerWidth <= 980;
   if (openingMobileDetail) queueDetailOpenAnimation({ fromCurrent: resumingDetail });
   const intent = detailNavigation.current();
-  applyingHistory = true;
   if (typeof snapshot.listScrollY === "number") mobileListScrollY = snapshot.listScrollY;
   document.querySelectorAll("[data-nav]").forEach((button) => {
     const active = button.dataset.nav === state.activeSurface;
@@ -1743,7 +1782,9 @@ function applyBrowseSnapshot(snapshot, { transition = false, restoreFocus = true
     else button.removeAttribute("aria-current");
   });
   void paintWithTransition(detailNavigation.guard(intent, () => {
-    render();
+    applyingHistory = true;
+    try { render(); }
+    finally { applyingHistory = false; }
     if (openingMobileDetail) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
@@ -1753,17 +1794,9 @@ function applyBrowseSnapshot(snapshot, { transition = false, restoreFocus = true
       }));
     } else if (!state.mobileDetailOpen) {
       if (resumePendingRestaurantOpen()) return;
-      requestAnimationFrame(detailNavigation.guard(intent, () => {
-        window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
-        if (!restoreFocus) return;
-        els.restaurantList
-          .querySelector(`[data-id="${CSS.escape(state.selectedId ?? "")}"]`)
-          ?.focus({ preventScroll: true });
-      }));
+      requestAnimationFrame(detailNavigation.guard(intent, () => restoreBrowsePosition(focus)));
     }
-  }), { transition: transition && !openingMobileDetail }).finally(() => {
-    if (detailNavigation.isCurrent(intent)) applyingHistory = false;
-  });
+  }), { transition: transition && !openingMobileDetail });
 }
 
 function getShareUrl(restaurantId) {
@@ -2115,6 +2148,7 @@ function compressImage(file, maxDimension = ORIGINAL_MAX_DIMENSION, quality = OR
 }
 
 function currentRestaurant() {
+  if (waitingForLinkedPlace()) return restaurantById(state.selectedId);
   if (!(isDetailSelectionPinned() && restaurantById(state.selectedId)) && isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) return null;
   return restaurantById(state.selectedId) ?? activeRecords(state.data)[0] ?? null;
 }
@@ -2498,23 +2532,61 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
   navigator.vibrate?.(12);
 }
 
-// Place, dish and review menus open beside the control that opened them at every width.
+// Each opening owns its viewport listeners and any queued placement work.
+const anchoredMenuPositioning = new WeakMap();
+
 function openAnchoredMenuDialog(dialog, opener, maxWidth) {
   if (!dialog) return;
-  const width = Math.min(maxWidth, window.innerWidth - 24);
-  const anchorElement = opener instanceof Element && opener.isConnected && opener !== document.body ? opener : null;
+  anchoredMenuPositioning.get(dialog)?.abort();
+  const positioning = new AbortController();
+  const { signal } = positioning;
+  anchoredMenuPositioning.set(dialog, positioning);
+  let frame = 0;
+  signal.addEventListener("abort", () => cancelAnimationFrame(frame), { once: true });
+
   const place = () => {
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    const height = dialog.open ? dialog.getBoundingClientRect().height : 280;
-    const anchor = anchorElement?.getBoundingClientRect()
-      ?? { left: viewportWidth / 2, right: viewportWidth / 2 + width / 2, top: viewportHeight / 2 - height / 2, bottom: viewportHeight / 2 - height / 2 };
-    const { left, top, placement } = anchorPosition({ anchor, width, height, viewportWidth, viewportHeight });
-    dialog.style.setProperty("--place-menu-width", `${Math.round(width)}px`);
+    const viewport = window.visualViewport;
+    const viewportWidth = viewport?.width ?? window.innerWidth;
+    const viewportHeight = viewport?.height ?? window.innerHeight;
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const width = Math.max(0, Math.floor(Math.min(maxWidth, viewportWidth - 24)));
+    const maxHeight = Math.max(0, Math.floor(viewportHeight - 24));
+    dialog.style.setProperty("--place-menu-width", `${width}px`);
+    dialog.style.setProperty("--place-menu-max-height", `${maxHeight}px`);
+    // Entry motion can scale the dialog; measure its settled layout size.
+    const height = dialog.open ? dialog.offsetHeight : Math.min(280, maxHeight);
+    const anchor = opener instanceof Element && opener !== document.body && opener.isConnected && opener.getClientRects().length
+      ? opener.getBoundingClientRect()
+      : null;
+    const { left, top, placement } = anchor
+      ? anchorPosition({ anchor, width, height, viewportWidth, viewportHeight, viewportLeft, viewportTop })
+      : {
+          left: Math.round(viewportLeft + (viewportWidth - width) / 2),
+          top: Math.round(viewportTop + (viewportHeight - height) / 2),
+          placement: "below"
+        };
     dialog.style.setProperty("--place-menu-left", `${left}px`);
     dialog.style.setProperty("--place-menu-top", `${top}px`);
     dialog.dataset.placement = placement;
   };
+  const schedule = () => {
+    if (frame || !dialog.open) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (dialog.open) place();
+    });
+  };
+  window.addEventListener("resize", schedule, { signal });
+  window.visualViewport?.addEventListener("resize", schedule, { signal });
+  window.visualViewport?.addEventListener("scroll", schedule, { signal });
+  dialog.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "closed") positioning.abort();
+  }, { signal });
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) positioning.abort();
+  }, { signal });
+
   place();
   if (!dialog.open) dialog.showModal();
   place();
@@ -2563,8 +2635,8 @@ function moveCancelsRestaurantLongPress(event) {
   return Math.hypot(dx, dy) > RESTAURANT_LONG_PRESS_MOVE_PX;
 }
 
-function dishById(dishId) {
-  return activeRecords(currentRestaurant()?.dishes ?? []).find((item) => item.id === dishId) ?? null;
+function dishById(dishId, restaurant = currentRestaurant()) {
+  return activeRecords(restaurant?.dishes ?? []).find((item) => item.id === dishId) ?? null;
 }
 
 function liveDishControl(dishId, action, fallback = null) {
@@ -2754,7 +2826,7 @@ function syncDishSheetScrollState() {
   const mini = els.dishSheetMiniHeader;
   const miniClose = els.closeDishMiniHeader;
   const topActions = card?.querySelector(".dish-sheet-header-actions");
-  if (!card || !body) return;
+  if (!els.dishReviewsSheet?.open || !card || !body) return;
   const top = body.scrollTop;
   const scrolled = top > 220;
   // Growing the sheet can clamp scrollTop below the expansion threshold.
@@ -2778,23 +2850,26 @@ function syncDishSheetScrollState() {
 }
 
 function closeDishReviewsSheet({restoreFocus = true} = {}) {
+  if (!els.dishReviewsSheet?.open) return;
   const dishId = dishReviewsDishId;
   const target = dishReviewsReturnFocus;
   dishReviewsDishId = null;
   dishReviewsReturnFocus = null;
-  els.dishReviewsCard?.classList.remove("is-dish-sheet-scrolled", "is-dish-sheet-expanded");
-  els.dishSheetMiniHeader?.classList.remove("is-visible");
-  els.dishSheetMiniHeader?.setAttribute("aria-hidden", "true");
-  if (els.closeDishMiniHeader) els.closeDishMiniHeader.tabIndex = -1;
-  const topActions = els.dishReviewsCard?.querySelector(".dish-sheet-header-actions");
-  if (topActions) {
-    topActions.inert = false;
-    topActions.setAttribute("aria-hidden", "false");
-  }
-  els.dishReviewsSheet?.close();
+  els.dishReviewsSheet.close();
+  afterOverlayExit(els.dishReviewsSheet, () => {
+    els.dishReviewsCard?.classList.remove("is-dish-sheet-scrolled", "is-dish-sheet-expanded");
+    els.dishSheetMiniHeader?.classList.remove("is-visible");
+    els.dishSheetMiniHeader?.setAttribute("aria-hidden", "true");
+    if (els.closeDishMiniHeader) els.closeDishMiniHeader.tabIndex = -1;
+    const topActions = els.dishReviewsCard?.querySelector(".dish-sheet-header-actions");
+    if (topActions) {
+      topActions.inert = false;
+      topActions.setAttribute("aria-hidden", "false");
+    }
+  });
   if (!restoreFocus) return;
   afterDialogFocusRestore(() => {
-    liveDishControl(dishId, "open-dish-reviews", target)?.focus({ preventScroll: true });
+    if (!els.dishReviewsSheet.open) liveDishControl(dishId, "open-dish-reviews", target)?.focus({ preventScroll: true });
   });
 }
 
@@ -2810,13 +2885,27 @@ function dishPhotoContributorName(photo) {
 
 function restoreDishDetailPhotoPosition(dishId) {
   const track = els.dishReviewsBody?.querySelector(".dish-photo-track");
-  if (!track || track.clientWidth <= 0) return;
+  const width = track?.clientWidth ?? 0;
+  if (!width) return;
   const saved = dishPhotoPositions.get(dishId) ?? 0;
   const index = Math.max(0, Math.min(track.children.length - 1, saved));
-  if (index > 0) {
-    track.scrollLeft = index * track.clientWidth;
-    track.dispatchEvent(new Event("scroll"));
+  if (Math.abs(track.scrollLeft - index * width) > 1) track.scrollLeft = index * width;
+  syncDishCarouselPosition(track, index);
+  syncDishDetailPhotoMeta(track, index);
+}
+
+function syncDishDetailPhotoMeta(track, index) {
+  if (!dishReviewsDishId) return;
+  dishPhotoPositions.set(dishReviewsDishId, index);
+  const carousel = track.closest(".dish-detail-carousel");
+  const chip = carousel?.querySelector("[data-dish-photo-chip]");
+  const contributor = track.children[index]?.dataset.photoContributor ?? "";
+  if (chip) {
+    const caption = contributor ? `Photo · ${contributor}` : "";
+    if (chip.textContent !== caption) chip.textContent = caption;
+    chip.hidden = !contributor;
   }
+  carousel?.querySelectorAll(".dish-photo-dot").forEach((dot, i) => dot.classList.toggle("is-active", i === index));
 }
 
 function renderDishDetailSheet(dish) {
@@ -2850,17 +2939,14 @@ function renderDishDetailSheet(dish) {
     els.dishDetailMoreButton.setAttribute("aria-label", `More actions for ${dish.name}`);
   }
 
-  const savedPhotoIndex = Math.max(0, Math.min(photos.length - 1, dishPhotoPositions.get(dish.id) ?? 0));
-  const initialContributor = hasPhotos ? dishPhotoContributorName(photos[savedPhotoIndex] ?? photos[0]) : "";
-
   const photoCarousel = hasPhotos
     ? `<div class="dish-carousel dish-detail-carousel" role="group" aria-label="${escapeHtml(dish.name)} photos">
         <div class="dish-photo-track">${photos.map((photo, index) => {
           const contributor = dishPhotoContributorName(photo);
           return `<button class="dish-gallery-cover" type="button" data-sheet-swipe data-action="dish-gallery" data-dish-id="${dish.id}" data-photo-id="${escapeHtml(photo.id)}" data-photo-contributor="${escapeHtml(contributor)}" aria-label="View photo ${index + 1} of ${photos.length} of ${escapeHtml(dish.name)}"><img class="dish-photo" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}"${photoSrcSet(photo) ? ` srcset="${escapeHtml(photoSrcSet(photo))}" sizes="(max-width: 980px) calc(100vw - 32px), 520px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="640" height="480" /></button>`;
         }).join("")}</div>
-        <span class="dish-photo-contributor-chip" data-dish-photo-chip${initialContributor ? "" : " hidden"}>${initialContributor ? `Photo · ${escapeHtml(initialContributor)}` : ""}</span>
-        ${photos.length > 1 ? `<div class="dish-photo-dots" aria-hidden="true">${photos.map((_, idx) => `<span class="dish-photo-dot${idx === savedPhotoIndex ? " is-active" : ""}"></span>`).join("")}</div>
+        <span class="dish-photo-contributor-chip" data-dish-photo-chip hidden></span>
+        ${photos.length > 1 ? `<div class="dish-photo-dots" aria-hidden="true">${photos.map(() => '<span class="dish-photo-dot"></span>').join("")}</div>
         <div class="dish-photo-pagination"><button type="button" data-action="dish-photo-prev" aria-label="Previous dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-photo-position>1 / ${photos.length}</span><button type="button" data-action="dish-photo-next" aria-label="Next dish photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>` : ""}
       </div>`
     : "";
@@ -2890,14 +2976,16 @@ function renderDishDetailSheet(dish) {
   });
   const likesMarkup = renderDishLikes(dish);
   const reviewsMarkup = renderDishRatingsFullList(dish);
-  const previousTrack = els.dishReviewsBody?.querySelector(".dish-photo-track");
-  if (previousTrack && previousTrack.clientWidth > 0 && dishReviewsDishId === dish.id) {
-    dishPhotoPositions.set(dish.id, Math.round(previousTrack.scrollLeft / previousTrack.clientWidth));
-  }
-
-  if (els.dishReviewsBody) {
-    const prevScroll = dishReviewsDishId === dish.id ? els.dishReviewsBody.scrollTop : 0;
-    els.dishReviewsBody.innerHTML = `
+  const body = els.dishReviewsBody;
+  if (body) {
+    const sameDish = body.dataset.renderedDishId === dish.id;
+    const previousTrack = body.querySelector(".dish-photo-track");
+    const width = sameDish ? previousTrack?.clientWidth ?? 0 : 0;
+    if (width) dishPhotoPositions.set(dish.id, Math.round(previousTrack.scrollLeft / width));
+    const prevScroll = sameDish ? body.scrollTop : 0;
+    const active = sameDish && body.contains(document.activeElement) ? document.activeElement : null;
+    body.dataset.renderedDishId = dish.id;
+    reconcileDetailMarkup(body, `
       ${photoCarousel}
       <div class="dish-sheet-identity">
         <div class="dish-sheet-title-row">
@@ -2911,30 +2999,19 @@ function renderDishDetailSheet(dish) {
       <div class="dish-detail-reviews-wrap" tabindex="-1">
         ${reviewsMarkup}
       </div>
-    `;
-    syncReviewFilterButtons(els.dishReviewsBody, getReviewFilter(scopeKey));
-    mountDishCarousels(els.dishReviewsBody);
-    const nextTrack = els.dishReviewsBody.querySelector(".dish-photo-track");
-    const chipEl = els.dishReviewsBody.querySelector("[data-dish-photo-chip]");
-    const dots = [...els.dishReviewsBody.querySelectorAll(".dish-photo-dot")];
-    if (nextTrack) {
-      const syncPhotoMeta = () => {
-        if (nextTrack.clientWidth <= 0) return;
-        const idx = Math.max(0, Math.min(nextTrack.children.length - 1, Math.round(nextTrack.scrollLeft / nextTrack.clientWidth)));
-        dishPhotoPositions.set(dish.id, idx);
-        const activeBtn = nextTrack.children[idx];
-        const contributor = activeBtn?.dataset?.photoContributor ?? "";
-        if (chipEl) {
-          chipEl.textContent = contributor ? `Photo · ${contributor}` : "";
-          chipEl.hidden = !contributor;
-        }
-        dots.forEach((dot, i) => dot.classList.toggle("is-active", i === idx));
-      };
-      nextTrack.addEventListener("scroll", syncPhotoMeta, { passive: true });
-      restoreDishDetailPhotoPosition(dish.id);
-      syncPhotoMeta();
+    `);
+    syncReviewFilterButtons(body, getReviewFilter(scopeKey));
+    mountDishCarousels(body);
+    if (body.querySelector(".dish-photo-track") !== previousTrack || !sameDish) restoreDishDetailPhotoPosition(dish.id);
+    if (body.scrollTop !== prevScroll) body.scrollTop = prevScroll;
+    if (active && !active.isConnected) {
+      const { action, photoId, reviewKey, reviewFilter, reviewEmail, verdict } = active.dataset;
+      const replacement = action && [...body.querySelectorAll("[data-action]")].find(control =>
+        control.dataset.action === action && control.dataset.photoId === photoId
+        && control.dataset.reviewKey === reviewKey && control.dataset.reviewFilter === reviewFilter
+        && control.dataset.reviewEmail === reviewEmail && control.dataset.verdict === verdict);
+      (replacement || body.querySelector(".dish-detail-reviews-wrap"))?.focus({ preventScroll: true });
     }
-    if (prevScroll > 0) els.dishReviewsBody.scrollTop = prevScroll;
     syncDishSheetScrollState();
   }
 
@@ -2946,9 +3023,9 @@ function renderDishDetailSheet(dish) {
     els.dishReviewsWriteButton.classList.toggle("is-tonal-review", Boolean(myReview));
   }
   if (els.dishDetailSecondaryActions) {
-    els.dishDetailSecondaryActions.innerHTML = canReview
+    reconcileDetailMarkup(els.dishDetailSecondaryActions, canReview
       ? `${renderDishLikeAction(dish, { compactCount: true })}<button class="secondary-action compact dish-detail-cmd" type="button" data-action="contribute-dish-photos" data-dish-id="${dish.id}" aria-haspopup="dialog" aria-controls="photoContributionModal" aria-label="Add photos"><span>Add photo</span></button>`
-      : "";
+      : "");
   }
   if (els.dishDetailFooter) {
     els.dishDetailFooter.hidden = !canReview;
@@ -2972,6 +3049,7 @@ function openDishReviewsSheet(dishId, opener = document.activeElement) {
   const dish = dishById(dishId);
   if (!dish) return;
 
+  prepareOverlayOpen(els.dishReviewsSheet);
   const isDifferentDish = dishReviewsDishId !== dishId;
   dishReviewsDishId = dishId;
   dishReviewsReturnFocus = opener;
@@ -3010,15 +3088,19 @@ function clearRestaurantReviewDraft() {
 }
 
 function closeRestaurantRatingModal() {
+  if (!els.restaurantRatingModal?.open) return;
   if (dirtyForms.has(els.restaurantRatingForm)) saveRestaurantReviewDraft();
   restaurantRatingRestaurantId = null;
   dirtyForms.delete(els.restaurantRatingForm);
-  els.restaurantRatingForm?.reset();
-  clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
-  setFormPending(els.restaurantRatingForm, false, "");
-  els.restaurantRatingModal?.close();
+  els.restaurantRatingModal.close();
+  afterOverlayExit(els.restaurantRatingModal, () => {
+    els.restaurantRatingForm.reset();
+    clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
+    setFormPending(els.restaurantRatingForm, false, "");
+  });
   if (restaurantReviewsActive()) {
     afterDialogFocusRestore(() => {
+      if (els.restaurantRatingModal.open || !restaurantReviewsActive()) return;
       const target = (!els.detailFab?.hidden ? els.detailFab : null)
         ?? els.restaurantReviewsBody?.querySelector('[data-own-review] [data-action="review-actions"]')
         ?? els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
@@ -3032,6 +3114,7 @@ function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
   const restaurant = restaurantById(restaurantId);
   if (!restaurant) return;
 
+  prepareOverlayOpen(els.restaurantRatingModal);
   const mine = myRestaurantRatingEntry(restaurant);
   const identity = currentRaterIdentity();
   restaurantRatingRestaurantId = restaurant.id;
@@ -3058,7 +3141,9 @@ function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
   clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
   setFormPending(els.restaurantRatingForm, false, "");
   els.restaurantRatingModal.showModal();
-  requestAnimationFrame(() => els.restaurantRatingStarsRow?.focus());
+  requestAnimationFrame(() => {
+    if (els.restaurantRatingModal.open && restaurantRatingRestaurantId === restaurant.id) els.restaurantRatingStarsRow?.focus({ preventScroll: true });
+  });
 }
 
 async function saveRestaurantRating(event) {
@@ -3135,7 +3220,9 @@ async function trashMyRestaurantRating() {
 
 function ownReviewRecord(context, active = true) {
   if (!context || context.email.toLowerCase() !== currentRaterIdentity().email.toLowerCase() || (canUseSupabase && !state.canEdit)) return null;
-  const parent = context.type === 'dish' ? dishById(context.id) : restaurantById(context.id);
+  const parent = context.type === 'dish'
+    ? dishById(context.id, context.restaurantId ? restaurantById(context.restaurantId) : currentRestaurant())
+    : restaurantById(context.id);
   if (!parent || parent.deletedAt) return null;
   const record = (parent.ratings ?? []).find(entry => entry.email.toLowerCase() === context.email.toLowerCase());
   return record && (!active || !record.deletedAt) ? { parent, record } : null;
@@ -3183,7 +3270,10 @@ function reviewActionsButton(type, id, email) {
 }
 
 function openOwnReviewActions(target) {
-  const context = { type: target.dataset.reviewType, id: target.dataset.reviewId, email: target.dataset.reviewEmail };
+  const context = {
+    type: target.dataset.reviewType, id: target.dataset.reviewId, email: target.dataset.reviewEmail,
+    restaurantId: currentRestaurant()?.id
+  };
   const found = ownReviewRecord(context);
   if (!found) return;
   const sheet = document.querySelector('#reviewActionSheet');
@@ -3193,10 +3283,11 @@ function openOwnReviewActions(target) {
   document.querySelector('#editOwnReview').focus();
 }
 
-function closeOwnReviewActions() {
+function closeOwnReviewActions({ restoreFocus = true } = {}) {
   const context = reviewActionContext;
   document.querySelector('#reviewActionSheet').close();
   reviewActionContext = null;
+  if (!restoreFocus) return context;
   afterDialogFocusRestore(() => {
     const target = context?.opener?.isConnected
       ? context.opener
@@ -3245,7 +3336,7 @@ function readDishReviewDraft() {
 
 function saveDishReviewDraft() {
   if (!els.dishReviewModal?.open || !dishReviewDishId) return;
-  const dish = dishById(dishReviewDishId);
+  const dish = dishById(dishReviewDishId, restaurantById(dishReviewReturnContext?.restaurantId));
   const key = currentDishReviewDraftKey();
   if (!key) return;
   const payload = {
@@ -3272,31 +3363,37 @@ function clearDishReviewDraft() {
 
 let dishReviewReturnContext = null;
 function closeDishReviewModal({ saved = false } = {}) {
-  if (!saved && state.submitting.has('dish-review')) return;
+  if (!els.dishReviewModal?.open || (!saved && state.submitting.has('dish-review'))) return;
   const closingDishId = dishReviewDishId;
   const returnContext = dishReviewReturnContext;
   dishReviewReturnContext = null;
   dishReviewDishId = null;
   dirtyForms.delete(els.dishReviewForm);
-  els.dishReviewForm?.reset();
-  clearFormValidation(els.dishReviewForm, els.dishReviewErrorSummary);
-  setFormPending(els.dishReviewForm, false, "");
-  hideDraftStatus(els.dishReviewDraftStatus);
-  els.dishReviewModal?.close();
+  els.dishReviewModal.close();
+  afterOverlayExit(els.dishReviewModal, () => {
+    els.dishReviewForm.reset();
+    clearFormValidation(els.dishReviewForm, els.dishReviewErrorSummary);
+    setFormPending(els.dishReviewForm, false, "");
+    hideDraftStatus(els.dishReviewDraftStatus);
+  });
   afterDialogFocusRestore(() => {
+    if (els.dishReviewModal?.open) return;
+    const opener = typeof returnContext?.opener === "function" ? returnContext.opener() : returnContext?.opener;
     liveDishControl(closingDishId, returnContext?.fromReviews ? 'open-dish-reviews' : 'write-dish-review',
-      returnContext?.fromReviews ? null : returnContext?.opener)?.focus({ preventScroll: true });
+      returnContext?.fromReviews ? null : opener)?.focus({ preventScroll: true });
   });
 }
 
 function openDishReviewModal(dishId, opener = document.activeElement) {
   if (!requireEditor()) return;
-  const dish = dishById(dishId);
+  const restaurant = currentRestaurant();
+  const dish = dishById(dishId, restaurant);
   if (!dish) return;
 
+  prepareOverlayOpen(els.dishReviewModal);
   const mine = myDishReviewEntry(dish);
   const identity = currentRaterIdentity();
-  if (!els.dishReviewModal.open) dishReviewReturnContext = { opener, fromReviews: Boolean(els.dishReviewsSheet?.open) };
+  dishReviewReturnContext = { opener, fromReviews: Boolean(els.dishReviewsSheet?.open), restaurantId: restaurant.id };
   dishReviewDishId = dishId;
   if (els.dishReviewsSheet?.open) closeDishReviewsSheet({restoreFocus:false});
   if (els.dishReviewEyebrow) els.dishReviewEyebrow.textContent = dish.name;
@@ -3324,13 +3421,16 @@ function openDishReviewModal(dishId, opener = document.activeElement) {
   clearFormValidation(els.dishReviewForm, els.dishReviewErrorSummary);
   setFormPending(els.dishReviewForm, false, "");
   els.dishReviewModal?.showModal();
-  requestAnimationFrame(() => els.dishReviewStarsRow?.focus());
+  requestAnimationFrame(() => {
+    if (els.dishReviewModal.open && dishReviewDishId === dishId) els.dishReviewStarsRow?.focus({ preventScroll: true });
+  });
 }
 
 async function saveDishReview(event) {
   event.preventDefault();
   clearFormValidation(els.dishReviewForm, els.dishReviewErrorSummary);
-  const dish = dishById(dishReviewDishId);
+  const restaurantId = dishReviewReturnContext?.restaurantId;
+  const dish = dishById(dishReviewDishId, restaurantById(restaurantId));
   if (!dish) {
     els.dishReviewErrorSummary.innerHTML = "<strong>Could not find this dish</strong><p>Close this window, reopen the dish, and try again.</p>";
     els.dishReviewErrorSummary.hidden = false;
@@ -3354,7 +3454,7 @@ async function saveDishReview(event) {
       if (state.remoteReady) {
         await saveMyDishRatingRemote(dish.id, ratingValue, notes);
         await loadRemoteData();
-        const cachedDish = dishById(dish.id) ?? dish;
+        const cachedDish = dishById(dish.id, restaurantById(restaurantId)) ?? dish;
         applyMyDishRatingLocal(cachedDish, ratingValue, notes);
         saveLocalData();
         render();
@@ -3380,7 +3480,10 @@ async function saveDishReview(event) {
 async function trashMyDishReview() {
   try {
     await withSubmission('dish-review', els.dishReviewForm, async () => {
-      await trashOwnReview({ type: 'dish', id: dishReviewDishId, email: currentRaterIdentity().email });
+      await trashOwnReview({
+        type: 'dish', id: dishReviewDishId, email: currentRaterIdentity().email,
+        restaurantId: dishReviewReturnContext?.restaurantId
+      });
       clearDishReviewDraft();
       closeDishReviewModal({ saved: true });
     });
@@ -3458,7 +3561,7 @@ function clearDetailSwipeGesture() {
   return gesture;
 }
 
-function settleMobileDetailClosed(onComplete) {
+function settleMobileDetailClosed(onComplete, { historyCommitted = false } = {}) {
   if (!state.mobileDetailOpen || window.innerWidth > 980 || prefersReducedMotion()) {
     onComplete();
     return;
@@ -3475,6 +3578,7 @@ function settleMobileDetailClosed(onComplete) {
   setDetailSwipeDragging(false);
   setDetailSwipeSettling(true);
   setDetailCloseCommitted(true);
+  historyClosingDetail = historyCommitted;
   applyDetailSwipeProgress(detailOffscreenX(lastLayoutWidth));
   detailSwipeSettleTimer = window.setTimeout(() => {
     if (!detailNavigation.isCurrent(intent) || detailSwipeGesture) return;
@@ -3543,12 +3647,13 @@ function setDetailSwipeSettling(active) {
 
 function setDetailCloseCommitted(active) {
   detailCloseCommitted = active;
+  if (!active) historyClosingDetail = false;
   document.documentElement.classList.toggle("is-detail-closing", active);
   if (active) setMobileDetailUnderlay(true);
 }
 
 function setMobileDetailUnderlay(active) {
-  [els.listHeader, els.listPanel, document.querySelector(".top-rail")].forEach((node) => {
+  [els.listHeader, els.listPanel, els.guestAccess, document.querySelector(".top-rail")].forEach((node) => {
     if (!node) return;
     // Once dismissal commits, uncovered rows can accept the next gesture while
     // the outgoing drawer finishes. Its click is queued until history returns.
@@ -3619,40 +3724,36 @@ function playDetailOpenAnimation() {
   });
 }
 
-function closeMobileDetail({ restoreFocus = true, transition = true } = {}) {
+function closeMobileDetail({ focus = focusSelectedBrowseRow, transition = true } = {}) {
   if (!state.mobileDetailOpen) return;
   detailNavigation.begin();
   if (transition && window.innerWidth <= 980 && !prefersReducedMotion()) {
-    settleMobileDetailClosed(() => closeMobileDetail({ restoreFocus, transition: false }));
+    settleMobileDetailClosed(() => closeMobileDetail({ focus, transition: false }));
     return;
   }
   clearDetailSwipeGesture();
   clearDetailSwipeTimers();
-  const canGoBack = window.history.state?.foodlog && window.history.state.mobileDetailOpen && window.history.length > 1;
+  const canGoBack = window.history.state?.foodlog && window.history.state.mobileDetailOpen && window.history.state.openedFromBrowse;
   if (canGoBack && !applyingHistory) {
-    pendingPopstateNavigation = { transition, restoreFocus };
+    pendingPopstateNavigation = { transition, focus };
     window.history.back();
     return;
   }
+  closePlaceViewOverlays();
   state.mobileDetailOpen = false;
   updatePlaceUrl(null);
   const intent = detailNavigation.current();
   void paintWithTransition(detailNavigation.guard(intent, () => {
     render();
     if (resumePendingRestaurantOpen()) return;
-    requestAnimationFrame(detailNavigation.guard(intent, () => {
-      window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
-      if (!restoreFocus) return;
-      els.restaurantList
-        .querySelector(`[data-id="${CSS.escape(state.selectedId ?? "")}"]`)
-        ?.focus({ preventScroll: true });
-    }));
+    requestAnimationFrame(detailNavigation.guard(intent, () => restoreBrowsePosition(focus)));
   }), { transition });
 }
 
 function startDetailSwipe(event) {
   if (
     detailSwipeGesture
+    || historyClosingDetail
     || !state.mobileDetailOpen
     || window.innerWidth > 980
     || event.button !== 0
@@ -3824,13 +3925,13 @@ function finishDetailSwipe(event, cancelled = false) {
 
   if (shouldClose) {
     if (prefersReducedMotion()) {
-      closeMobileDetail({ restoreFocus: false, transition: false });
+      closeMobileDetail({ focus: null, transition: false });
       return;
     }
     setDetailCloseCommitted(true);
     applyDetailSwipeProgress(detailOffscreenX(lastLayoutWidth));
     detailSwipeSettleTimer = window.setTimeout(detailNavigation.guard(intent, () => {
-      closeMobileDetail({ restoreFocus: false, transition: false });
+      closeMobileDetail({ focus: null, transition: false });
     }), DETAIL_SWIPE_SETTLE_MS);
   } else {
     applyDetailSwipeProgress(0);
@@ -4128,6 +4229,7 @@ async function loadRemoteData(options = {}) {
         state.syncError = message;
         setSync("Cloud error", message);
         state.loading = false;
+        initialPlacePending = false;
         render();
         return { ok: false, reason: "query", error: message };
       }
@@ -4168,6 +4270,7 @@ async function loadRemoteData(options = {}) {
         state.selectedId = activeRecords(state.data).some((item) => item.id === state.selectedId) ? state.selectedId : activeRecords(state.data)[0]?.id ?? null;
       }
       state.loading = false;
+      initialPlacePending = false;
       state.remoteReady = true;
       state.syncError = null;
       state.lastSyncedAt = Date.now();
@@ -4190,6 +4293,7 @@ async function loadRemoteData(options = {}) {
       state.syncError = err.message || "Network error";
       setSync("Sync failed", `${state.syncError} Tap sync panel to retry.`);
       state.loading = false;
+      initialPlacePending = false;
       render();
       return { ok: false, reason: "exception", error: state.syncError };
     } finally {
@@ -5969,7 +6073,7 @@ function renderAuth() {
   const guest = canUseSupabase && state.authResolved && !state.session;
   const waiting = canUseSupabase && state.authResolved && state.accessResolved && state.session && !state.canEdit;
   document.querySelector('#settingsSignInButton').hidden = !guest;
-  document.querySelector('#guestAccess').hidden = !guest && !waiting;
+  els.guestAccess.hidden = !guest && !waiting;
   document.querySelector('#guestGoogleSignInButton').hidden = !guest;
   document.querySelector('#guestEmailSignInButton').hidden = !guest;
   document.querySelector('#guestRefreshAccessButton').hidden = !waiting;
@@ -6044,7 +6148,7 @@ function renderAuth() {
   }
 }
 
-function renderList(restaurants) {
+function renderList(restaurants, rowFingerprints) {
   if (window.innerWidth > 980 && state.panelView === "map") {
     void renderMapView();
     return;
@@ -6100,8 +6204,8 @@ function renderList(restaurants) {
   }
   reconcileKeyedChildren(els.restaurantList, restaurants, {
     getKey: (restaurant) => restaurant.id,
-    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant)),
-    update: (node, restaurant) => updateRestaurantRow(node, restaurant)
+    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id))),
+    update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id))
   });
 }
 
@@ -6115,9 +6219,9 @@ function restaurantRowLabel(restaurant) {
   return `${restaurant.name}, ${restaurantVisitStatus(restaurant) === "been" ? "Visited" : "Not visited"}${isWantToGo(restaurant) ? ", bookmarked" : ""}`;
 }
 
-function restaurantRowHtml(restaurant) {
+function restaurantRowHtml(restaurant, fingerprint) {
   return `
-        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-fingerprint="${escapeHtml(rowFingerprint(restaurant))}">
+        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-fingerprint="${escapeHtml(fingerprint)}">
           ${restaurantRowInnerHtml(restaurant)}
         </article>`;
 }
@@ -6171,23 +6275,31 @@ function restaurantRowInnerHtml(restaurant) {
 }
 
 function rowFingerprint(restaurant) {
-  return els.searchInput.value.trim().toLowerCase() + "|" + (state.canEdit || !canUseSupabase ? "1" : "0") + "|" + (isWantToGoVisible() ? "1" : "0") + "|" + restaurantRowFingerprint(restaurant, {
-    visitStatus: restaurantVisitStatus(restaurant),
-    wantToGo: isWantToGo(restaurant),
-    rating: averageRating(restaurant),
-    ratingCount: restaurantRatings(restaurant).length,
-    mediaSrc: displayPhotoSrc(restaurantPrimaryMedia(restaurant) || {}, "thumb")
-  });
+  const media = restaurantPrimaryMedia(restaurant);
+  return paintFingerprint([
+    JSON.stringify(matchingDishes(restaurant).map(dish => dish.name)),
+    state.canEdit || !canUseSupabase,
+    isWantToGoVisible(),
+    restaurantRowFingerprint(restaurant, {
+      visitStatus: restaurantVisitStatus(restaurant),
+      wantToGo: isWantToGo(restaurant),
+      rating: averageRating(restaurant),
+      ratingCount: restaurantRatings(restaurant).length,
+      mediaSrc: media ? [displayPhotoSrc(media, "thumb"), photoSrcSet(media)].join(" ") : ""
+    })
+  ]);
 }
 
-function updateRestaurantRow(node, restaurant) {
-  const fingerprint = rowFingerprint(restaurant);
+function updateRestaurantRow(node, restaurant, fingerprint) {
   node.classList.toggle("active", restaurant.id === state.selectedId);
-  const openBtn = node.querySelector(".restaurant-card-open");
-  if (openBtn) openBtn.setAttribute("aria-label", restaurantRowLabel(restaurant));
   if (node.dataset.fingerprint === fingerprint) return node;
+  const active = document.activeElement;
+  const focusedControl = node.contains(active) ? active : null;
   node.dataset.fingerprint = fingerprint;
-  node.innerHTML = restaurantRowInnerHtml(restaurant);
+  reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant));
+  if (focusedControl && !focusedControl.isConnected) {
+    node.querySelector(".restaurant-card-open")?.focus({ preventScroll: true });
+  }
   return node;
 }
 
@@ -6536,7 +6648,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   }
 
 
-  if (state.loading) {
+  if (state.loading || (!restaurant && waitingForLinkedPlace())) {
     cancelDetailDesktopAnimation();
     detailTitleObserver?.disconnect();
     els.detailPanel.classList.remove("is-detail-scrolled");
@@ -7259,18 +7371,23 @@ function render() {
   orderAction.disabled = !presentation.pending;
   orderAction.setAttribute('aria-hidden', String(!presentation.pending));
   const allRestaurants = activeRecords(state.data);
-  if (!state.loading && state.mobileDetailOpen && !allRestaurants.some(item => item.id === state.selectedId)) {
+  const waitingForPlace = waitingForLinkedPlace();
+  if (!state.loading && !waitingForPlace && state.mobileDetailOpen && !allRestaurants.some(item => item.id === state.selectedId)) {
     detailNavigation.begin();
+    closePlaceViewOverlays();
     state.mobileDetailOpen = false;
     updatePlaceUrl(null);
-    showToast("This place is no longer available. Back to places.");
+    showToast(canUseSupabase && !state.remoteReady ? "Could not load this place. Back to places." : "This place is no longer available. Back to places.");
   }
-  state.selectedId = resolveBrowseSelection({
-    selectedId: state.selectedId, visible: restaurants, all: allRestaurants,
-    preserveSelected: isDetailSelectionPinned(),
-    emptyPlaylist: isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0
-  });
+  if (!waitingForPlace) {
+    state.selectedId = resolveBrowseSelection({
+      selectedId: state.selectedId, visible: restaurants, all: allRestaurants,
+      preserveSelected: isDetailSelectionPinned(),
+      emptyPlaylist: isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0
+    });
+  }
   const selected = currentRestaurant();
+  const rowFingerprints = new Map(restaurants.map(restaurant => [restaurant.id, rowFingerprint(restaurant)]));
   const fingerprints = {
     browseQuery,
     filters: paintFingerprint([
@@ -7319,14 +7436,7 @@ function render() {
       state.needsDetailsFilter,
       state.canEdit,
       isWantToGoVisible(),
-      restaurants.map((restaurant) => restaurant.id).join(),
-      restaurants.map((restaurant) => restaurantRowFingerprint(restaurant, {
-        visitStatus: restaurantVisitStatus(restaurant),
-        wantToGo: isWantToGo(restaurant),
-        rating: averageRating(restaurant),
-        ratingCount: restaurantRatings(restaurant).length,
-        mediaSrc: displayPhotoSrc(restaurantPrimaryMedia(restaurant) || {}, "thumb")
-      })).join()
+      ...rowFingerprints.values()
     ]),
     selection: state.selectedId,
     detail: paintFingerprint([
@@ -7337,7 +7447,8 @@ function render() {
       JSON.stringify((selected?.dishes ?? []).map(dish => [dish.id, dishLikeErrors.get(dish.id) ?? ''])),
       state.canEdit,
       state.session?.user?.id ?? "",
-      state.loading
+      state.loading,
+      waitingForPlace
     ])
   };
 
@@ -7355,11 +7466,12 @@ function render() {
   const focusedMobileDetail = showPlaces && state.mobileDetailOpen && window.innerWidth <= 980;
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
-  const showMobileCreate = window.innerWidth <= 980 && !focusedMobileDetail && (state.canEdit || !canUseSupabase || isAccessPending());
-  const showMobileDock = window.innerWidth <= 980 && !focusedMobileDetail && (showMobileCreate || isWantToGoVisible() || isAccessPending());
-  if (els.dockAddButton) els.dockAddButton.hidden = !showMobileCreate;
-  if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = !showMobileDock;
-  document.body.classList.toggle("has-mobile-create", showMobileDock);
+  const mobileCreateAvailable = window.innerWidth <= 980 && (state.canEdit || !canUseSupabase || isAccessPending());
+  const mobileDockAvailable = window.innerWidth <= 980 && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
+  if (els.dockAddButton) els.dockAddButton.hidden = focusedMobileDetail || !mobileCreateAvailable;
+  if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = focusedMobileDetail || !mobileDockAvailable;
+  // Hiding the dock during detail must not shorten the document behind it.
+  document.body.classList.toggle("has-mobile-create", mobileDockAvailable);
   updateDetailFab();
   setMobileDetailUnderlay(focusedMobileDetail);
   if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
@@ -7374,7 +7486,7 @@ function render() {
   let detailPainted = false;
   if (showPlaces) {
     if (fingerprints.list !== lastPaintFingerprint.list || fingerprints.surface !== lastPaintFingerprint.surface) {
-      renderList(restaurants);
+      renderList(restaurants, rowFingerprints);
     } else if (fingerprints.selection !== lastPaintFingerprint.selection) {
       updateListSelection();
     }
@@ -7870,7 +7982,7 @@ function repositionRestaurantLookups() {
   });
 }
 
-function resetMapsResolution() {
+function cancelMapsResolution() {
   clearTimeout(mapsResolutionTimer);
   mapsResolutionTimer = null;
   mapsResolutionController?.abort();
@@ -7878,6 +7990,10 @@ function resetMapsResolution() {
   state.mapsResolutionRequest += 1;
   state.mapsResolutionValue = "";
   state.mapsResolution = null;
+}
+
+function resetMapsResolution() {
+  cancelMapsResolution();
   els.mapsResolvePreview.hidden = true;
   els.mapsResolvePreview.innerHTML = "";
   els.mapsResolveStatus.textContent = "";
@@ -7976,6 +8092,7 @@ function openRestaurantModal(id = null, options = {}) {
     showToast("You can edit only restaurants you added.");
     return;
   }
+  prepareOverlayOpen(els.restaurantModal);
   restaurantGuide.reset();
   const photoOwner = id || 'new';
   if (restaurantQueueOwner !== photoOwner) releasePhotoQueue(restaurantPhotoQueue);
@@ -8103,25 +8220,29 @@ function openRestaurantModal(id = null, options = {}) {
 }
 
 function closeRestaurantModal({ clearDraft = false } = {}) {
+  if (!els.restaurantModal.open) return;
   captureChoiceSheet.close();
   if (!clearDraft && !state.editingRestaurantId && els.restaurantSuccess.hidden) {
     saveRestaurantDraft();
   }
   if (clearDraft) clearRestaurantDraft();
-  els.restaurantModal.close();
-  els.restaurantForm.reset();
   clearTimeout(duplicateWarningTimer);
   duplicateWarningSignature = "";
   state.restaurantDuplicateMatches = [];
-  els.restaurantDuplicateWarning.hidden = true;
-  els.restaurantDuplicateList.innerHTML = "";
-  els.restaurantDuplicateOverride.checked = false;
-  clearFormValidation(els.restaurantForm, els.restaurantErrorSummary);
-  resetMapsResolution();
-  resetAdditionalRestaurantLocations();
-  setFormPending(els.restaurantForm, false, "");
+  cancelMapsResolution();
   dirtyForms.delete(els.restaurantForm);
   state.editingRestaurantId = null;
+  els.restaurantModal.close();
+  afterOverlayExit(els.restaurantModal, () => {
+    els.restaurantForm.reset();
+    els.restaurantDuplicateWarning.hidden = true;
+    els.restaurantDuplicateList.replaceChildren();
+    els.restaurantDuplicateOverride.checked = false;
+    clearFormValidation(els.restaurantForm, els.restaurantErrorSummary);
+    resetMapsResolution();
+    resetAdditionalRestaurantLocations();
+    setFormPending(els.restaurantForm, false, "");
+  });
 }
 
 async function saveRestaurant(event) {
@@ -8395,7 +8516,7 @@ async function deleteRestaurant() {
 }
 
 function dishDraftKey() {
-  return `${DISH_DRAFT_PREFIX}${currentRestaurant()?.id ?? "unknown"}`;
+  return `${DISH_DRAFT_PREFIX}${state.dishEditorContext?.restaurantId ?? "unknown"}`;
 }
 
 function setVerdictPickerValue(picker, input, value) {
@@ -8535,7 +8656,7 @@ function dishDraftPayload() {
 }
 
 function saveDishDraft() {
-  if (state.editingDishId || !els.dishModal.open) return;
+  if (state.editingDishId || !state.dishEditorContext || !els.dishModal.open) return;
   const draft = dishDraftPayload();
   const hasContent = Boolean(
     draft.name.trim() ||
@@ -8568,7 +8689,7 @@ function renderDishDuplicateWarning(matches = null) {
   const signature = JSON.stringify([els.dishNameInput.value.trim(), state.editingDishId]);
   if (signature !== dishDuplicateWarningSignature) els.dishDuplicateOverride.checked = false;
   dishDuplicateWarningSignature = signature;
-  const restaurant = currentRestaurant();
+  const restaurant = restaurantById(state.dishEditorContext?.restaurantId);
   const resolved = matches ?? findSimilarDishes(
     els.dishNameInput.value,
     restaurant?.dishes ?? [],
@@ -8594,7 +8715,7 @@ function scheduleDishDuplicateCheck() {
 }
 
 async function authoritativeDishDuplicateMatches(restaurantId, candidateName, excludeId) {
-  let dishes = currentRestaurant()?.dishes ?? [];
+  let dishes = restaurantById(restaurantId)?.dishes ?? [];
   if (canUseSupabase && client && navigator.onLine) {
     const { data, error } = await client
       .from("dishes")
@@ -8636,14 +8757,15 @@ function resetDishFields({ keepStatus = false } = {}) {
 let dishDetailsContext = null;
 function openDishDetails(dishId, opener = document.activeElement) {
   if (!requireEditor()) return;
-  const dish = dishById(dishId);
+  const restaurant = currentRestaurant();
+  const dish = dishById(dishId, restaurant);
   if (!dish || !canManageDish(dish)) return;
-  dishDetailsContext = { dishId, opener };
+  dishDetailsContext = { dishId, opener, restaurantId: restaurant.id };
   const form = document.querySelector('#dishDetailsForm');
   form.reset();
   document.querySelector('#dishDetailsName').value = dish.name;
   setVerdictPickerValue(els.dishDetailsVerdictPicker, els.dishDetailsVerdictInput, dish.verdict ?? "");
-  document.querySelector('#dishDetailsContext').textContent = currentRestaurant()?.name ?? '';
+  document.querySelector('#dishDetailsContext').textContent = restaurant.name;
   document.querySelector('#dishDetailsDuplicate').hidden = true;
   clearFormValidation(form, document.querySelector('#dishDetailsError'));
   document.querySelector('#dishDetailsModal').showModal();
@@ -8664,9 +8786,10 @@ async function saveDishDetails(event) {
   clearFormValidation(form, summary);
   if (!showFormValidation(form, summary, 'Dish name is required.')) return;
   const context = dishDetailsContext;
-  const dish = dishById(context?.dishId);
-  const restaurant = currentRestaurant();
-  if (!dish || !restaurant || !canManageDish(dish)) return;
+  const restaurant = restaurantById(context?.restaurantId);
+  const dish = dishById(context?.dishId, restaurant);
+  if (!dish) { summary.textContent = 'This dish is no longer available.'; summary.hidden = false; summary.focus(); return; }
+  if (!canManageDish(dish)) return;
   const name = document.querySelector('#dishDetailsName').value.trim();
   if (!name) { summary.textContent = 'Enter a dish name.'; summary.hidden = false; summary.focus(); return; }
   let saved = false;
@@ -8689,7 +8812,7 @@ async function saveDishDetails(event) {
         await executeReliableSave(operation);
         acknowledgeReliableSave(operation);
       }
-      Object.assign(dishById(dish.id) ?? dish, { name, verdict, updatedAt: Date.now(), ...(operation && !navigator.onLine ? { pendingSync: true } : {}) });
+      Object.assign(dishById(dish.id, restaurantById(restaurant.id)) ?? dish, { name, verdict, updatedAt: Date.now(), ...(operation && !navigator.onLine ? { pendingSync: true } : {}) });
       restaurant.updatedAt = Date.now();
       recordLocalActivity('edit', 'dish', dish.id, { restaurantId: restaurant.id });
       saveLocalData();
@@ -8700,26 +8823,32 @@ async function saveDishDetails(event) {
   } catch (error) { summary.textContent = `Could not save details: ${error.message}`; summary.hidden = false; summary.focus(); }
 }
 
-function openDishModal(id = null, { fresh = false } = {}) {
+function openDishModal(id = null, { fresh = false, restaurantId = currentRestaurant()?.id } = {}) {
   if (!requireEditor()) return;
+  const restaurant = restaurantById(restaurantId);
+  if (!restaurant) return;
+  const dishes = activeRecords(restaurant.dishes ?? []);
+  const editor = { restaurantId: restaurant.id };
+  state.dishEditorContext = editor;
   if (!id && !fresh) {
     const savedId = readDishDraft()?.savedDishId;
-    if (savedId && dishById(savedId)) id = savedId;
+    if (savedId && dishes.some(dish => dish.id === savedId)) id = savedId;
   }
-  const requestedDish = id ? dishById(id) : null;
-  if (requestedDish && !canManageDish(requestedDish)) {
+  const dish = dishes.find(item => item.id === id);
+  if (id && (!dish || !canManageDish(dish))) {
+    state.dishEditorContext = null;
+    if (!dish) { showToast("This dish is no longer available."); return; }
     showToast("You can edit only dishes you added.");
     return;
   }
+  prepareOverlayOpen(els.dishModal);
   dishGuide.reset();
   els.saveDishButton.textContent = "Save dish";
   updatePhotoUploadProgress(document.querySelector('#dishUploadProgress'));
 
-  const restaurant = currentRestaurant();
-  const queueKey = `${restaurant?.id}:${id || 'new'}`;
+  const queueKey = `${restaurant.id}:${id || 'new'}`;
   if (dishQueueOwner !== queueKey) releasePhotoQueue(dishPhotoQueue);
   dishQueueOwner = queueKey;
-  const dish = restaurant?.dishes.find((item) => item.id === id);
   state.editingDishId = id;
   const draft = !dish ? readDishDraft() : null;
   state.pendingPhoto = dish?.photo ?? "";
@@ -8772,9 +8901,9 @@ function openDishModal(id = null, { fresh = false } = {}) {
     dishPhotoQueue,
     els.photoPreview,
     { kind: 'dish', restaurantId: restaurant?.id ?? '', dishId: id ?? '' },
-    { ownerMatches: () => dishQueueOwner === queueKey }
+    { ownerMatches: () => state.dishEditorContext === editor && dishQueueOwner === queueKey }
   ).then((restored) => {
-    if (dishQueueOwner !== queueKey) return;
+    if (state.dishEditorContext !== editor || dishQueueOwner !== queueKey) return;
     if (restored) {
       state.pendingPhotoFile = dishPhotoQueue[0]?.file ?? null;
       renderPhotoPreview();
@@ -8791,24 +8920,30 @@ function openDishModal(id = null, { fresh = false } = {}) {
       );
     }
   });
-  if (window.innerWidth > 680) requestAnimationFrame(() => els.dishNameInput.focus());
+  if (window.innerWidth > 680) requestAnimationFrame(() => {
+    if (els.dishModal.open && state.dishEditorContext === editor) els.dishNameInput.focus({ preventScroll: true });
+  });
 }
 
 function closeDishModal({ clearDraft = false } = {}) {
+  if (!els.dishModal.open) return;
   if (!clearDraft && !state.editingDishId) saveDishDraft();
   if (clearDraft) clearDishDraft();
-  els.dishModal.close();
-  els.dishForm.reset();
   clearTimeout(dishDuplicateWarningTimer);
   dirtyForms.delete(els.dishForm);
   state.editingDishId = null;
+  state.dishEditorContext = null;
   state.pendingPhoto = "";
   state.originalDishPhoto = "";
   state.pendingPhotoFile = null;
   dishDuplicateWarningSignature = "";
   state.dishDuplicateMatches = [];
-  clearFormValidation(els.dishForm, els.dishErrorSummary);
-  setFormPending(els.dishForm, false, "");
+  els.dishModal.close();
+  afterOverlayExit(els.dishModal, () => {
+    els.dishForm.reset();
+    clearFormValidation(els.dishForm, els.dishErrorSummary);
+    setFormPending(els.dishForm, false, "");
+  });
 }
 
 els.dishModal.addEventListener("cancel", (event) => {
@@ -8842,14 +8977,16 @@ function renderPhotoPreview() {
 }
 
 async function handleDishPhotoFiles(files, extras = {}) {
-  if (!files.length) return;
+  const editor = state.dishEditorContext;
+  if (!files.length || !editor) return;
   await queuePhotos(files, dishPhotoQueue, els.photoPreview, {
     kind: 'dish',
-    restaurantId: currentRestaurant()?.id ?? '',
+    restaurantId: editor.restaurantId,
     dishId: state.editingDishId ?? '',
     userId: photoQueueUserId(),
     ...extras
   });
+  if (state.dishEditorContext !== editor) return;
   state.pendingPhotoFile = dishPhotoQueue[0]?.file ?? null;
   renderPhotoPreview();
   saveDishDraft();
@@ -8867,13 +9004,26 @@ function closePhotoLightbox() {
 
 async function saveDish(event) {
   event.preventDefault();
+  if (state.dishEditorContext?.loadingSourcePhoto) {
+    showToast("Wait for the selected photo to load before saving.");
+    return;
+  }
   clearFormValidation(els.dishForm, els.dishErrorSummary);
   if (!showFormValidation(els.dishForm, els.dishErrorSummary, "Dish name is required.")) return;
-  const restaurant = currentRestaurant();
-  if (!restaurant) return;
+  const restaurant = restaurantById(state.dishEditorContext?.restaurantId);
+  if (!restaurant) {
+    els.dishErrorSummary.textContent = "This restaurant is no longer available.";
+    els.dishErrorSummary.hidden = false;
+    return;
+  }
 
   const saveMode = event.submitter?.dataset.saveMode === "another" ? "another" : "done";
-  const existing = restaurant.dishes.find((item) => item.id === state.editingDishId);
+  const existing = activeRecords(restaurant.dishes).find((item) => item.id === state.editingDishId);
+  if (state.editingDishId && !existing) {
+    els.dishErrorSummary.textContent = "This dish is no longer available.";
+    els.dishErrorSummary.hidden = false;
+    return;
+  }
   if (existing && !canManageDish(existing)) {
     showToast("You can edit only dishes you added.");
     closeDishModal();
@@ -9054,13 +9204,13 @@ async function addRestaurantPhotos(files, targetRestaurantId = null) {
   }
 }
 
-async function setRestaurantCoverPhoto(photoId, { rethrow = false } = {}) {
+async function setRestaurantCoverPhoto(photoId, { restaurantId, rethrow = false } = {}) {
   if (!requireEditor()) return;
 
   const submissionKey = "restaurant-cover-photo";
   if (state.submitting.has(submissionKey)) return;
 
-  const restaurant = currentRestaurant();
+  const restaurant = restaurantById(restaurantId);
   if (restaurant && !canManageRestaurant(restaurant)) {
     if (rethrow) throw new Error("Only the contributor or Dany can change this restaurant’s main photo.");
     showToast("Only the contributor or Dany can change this restaurant’s main photo.");
@@ -9152,7 +9302,7 @@ async function deleteDish() {
 }
 
 async function trashDish(dishId, { fromEditor = false } = {}) {
-  const restaurant = currentRestaurant();
+  const restaurant = fromEditor ? restaurantById(state.dishEditorContext?.restaurantId) : currentRestaurant();
   if (!restaurant || !dishId) return;
   const dish = restaurant.dishes.find((item) => item.id === dishId);
   if (!dish) return;
@@ -10314,6 +10464,7 @@ async function boot() {
       authBootDone = true;
       state.authResolved = true;
       state.loading = false;
+      initialPlacePending = false;
       render();
       return;
     }
@@ -10336,6 +10487,7 @@ async function boot() {
     authBootDone = true;
     state.authResolved = true;
     state.loading = false;
+    initialPlacePending = false;
     const recoveryMessage = await recoverExpiredSession(client.auth, error);
     if (recoveryMessage) {
       state.session = null;
@@ -10574,8 +10726,9 @@ els.dishDuplicateList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-dish-duplicate-open-id]");
   if (!button) return;
   const id = button.dataset.dishDuplicateOpenId;
+  const restaurantId = state.dishEditorContext?.restaurantId;
   closeDishModal();
-  openDishModal(id);
+  openDishModal(id, { restaurantId });
 });
 els.locationSelect.addEventListener("change", () => {
   toggleCustomRestaurantOption(els.locationSelect, els.locationInput);
@@ -10619,7 +10772,7 @@ els.discardDishDraft?.addEventListener("click", () => {
   els.dishNameInput.focus();
 });
 els.discardDishReviewDraft?.addEventListener("click", () => {
-  const dish = dishById(dishReviewDishId);
+  const dish = dishById(dishReviewDishId, restaurantById(dishReviewReturnContext?.restaurantId));
   clearDishReviewDraft();
   setDishReviewRatingValue(myDishRatingFor(dish));
   els.dishReviewNotesInput.value = myDishReviewFor(dish);
@@ -11150,18 +11303,20 @@ function clearPlacePhotoConfirmItems() {
 }
 
 function closePlacePhotoConfirm() {
-  if (placePhotoConfirmBusy) return;
+  if (!placePhotoConfirmDialog?.open || placePhotoConfirmBusy) return;
   const opener = placePhotoConfirmOpener;
   placePhotoConfirmOpener = null;
   placePhotoConfirmRestaurantId = null;
   placePhotoConfirmFromLibrary = false;
-  clearPlacePhotoConfirmItems();
-  const preview = document.querySelector("#placePhotoConfirmPreview");
-  if (preview) preview.replaceChildren();
-  const status = document.querySelector("#placePhotoConfirmStatus");
-  if (status) status.textContent = "";
-  if (placePhotoConfirmDialog?.open) placePhotoConfirmDialog.close();
-  if (opener?.isConnected) afterDialogFocusRestore(() => opener.focus({ preventScroll: true }));
+  placePhotoConfirmDialog.close();
+  afterOverlayExit(placePhotoConfirmDialog, () => {
+    clearPlacePhotoConfirmItems();
+    document.querySelector("#placePhotoConfirmPreview").replaceChildren();
+    document.querySelector("#placePhotoConfirmStatus").textContent = "";
+  });
+  if (opener?.isConnected) afterDialogFocusRestore(() => {
+    if (!placePhotoConfirmDialog.open) opener.focus({ preventScroll: true });
+  });
 }
 
 function renderPlacePhotoConfirmPreview() {
@@ -11204,6 +11359,7 @@ function openPlacePhotoConfirm(files, { restaurantId = null, fromLibrary = false
   if (!validFiles.length || !placePhotoConfirmDialog) return;
   const restaurant = restaurantId ? restaurantById(restaurantId) : currentRestaurant();
   if (!restaurant) return;
+  prepareOverlayOpen(placePhotoConfirmDialog);
   clearPlacePhotoConfirmItems();
   placePhotoConfirmRestaurantId = restaurant.id;
   placePhotoConfirmFromLibrary = fromLibrary;
@@ -11251,7 +11407,7 @@ if (placePhotoConfirmDialog) {
     const statusEl = document.querySelector("#placePhotoConfirmStatus");
     if (statusEl) statusEl.textContent = `Uploading ${filesToUpload.length} photo${filesToUpload.length === 1 ? "" : "s"}…`;
     try {
-      if (fromLibrary && photoLibrary.filter === "dish") {
+      if (fromLibrary && photoLibraryActive() && photoLibrary.restaurantId === targetId && photoLibrary.filter === "dish") {
         photoLibrary.filter = "all";
         const view = detailSectionState();
         if (view) view.filter = "all";
@@ -11288,10 +11444,15 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "/") {
     if (!els.searchInput) return;
     event.preventDefault();
-    if (state.mobileDetailOpen) closeMobileDetail({ restoreFocus: false });
-    if (state.panelView === "map") setPanelView("list");
-    els.searchInput.focus({ preventScroll: true });
-    els.searchInput.select();
+    const focusSearch = () => {
+      els.searchInput.focus({ preventScroll: true });
+      els.searchInput.select();
+    };
+    if (state.mobileDetailOpen && window.innerWidth <= 980) closeMobileDetail({ focus: focusSearch });
+    else {
+      if (state.panelView === "map") setPanelView("list");
+      focusSearch();
+    }
     return;
   }
   if ((event.key === "n" || event.key === "N") && window.innerWidth > 980 && !state.mobileDetailOpen) {
@@ -11430,6 +11591,12 @@ els.placeActionSheet?.addEventListener("cancel", (event) => {
 els.closeDishReviewsSheet?.addEventListener("click", closeDishReviewsSheet);
 els.closeDishMiniHeader?.addEventListener("click", closeDishReviewsSheet);
 els.dishReviewsBody?.addEventListener("scroll", syncDishSheetScrollState, { passive: true });
+els.dishReviewsBody?.addEventListener("scroll", event => {
+  const track = event.target;
+  if (!track.matches?.(".dish-photo-track")) return;
+  const width = track.clientWidth;
+  if (width) syncDishDetailPhotoMeta(track, Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / width))));
+}, { capture: true, passive: true });
 els.closeDishActionSheet?.addEventListener("click", () => closeDishActionSheet());
 bindBackdropDismiss(els.dishActionSheet, () => closeDishActionSheet());
 els.dishActionSheet?.addEventListener("cancel", (event) => {
@@ -12015,10 +12182,11 @@ function startNavigation() {
     const transition = requested?.transition ?? !snapshot.mobileDetailOpen;
     const closingMobileDetail = state.mobileDetailOpen && !snapshot.mobileDetailOpen && window.innerWidth <= 980;
     if (closingMobileDetail && !requested && !prefersReducedMotion()) {
-      settleMobileDetailClosed(() => applyBrowseSnapshot(snapshot, { transition: false }));
+      closePlaceViewOverlays();
+      settleMobileDetailClosed(() => applyBrowseSnapshot(snapshot, { transition: false }), { historyCommitted: true });
       return;
     }
-    applyBrowseSnapshot(snapshot, { transition, restoreFocus: requested?.restoreFocus ?? true });
+    applyBrowseSnapshot(snapshot, { transition, focus: requested?.focus });
   });
 }
 
@@ -12179,6 +12347,7 @@ const dishPhotoQueue = [];
 let dishQueueOwner = null;
 const contributionQueue = [];
 let contributionDishId = null;
+let contributionRestaurantId = null;
 let photoQueueAnnouncementShown = false;
 let photoUploadRun = null;
 let photoUploadRerun = false;
@@ -12580,7 +12749,11 @@ restaurantCaptureInput.addEventListener('change', async () => {
 const contributionDialog = document.querySelector('#photoContributionModal');
 let contributionReturnFocus = null;
 contributionDialog.addEventListener('close', () => {
-  afterDialogFocusRestore(() => liveDishControl(contributionDishId, 'contribute-dish-photos', contributionReturnFocus)?.focus({ preventScroll: true }));
+  const dishId = contributionDishId;
+  const opener = contributionReturnFocus;
+  afterDialogFocusRestore(() => {
+    if (!contributionDialog.open) liveDishControl(dishId, 'contribute-dish-photos', opener)?.focus({ preventScroll: true });
+  });
 });
 contributionDialog.addEventListener('cancel', event => {
   if (document.querySelector('#savePhotoContribution').disabled) event.preventDefault();
@@ -12589,7 +12762,7 @@ document.querySelector('#closePhotoContribution').onclick = () => contributionDi
 document.querySelector('#photoContributionCameraInput').onchange = async event => {
   await queuePhotos([...event.target.files], contributionQueue, document.querySelector('#photoContributionPreview'), {
     kind: 'contribution',
-    restaurantId: currentRestaurant()?.id ?? '',
+    restaurantId: contributionRestaurantId ?? '',
     dishId: contributionDishId ?? '',
     userId: photoQueueUserId()
   });
@@ -12598,7 +12771,7 @@ document.querySelector('#photoContributionCameraInput').onchange = async event =
 document.querySelector('#photoContributionInput').onchange = async event => {
   await queuePhotos([...event.target.files], contributionQueue, document.querySelector('#photoContributionPreview'), {
     kind: 'contribution',
-    restaurantId: currentRestaurant()?.id ?? '',
+    restaurantId: contributionRestaurantId ?? '',
     dishId: contributionDishId ?? '',
     userId: photoQueueUserId()
   });
@@ -12607,27 +12780,29 @@ document.querySelector('#photoContributionInput').onchange = async event => {
 
 function openDishPhotoContribution(dishId, opener = document.activeElement) {
   if (!requireEditor()) return;
-  const dish = dishById(dishId);
+  const restaurantId = currentRestaurant()?.id;
+  const dish = dishById(dishId, restaurantById(restaurantId));
   if (!dish) return;
   contributionReturnFocus = opener;
-  if (contributionDishId !== dishId) {
+  if (contributionDishId !== dishId || contributionRestaurantId !== restaurantId) {
     releasePhotoQueue(contributionQueue);
   }
   contributionDishId = dishId;
+  contributionRestaurantId = restaurantId;
   document.querySelector('#photoContributionTitle').textContent = `Photos of ${dish.name}`;
   document.querySelector('#photoContributionIdentity').textContent = `Contributing as ${currentRaterIdentity().name}`;
   document.querySelector('#photoContributionStatus').textContent = '';
   updatePhotoUploadProgress(document.querySelector('#photoContributionUploadProgress'));
   renderQueuedPhotos(contributionQueue, document.querySelector('#photoContributionPreview'));
   contributionDialog.showModal();
-  const restaurantId = currentRestaurant()?.id ?? '';
+  const ownsSelection = () => contributionDishId === dishId && contributionRestaurantId === restaurantId;
   void hydrateQueuedPhotos(
     contributionQueue,
     document.querySelector('#photoContributionPreview'),
     { kind: 'contribution', restaurantId, dishId },
-    { ownerMatches: () => contributionDishId === dishId }
+    { ownerMatches: ownsSelection }
   ).then((restored) => {
-    if (!restored || contributionDishId !== dishId) return;
+    if (!restored || !ownsSelection() || !contributionDialog.open) return;
     document.querySelector('#photoContributionStatus').textContent = `${restored} selected photo${restored === 1 ? '' : 's'} restored from this device.`;
   });
 }
@@ -12635,10 +12810,12 @@ function openDishPhotoContribution(dishId, opener = document.activeElement) {
 document.querySelector('#photoContributionForm').onsubmit = async event => {
   event.preventDefault();
   if (!requireEditor()) return;
-  const dish = dishById(contributionDishId);
+  const restaurant = restaurantById(contributionRestaurantId);
+  const dish = dishById(contributionDishId, restaurant);
   const status = document.querySelector('#photoContributionStatus');
   const button = document.querySelector('#savePhotoContribution');
-  if (!dish || button.disabled) return;
+  if (button.disabled) return;
+  if (!dish) { status.textContent = 'This dish is no longer available.'; return; }
   if (!contributionQueue.length) {
     status.textContent = 'Choose at least one photo to add.';
     return;
@@ -12647,7 +12824,7 @@ document.querySelector('#photoContributionForm').onsubmit = async event => {
   controls.forEach(control => { control.disabled = true; });
   status.textContent = 'Saving your photo selection…';
   try {
-    const queuedPhotos = await queueSavedPhotosInBackground(contributionQueue, currentRestaurant(), dish);
+    const queuedPhotos = await queueSavedPhotosInBackground(contributionQueue, restaurant, dish);
     render();
     contributionDialog.close();
     showToast(queuedPhotos ? `Saving ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…` : 'Photos saved');
@@ -12659,29 +12836,31 @@ document.querySelector('#photoContributionForm').onsubmit = async event => {
   }
 };
 
-async function removeDishPhoto(dish, photo) {
+async function removeDishPhoto(restaurantId, dishId, photo) {
+  if (!dishById(dishId, restaurantById(restaurantId))) throw new Error('This dish is no longer available.');
   if (!canManageRecord(photo)) throw new Error('You can only remove your own photos.');
   const photoPath = photo.photoPath || photo.photo;
   if (state.remoteReady) {
-    const { error } = await client.from('dish_photo_removals').insert({dish_id:dish.id, photo_path:photoPath});
+    const { error } = await client.from('dish_photo_removals').insert({dish_id:dishId, photo_path:photoPath});
     if (error) {
       // A repeated request after a lost response is successful only if its marker exists.
-      const {data, error:lookupError} = await client.from('dish_photo_removals').select('photo_path').eq('dish_id',dish.id).eq('photo_path',photoPath).maybeSingle();
+      const {data, error:lookupError} = await client.from('dish_photo_removals').select('photo_path').eq('dish_id',dishId).eq('photo_path',photoPath).maybeSingle();
       if (lookupError || !data) throw error;
     }
   } else if (canUseSupabase) throw new Error('Reconnect to Cloud and try again.');
-  dish = dishById(dish.id) ?? dish;
+  const restaurant = restaurantById(restaurantId);
+  const dish = dishById(dishId, restaurant);
+  if (!dish) return;
   dish.photoRemovals ??= [];
   if (!dish.photoRemovals.some(entry => entry.photoPath === photoPath)) {
     dish.photoRemovals.push({photoPath, userId:photo.userId, deletedAt:new Date().toISOString(), deletedBy:editorEmail()});
   }
-  const restaurant = state.data.find((entry) => (entry.dishes ?? []).some((item) => item.id === dish.id));
-  if (restaurant) restaurant.updatedAt = Date.now();
+  restaurant.updatedAt = Date.now();
   saveLocalData(); render();
   showToast('Photo moved to Trash. You can restore it in Settings.');
 }
 
-function dishGalleryContext(dish) {
+function dishGalleryContext(dish, focusTarget) {
   if (!dish || !dishRatings(dish).length) return null;
   const restaurant = currentRestaurant();
   const myEmail = currentRaterIdentity().email.toLowerCase();
@@ -12693,7 +12872,7 @@ function dishGalleryContext(dish) {
     verdict: dish.verdict || "",
     average: formatRating(averageDishRating(dish)),
     hasOwnReview,
-    onEditReview: canReview ? () => openDishReviewModal(dish.id) : null,
+    onEditReview: canReview ? () => openDishReviewModal(dish.id, focusTarget) : null,
     reviews: orderReviewsForViewer(dishRatings(dish), myEmail).map(entry => ({
       name: ratingLabelFor(entry),
       score: formatRating(entry.rating),
@@ -12706,25 +12885,27 @@ function dishGalleryContext(dish) {
 }
 
 function openDishGallery(dishId, photoId, focusReturner) {
-  const dish = dishById(dishId);
+  const restaurantId = currentRestaurant()?.id;
+  const dish = dishById(dishId, restaurantById(restaurantId));
   if (!dish) return;
+  const dialog = document.querySelector("#sharedGallery");
+  const focusTarget = focusReturner ?? (() => {
+    const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(dish.id)}"]`);
+    return card?.querySelector(`[data-photo-id="${CSS.escape(photoId ?? "")}"]`) ?? card?.querySelector(".dish-review-summary");
+  });
   mountGallery({
-    dialog: document.querySelector("#sharedGallery"),
+    dialog,
     photos: galleryPhotos(dish),
     title: dish.name,
     startId: photoId,
     coverId: dish.coverPhotoId,
-    getContext: () => dishGalleryContext(dishById(dish.id)),
-    onClose: () => requestAnimationFrame(() => {
-      if (typeof focusReturner === "function") {
-        focusReturner()?.focus({ preventScroll: true });
-        return;
-      }
-      const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(dish.id)}"]`);
-      (card?.querySelector(`[data-photo-id="${CSS.escape(photoId ?? "")}"]`) ?? card?.querySelector(".dish-review-summary"))?.focus({ preventScroll: true });
-    }),
+    getContext: () => dishGalleryContext(dishById(dish.id), focusTarget),
+    onClose: ({ handedOff } = {}) => {
+      if (handedOff) return;
+      requestAnimationFrame(() => { if (!dialog.open) focusTarget()?.focus({ preventScroll: true }); });
+    },
     canRemove: (photo) => canManageRecord(photo),
-    onRemove: (photo) => removeDishPhoto(dish, photo),
+    onRemove: (photo) => removeDishPhoto(restaurantId, dishId, photo),
     onCover: canManageDish(dish)
       ? async (photo) => {
           const coverId = photo.id === "legacy" ? null : photo.id;
@@ -12732,11 +12913,13 @@ function openDishGallery(dishId, photoId, focusReturner) {
             const { error } = await client.from("dishes").update({ cover_photo_id: coverId }).eq("id", dish.id).select("id").single();
             if (error) throw error;
           } else if (canUseSupabase) throw new Error("Reconnect to Cloud and try again.");
-          dish.coverPhotoId = coverId;
+          const updatedDish = dishById(dishId, restaurantById(restaurantId));
+          if (!updatedDish) return;
+          updatedDish.coverPhotoId = coverId;
           dishPhotoPositions.set(dish.id, 0);
-          const track = (els.dishReviewsSheet?.open ? els.dishReviewsSheet : els.detailPanel)
-            ?.querySelector(".dish-photo-track");
-          if (track) track.scrollLeft = 0;
+          if (els.dishReviewsSheet?.open && dishReviewsDishId === dishId && currentRestaurant()?.id === restaurantId) {
+            els.dishReviewsSheet.querySelector(".dish-photo-track")?.scrollTo({ left: 0, behavior: "instant" });
+          }
           saveLocalData();
           render();
         }
@@ -12765,24 +12948,25 @@ els.detailPanel.addEventListener('click', event => {
 
 function openLibraryViewer(restaurant, entries, startKey, focusTarget) {
   if (!entries.length) return;
+  const dialog = document.querySelector('#sharedGallery');
   const photos = entries.map((entry) => ({ ...entry.photo, id: entry.key, galleryLabel: entry.kind === 'dish' ? entry.dishName : 'Place photo', entry }));
   mountGallery({
-    dialog: document.querySelector('#sharedGallery'),
+    dialog,
     photos,
     title: restaurant.name,
     startId: startKey,
     coverId: entries.find((entry) => entry.isMain)?.key,
     canCover: (photo) => photo.entry.kind === 'place',
-    onCover: canManageRestaurant(restaurant) ? (photo) => setRestaurantCoverPhoto(photo.entry.photo.id, { rethrow: true }) : null,
+    onCover: canManageRestaurant(restaurant) ? (photo) => setRestaurantCoverPhoto(photo.entry.photo.id, { restaurantId: restaurant.id, rethrow: true }) : null,
     canRemove: (photo) => canManageRecord(photo.entry.photo),
     onRemove: (photo) => photo.entry.kind === 'place'
-      ? deleteRestaurantPhoto(photo.entry.photo.id, { confirmed: true, rethrow: true })
-      : removeDishPhoto(dishById(photo.entry.dishId), photo.entry.photo),
+      ? deleteRestaurantPhoto(photo.entry.photo.id, { confirmed: true, rethrow: true, restaurantId: restaurant.id })
+      : removeDishPhoto(restaurant.id, photo.entry.dishId, photo.entry.photo),
     extraAction: (photo) => libraryHandoff(restaurant, photo.entry),
-    getContext: (photo) => photo.entry.kind === 'dish' ? dishGalleryContext(dishById(photo.entry.dishId)) : null,
+    getContext: (photo) => photo.entry.kind === 'dish' ? dishGalleryContext(dishById(photo.entry.dishId), focusTarget) : null,
     onClose: ({ handedOff } = {}) => {
       if (handedOff) return;
-      requestAnimationFrame(() => focusTarget()?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => { if (!dialog.open) focusTarget()?.focus({ preventScroll: true }); });
     }
   });
 }
@@ -12843,7 +13027,7 @@ function renderPhotoLibrary() {
     }[filter];
     markup = `<div class="photo-library-empty"><strong>${empty[0]}</strong><p>${empty[1]}</p></div>`;
   } else if (filter === 'dish') {
-    markup = groupLibraryByDish(visible).map((group) => `<section class="photo-library-group" aria-label="${escapeHtml(group.dishName)}">
+    markup = groupLibraryByDish(visible).map((group) => `<section class="photo-library-group" data-library-group="${escapeHtml(group.dishId)}" aria-label="${escapeHtml(group.dishName)}">
       <h3>${escapeHtml(group.dishName)} <span>${group.entries.length}</span></h3>
       <div class="photo-library-grid">${group.entries.map((entry) => renderLibraryTile(entry, { showDish: false })).join('')}</div>
     </section>`).join('');
@@ -12851,10 +13035,15 @@ function renderPhotoLibrary() {
     markup = `<div class="photo-library-grid">${visible.map((entry) => renderLibraryTile(entry, { showDish: filter === 'all' })).join('')}</div>`;
   }
   if (markup === photoLibrary.markup) return;
-  const focusedKey = photoLibrary.body.contains(document.activeElement) ? document.activeElement.dataset.libraryKey : '';
+  const active = document.activeElement;
+  const focusedKey = photoLibrary.body.contains(active) ? active.dataset.libraryKey : null;
   photoLibrary.markup = markup;
-  photoLibrary.body.innerHTML = markup;
-  if (focusedKey) photoLibrary.body.querySelector(`[data-library-key="${CSS.escape(focusedKey)}"]`)?.focus({ preventScroll: true });
+  reconcileDetailMarkup(photoLibrary.body, markup);
+  if (focusedKey && !active.isConnected) {
+    const replacement = photoLibrary.body.querySelector(`[data-library-key="${CSS.escape(focusedKey)}"]`)
+      ?? photoLibrary.dialog.querySelector(`[data-library-filter="${filter}"]`);
+    replacement?.focus({ preventScroll: true });
+  }
 }
 
 function selectPhotoLibraryFilter(filter, { swipeDirection = 0 } = {}) {
@@ -12913,21 +13102,26 @@ async function storedPhotoFile(photo) {
 
 // The place photo moves only after its dish copy is stored; until then both exist.
 async function makeDishFromPhoto(restaurantId, photo) {
-  closePhotoLibrary({ restoreFocus: false });
   if (currentRestaurant()?.id !== restaurantId) return;
-  openDishModal(null, { fresh: true });
-  if (!els.dishModal.open || state.editingDishId) return;
+  closePhotoLibrary({ restoreFocus: false });
+  openDishModal(null, { fresh: true, restaurantId });
+  const editor = state.dishEditorContext;
+  if (!editor || !els.dishModal.open || state.editingDishId) return;
+  editor.loadingSourcePhoto = true;
   const keepsMain = Boolean(activeRecords(restaurantById(restaurantId)?.photos ?? []).find((item) => item.id === photo.id)?.isCover);
   showDraftStatus(els.dishDraftStatus, 'Adding the photo…', 'Name the dish while it loads.');
   try {
     const file = await storedPhotoFile(photo);
-    if (!els.dishModal.open || state.editingDishId) return;
+    if (state.dishEditorContext !== editor) return;
     await handleDishPhotoFiles([file], { sourcePhotoId: keepsMain ? '' : photo.id });
+    if (state.dishEditorContext !== editor) return;
     showDraftStatus(els.dishDraftStatus, 'Photo added', keepsMain
       ? 'It also stays the main photo of the place.'
       : 'When the dish saves, the photo moves here from the place photos.');
   } catch (error) {
-    showDraftStatus(els.dishDraftStatus, 'The photo could not be added', `${error.message || 'Please try again.'} You can still choose it with Add photos.`);
+    if (state.dishEditorContext === editor) showDraftStatus(els.dishDraftStatus, 'The photo could not be added', `${error.message || 'Please try again.'} You can still choose it with Add photos.`);
+  } finally {
+    editor.loadingSourcePhoto = false;
   }
 }
 

@@ -125,6 +125,20 @@ test('filter menus support keyboard open, arrows, Escape focus return and search
   await area.focus();
   await page.keyboard.press('Enter');
   const search = menu.getByRole('searchbox', { name: 'Search area' });
+  await expect(menu.getByRole('menuitemradio', { name: 'All locations' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('Fixture area');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('End');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: 'Fixture area 0', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('menuitemradio', { name: 'Fixture area 0', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await search.fill('Nothing matches this');
   await expect(menu.getByRole('status')).toHaveText('No matches. Try another search.');
   await expect(menu.getByRole('menuitemradio')).toHaveCount(0);
@@ -210,6 +224,36 @@ test('place menus open beside their trigger at every width and keep their action
   expect(Number.isFinite(rowMenu.x)).toBe(true);
   expect(rowMenu.y).toBeGreaterThanOrEqual(11);
   expect(rowMenu.y + rowMenu.height).toBeLessThanOrEqual(page.viewportSize().height - 11);
+});
+
+test('an open place menu stays usable as the visible viewport changes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await boot(page);
+  await page.locator('.restaurant-row').first().click();
+  await page.locator('#detailPanel').getByRole('button', { name: 'More', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Place actions' });
+  const fitsVisibleViewport = () => menu.evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const view = window.visualViewport;
+    return left >= view.offsetLeft + 11 && right <= view.offsetLeft + view.width - 11
+      && top >= view.offsetTop + 11 && bottom <= view.offsetTop + view.height - 11;
+  });
+  await expect.poll(fitsVisibleViewport).toBe(true);
+  for (const size of [{ width: 390, height: 490 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(fitsVisibleViewport).toBe(true);
+  }
+  await page.evaluate(() => {
+    Object.defineProperties(visualViewport, {
+      height: { configurable: true, get: () => 210 },
+      offsetTop: { configurable: true, get: () => 36 }
+    });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(fitsVisibleViewport).toBe(true);
+  await menu.getByRole('button', { name: 'Close place actions' }).click();
+  await expect(menu).toBeHidden();
 });
 
 test('prices and scores use proportional numerals and guests never see editor to-dos', async ({ page }) => {

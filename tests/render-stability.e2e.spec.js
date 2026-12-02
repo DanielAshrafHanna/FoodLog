@@ -29,6 +29,79 @@ test('background refresh retains the exact photo tile and keyboard focus',async(
  await expect(tile).toBeFocused();expect(await tile.evaluate(el=>el===window.__retainedTile)).toBe(true);
 });
 
+test('background changes keep the focused Browse button and its loaded photograph', async ({ page }) => {
+  await boot(page);
+  const row = page.locator('.restaurant-row[data-id="place-A"]');
+  const button = row.locator('.restaurant-card-open');
+  await button.focus();
+  await row.evaluate(element => {
+    window.__browseButton = element.querySelector('.restaurant-card-open');
+    window.__browsePhoto = element.querySelector('img');
+  });
+  await changeA(page, { name: 'Place A Gardens', updated_at: '2026-11-02T11:00:00Z' });
+  await expect(button).toHaveAccessibleName(/Place A Gardens/);
+  await expect(button).toBeFocused();
+  expect(await row.evaluate(element => element.querySelector('.restaurant-card-open') === window.__browseButton
+    && element.querySelector('img') === window.__browsePhoto)).toBe(true);
+
+  const search = page.locator('#searchInput');
+  await search.fill('Dish');
+  await expect(row.locator('.matched-dish-hint')).toContainText('Dish A 0');
+  await row.evaluate(element => window.__matchHint = element.querySelector('.matched-dish-hint'));
+  await search.fill('Dish A');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  expect(await row.evaluate(element => element.querySelector('.matched-dish-hint') === window.__matchHint
+    && element.querySelector('img') === window.__browsePhoto)).toBe(true);
+});
+
+test('photo membership and credit updates retain surviving tiles and the selected tab indicator', async ({ page }) => {
+  await boot(page);
+  await openA(page);
+  const photosTab = page.getByRole('tab', { name: /Photos/ });
+  await photosTab.click();
+  await page.locator('#photoLibrary [data-library-filter=dish]').click();
+  const tile = page.locator('[data-library-key="dish:A-dish-0:A-0-photo-1"]');
+  await tile.focus();
+  await tile.evaluate(element => {
+    window.__focusedPhotoTile = element;
+    window.__focusedPhotoImage = element.querySelector('img');
+    window.__photoTabIndicator = document.querySelector('.detail-tab-indicator');
+  });
+  const dishes = structuredClone(rows[0].dishes);
+  dishes[2].dish_photos.push({
+    id: 'new-photo', photo_path: 'fixture/A/new.jpg', created_at: '2026-11-02T11:06:00Z'
+  });
+  await changeA(page, { dishes }, 'dish_photos');
+  await expect(photosTab).toHaveAccessibleName('Photos 9');
+  await expect(photosTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tile).toBeFocused();
+  dishes[0].dish_photos[0].contributor_name = 'Sami';
+  await changeA(page, { dishes }, 'dish_photos');
+  await expect(tile).toHaveAccessibleName(/Photo by Sami/);
+  expect(await tile.evaluate(element => element === window.__focusedPhotoTile
+    && element.querySelector('img') === window.__focusedPhotoImage
+    && document.querySelector('.detail-tab-indicator') === window.__photoTabIndicator)).toBe(true);
+  await expect(tile).toBeFocused();
+});
+
+test('background metadata changes retain the dish sheet carousel and focused photo', async ({ page }) => {
+  await boot(page);
+  await openA(page);
+  await page.locator('[data-action="open-dish-reviews"]').first().click();
+  const sheet = page.locator('#dishReviewsSheet');
+  const photo = sheet.locator('.dish-gallery-cover').nth(1);
+  await photo.focus();
+  await photo.evaluate(element => {
+    window.__sheetPhoto = element;
+    window.__sheetTrack = element.parentElement;
+  });
+  await changeA(page, { updated_at: '2026-11-02T11:00:00Z' });
+  await expect(page.locator('.restaurant-row[data-id="place-A"]')).toHaveAttribute('data-fingerprint', /1793617200000/);
+  await expect(photo).toBeFocused();
+  expect(await photo.evaluate(element => element === window.__sheetPhoto
+    && element.parentElement === window.__sheetTrack)).toBe(true);
+});
+
 async function gatedCloud(page){
  await page.route('**/*',r=>{
   const url=new URL(r.request().url());if(url.hostname!=='127.0.0.1')return r.abort();

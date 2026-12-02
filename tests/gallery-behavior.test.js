@@ -11,7 +11,8 @@ afterEach(()=>vi.restoreAllMocks());
 function setup(options={}) {
  document.body.innerHTML=readFileSync('index.html','utf8');
  const dialog=document.querySelector('#sharedGallery');
- dialog.showModal=vi.fn(); dialog.close=vi.fn();
+ dialog.showModal=vi.fn(()=>{ dialog.open=true; });
+ dialog.close=vi.fn((value)=>{ dialog.open=false; if(value!==undefined) dialog.returnValue=value; });
  const photos=[{id:'a',photo:'a.jpg',userId:'first'},{id:'b',photo:'b.jpg',userId:'second'}];
  mountGallery({dialog,photos,title:'Shared dish',...options});
  return {dialog,photos,remove:dialog.querySelector('[data-gallery-remove]'),confirm:dialog.querySelector('[data-gallery-confirm-remove]'),next:dialog.querySelector('[data-gallery-next]')};
@@ -93,7 +94,7 @@ it('shows a per-photo handoff action and closes before running it',()=>{
  expect(extra.hidden).toBe(false); expect(extra.textContent).toContain('Make it a dish');
  next.click(); expect(extra.hidden).toBe(true);
  dialog.querySelector('[data-gallery-prev]').click();
- dialog.close=vi.fn(()=>dialog.onclose());
+ dialog.close=vi.fn(()=>{ dialog.open=false; dialog.onclose(); });
  extra.onclick();
  expect(dialog.close).toHaveBeenCalled(); expect(run).toHaveBeenCalledWith(expect.objectContaining({id:'a'}));
  expect(onClose).toHaveBeenCalledWith({handedOff:true});
@@ -129,7 +130,7 @@ it('updates dish context with each photo, renders authored text safely and close
  expect(sheet.querySelector('img,script,b')).toBeNull();
  next.click();expect(trigger.hidden).toBe(true);expect(sheet.hidden).toBe(true);
  next.click();expect(sheet.hidden).toBe(true);
- dialog.onclose();expect(trigger.hidden).toBe(true);expect(sheet.hidden).toBe(true);
+ dialog.close();dialog.onclose();expect(trigger.hidden).toBe(true);expect(sheet.hidden).toBe(true);
 });
 it('shows score-only context with the author and no review prose',()=>{
  const {dialog}=setup({getContext:()=>({name:'Soup',average:'3',reviews:[{name:'Jo',score:'3',notes:''}]})});
@@ -156,11 +157,12 @@ it('keeps dish navigation outside the command row and returns conversions to tha
  next.click();expect(extra.parentElement).toBe(nav);expect(actions.hidden).toBe(true);
  extra.click();expect(dialog.close).toHaveBeenCalled();expect(run).toHaveBeenCalledTimes(1);
 });
-it('hides navigation during Trash confirmation and restores it on cancellation or failure',async()=>{
+it('keeps navigation in place and inactive during Trash confirmation',async()=>{
  const {dialog,remove,confirm}=setup({extraAction:()=>({label:'View dish',kind:'navigation',run:vi.fn()}),canRemove:()=>true,onRemove:vi.fn(async()=>{throw new Error('Try again');})});
  const nav=dialog.querySelector('[data-gallery-navigation]');
- remove.click();expect(nav.hidden).toBe(true);
- dialog.querySelector('[data-gallery-confirm-cancel]').click();expect(nav.hidden).toBe(false);
+ const footer=dialog.querySelector('.photo-viewer-footer');
+ remove.click();expect(nav.hidden).toBe(false);expect(footer.inert).toBe(true);
+ dialog.querySelector('[data-gallery-confirm-cancel]').click();expect(footer.inert).toBe(false);
  remove.click();await confirm.onclick();expect(nav.hidden).toBe(false);expect(dialog.querySelector('[data-gallery-actions]').hidden).toBe(false);
  expect(dialog.querySelector('[data-gallery-error]').textContent).toContain('Try again');
 });
@@ -183,7 +185,7 @@ it('ignores a completed decode after the gallery closes',async()=>{
  vi.spyOn(HTMLImageElement.prototype,'complete','get').mockReturnValue(false);
  const {dialog,remove}=setup({canRemove:()=>true,onRemove:vi.fn()});const image=dialog.querySelector('img');
  let resolve;image.decode=()=>new Promise(r=>resolve=r);image.onload();
- dialog.onclose();vi.spyOn(HTMLImageElement.prototype,'complete','get').mockReturnValue(true);resolve();await Promise.resolve();
+ dialog.close();dialog.onclose();vi.spyOn(HTMLImageElement.prototype,'complete','get').mockReturnValue(true);resolve();await Promise.resolve();
  expect(remove.disabled).toBe(true);expect(image.style.visibility).toBe('hidden');
 });
 
@@ -191,7 +193,23 @@ it('cancels a still-running paging animation when the viewer closes',()=>{
  const {dialog,next}=setup();const cancel=vi.fn();
  dialog.querySelector('img').animate=vi.fn(()=>({cancel,finished:new Promise(()=>{})}));
  next.click();expect(dialog.querySelector('img').animate).toHaveBeenCalledTimes(1);
- dialog.onclose();expect(cancel).toHaveBeenCalledTimes(1);
+ dialog.close();dialog.onclose();expect(cancel).toHaveBeenCalledTimes(1);
+});
+
+it('leaves a new gallery alone when a removed photo resolves after navigation',async()=>{
+ let resolve;
+ const onRemove=vi.fn(()=>new Promise(done=>{resolve=done;}));
+ const onClose=vi.fn();
+ const {dialog,remove,confirm}=setup({canRemove:()=>true,onRemove,onClose});
+ remove.click();
+ const request=confirm.onclick();
+ dialog.close('navigation');dialog.onclose();
+ expect(onClose).toHaveBeenCalledWith({handedOff:true});
+ mountGallery({dialog,title:'Next place',photos:[{id:'new',photo:'new.jpg'}]});
+ resolve();await request;
+ expect(dialog.open).toBe(true);
+ expect(dialog.querySelector('.shared-gallery-image').getAttribute('src')).toBe('new.jpg');
+ expect(dialog.querySelector('[data-gallery-error]').hidden).toBe(true);
 });
 
 

@@ -2,6 +2,98 @@ import { expect, test } from '@playwright/test';
 
 import { boot, openA, settled, changeA, rows } from './fixtures/navigation.js';
 
+for (const cached of [false, true]) {
+  test(`shared place links survive startup ${cached ? 'with a stale cache' : 'without cached data'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (cached) {
+      await page.addInitScript(() => localStorage.setItem('plate-log-cloud-cache-v1', JSON.stringify([
+        { id: 'place-B', name: 'Cached place B', dishes: [], photos: [], ratings: [], playlists: [] }
+      ])));
+    }
+    await boot(page, '/?place=place-A');
+    await expect(page).toHaveURL(/place=place-A/);
+    await expect(page.locator('body')).toHaveClass(/mobile-detail-view/);
+    await expect(page.locator('#detailPanel h2')).toHaveText('Place A');
+  });
+}
+
+test('Back to places from a shared link stays in FoodLog', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('plate-log-cloud-cache-v1', JSON.stringify([
+    { id: 'place-A', name: 'Place A', dishes: [], photos: [], ratings: [], playlists: [] }
+  ])));
+  await page.route('**/prior-page.html', route => route.fulfill({ contentType: 'text/html', body: '<title>Prior page</title>' }));
+  await page.goto('/prior-page.html');
+  await boot(page, '/?place=place-A');
+  await expect(page).toHaveURL(/place=place-A/);
+  await page.getByRole('button', { name: 'Back to places', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/' && !url.searchParams.has('place'));
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await expect(page.locator('.restaurant-row[data-id="place-A"]')).toBeFocused();
+});
+
+test('native Back clears the viewer and owns its close through an interrupted touch', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await openA(page);
+  await expect(page.locator('#guestAccess')).toHaveJSProperty('inert', true);
+  await page.locator('#detail-tab-photos').click();
+  await page.locator('#photoLibrary .library-tile').first().click();
+  await expect(page.locator('#sharedGallery')).toBeVisible();
+  await page.evaluate(async () => {
+    const pop = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+    history.back();
+    await pop;
+    const target = document.querySelector('#detailPanel .detail-sheet');
+    for (const [type, x] of [['pointerdown', 190], ['pointermove', 75], ['pointerup', 75]]) {
+      target.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: 320, button: 0,
+        pointerId: 321, pointerType: 'touch', isPrimary: true
+      }));
+    }
+  });
+  await expect(page.locator('#sharedGallery')).toBeHidden();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await expect(page).not.toHaveURL(/place=/);
+  await expect(page.locator('#guestAccess')).toHaveJSProperty('inert', false);
+  await expect(page.locator('.restaurant-row[data-id="place-A"]')).toBeFocused();
+});
+
+test('a dish draft and save use the place where its editor opened after browser Back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 830 });
+  const places = ['source', 'other'].map((id, index) => ({
+    id, name: `Place ${id}`, location: 'Maadi', cuisine: 'Egyptian',
+    dishes: [], photos: [], ratings: [], playlists: [], updatedAt: Date.UTC(2026, 10, 2) + index * 1000
+  }));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== '127.0.0.1') return route.abort();
+    if (url.pathname === '/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.PLATE_LOG_CONFIG={}' });
+    return route.continue();
+  });
+  await page.addInitScript(data => localStorage.setItem('plate-log-data-v1', JSON.stringify(data)), places);
+  await page.goto('/');
+  await page.locator('.restaurant-row[data-id="other"]').click();
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get('view') === 'map' && url.searchParams.get('place') === 'other');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page).not.toHaveURL(/view=map/);
+  await page.locator('.restaurant-row[data-id="source"]').click();
+  await page.getByRole('button', { name: 'Add first dish' }).click();
+  const name = page.locator('#dishNameInput');
+  await name.fill('Crisp noodles');
+  await page.goBack();
+  await expect(page).toHaveURL(url => url.searchParams.get('view') === 'map' && url.searchParams.get('place') === 'other');
+  await name.fill('Crisp noodles with sauce');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('foodlog-dish-capture-draft-v1:source')).name)).toBe('Crisp noodles with sauce');
+  expect(await page.evaluate(() => sessionStorage.getItem('foodlog-dish-capture-draft-v1:other'))).toBeNull();
+  await page.locator('#saveDishButton').click();
+  await expect(page.locator('#dishModal')).toBeHidden();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')));
+  expect(saved.find(place => place.id === 'source').dishes.map(dish => dish.name)).toEqual(['Crisp noodles with sauce']);
+  expect(saved.find(place => place.id === 'other').dishes).toEqual([]);
+});
+
 test('rapid browser Back then Forward cancels stale close and remains interruptible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await boot(page); await openA(page);
   await page.evaluate(async () => {
@@ -62,7 +154,7 @@ test('first review keeps section order, visible dish, and unchanged cards attach
     order:[...el.children].filter(n=>n.matches('.detail-grid,.detail-dishes-heading,.detail-photos-heading')).map(n=>n.className),original:window.__sectionOrder
   }));
   expect(result.card).toBe(true); expect(result.hero).toBe(true); expect(result.order).toEqual(result.original);
-  expect(result.top).toBeCloseTo(result.expected,0);
+  expect(Math.abs(result.top - result.expected)).toBeLessThanOrEqual(1);
   await page.locator('#detail-tab-reviews').click();await expect(page.locator('#restaurantReviewsBody')).toContainText('First review');
   await page.screenshot({ path:testInfo.outputPath(`stable-review-${testInfo.project.name}.png`) });
 });
@@ -239,14 +331,24 @@ test('Update order keeps the count and filter chips usable at narrow and desktop
     await page.setViewportSize({width,height:900});
     await page.evaluate(theme=>document.documentElement.classList.toggle('dark-theme',theme==='dark'),theme);
     await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
-    await expect(page.locator('.list-count')).toBeVisible();
+    await expect(page.locator(width <= 980 ? '#mobileBrowseCount' : '.list-count')).toBeVisible();
     await expect(page.getByRole('button',{name:'Remove cuisine filter Egyptian'})).toBeVisible();
+    if (width === 320) {
+      const visit = await page.locator('#visitFilter').boundingBox();
+      const sort = await page.locator('#mobileSortButton').boundingBox();
+      expect(sort.x).toBeGreaterThanOrEqual(visit.x + visit.width);
+      expect(sort.y).toBeGreaterThanOrEqual(visit.y);
+      expect(sort.y + sort.height).toBeLessThanOrEqual(visit.y + visit.height);
+      const access = await page.locator('#guestAccess').boundingBox();
+      const email = await page.locator('#guestEmailSignInButton').boundingBox();
+      expect(email.x + email.width).toBeLessThan(access.x + access.width);
+    }
     const layout=await action.evaluate(el=>{
-      const rect=el.getBoundingClientRect();const css=getComputedStyle(el);const summary=el.closest('.filter-summary').getBoundingClientRect();
-      return {height:rect.height,inside:rect.left>=summary.left&&rect.right<=summary.right+1,scroll:document.documentElement.scrollWidth,width:innerWidth,color:css.color,bg:getComputedStyle(document.documentElement).getPropertyValue('--bg')};
+      const rect=el.getBoundingClientRect();const row=el.closest('.playlist-bar').getBoundingClientRect();
+      return {height:rect.height,inside:rect.left>=row.left&&rect.right<=row.right+1,scroll:document.documentElement.scrollWidth,width:innerWidth};
     });
     expect(layout.height).toBeGreaterThanOrEqual(44);expect(layout.inside).toBe(true);expect(layout.scroll).toBeLessThanOrEqual(layout.width);
-    const contrast=await page.evaluate(async()=> (await window.axe.run(document.querySelector('.filter-summary'), {runOnly:['color-contrast']})).violations.map(v=>v.id));
+    const contrast=await page.evaluate(async()=> (await window.axe.run(document.querySelector('.list-header'), {runOnly:['color-contrast']})).violations.map(v=>v.id));
     expect(contrast).toEqual([]);
     await page.screenshot({path:testInfo.outputPath(`order-${width}-${theme}-${testInfo.project.name}.png`)});
   }

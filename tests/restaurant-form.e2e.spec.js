@@ -257,6 +257,38 @@ test('a rating-only draft survives Close even before the restaurant has a name',
   await expect(form.locator('#ratingReadout')).toHaveText('5 / 5');
 });
 
+test('a scrolled restaurant editor keeps its contents during dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const form = await open(page, 'Draft Table');
+  const close = form.locator('#closeRestaurantModal');
+  await form.locator('#addRestaurantLocation').click();
+  await form.evaluate(async dialog => {
+    await Promise.allSettled(dialog.getAnimations({ subtree: true }).map(animation => animation.finished));
+    const body = dialog.querySelector('#restaurantEditorBody');
+    body.scrollTop = body.scrollHeight;
+    dialog.exitSample = new Promise(resolve => {
+      dialog.querySelector('#closeRestaurantModal').addEventListener('click', () => {
+        const scroll = body.scrollTop;
+        const height = body.scrollHeight;
+        requestAnimationFrame(() => resolve({
+          scroll, height, exiting: getComputedStyle(dialog).display !== 'none',
+          retainedScroll: body.scrollTop, retainedHeight: body.scrollHeight
+        }));
+      }, { capture: true, once: true });
+    });
+  });
+  await close.click();
+  const sample = await form.evaluate(dialog => dialog.exitSample);
+  expect(sample.scroll).toBeGreaterThan(0);
+  if (sample.exiting) {
+    expect(sample.retainedScroll).toBe(sample.scroll);
+    expect(sample.retainedHeight).toBe(sample.height);
+  }
+  await page.getByRole('button', { name: 'Add restaurant', exact: true }).click();
+  await expect(form.locator('#nameInput')).toHaveValue('Draft Table');
+  await expect(form.locator('#additionalRestaurantLocations > *')).toHaveCount(1);
+});
+
 test('post-save Add photos opens the new restaurant Photos tab and file picker',async ({page})=>{
   const form=await open(page,'Post Save Photos Table');
   await form.getByRole('button',{name:'Save restaurant',exact:true}).click();
@@ -270,5 +302,8 @@ test('post-save Add photos opens the new restaurant Photos tab and file picker',
   await expect(page.locator('#detail-tab-photos')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#photoLibrary')).toBeVisible();
   await chooser.setFiles('tests/fixtures/photography/salad-anna-pelzer.jpg');
+  const confirmation = page.getByRole('dialog', { name: 'Photos for Post Save Photos Table' });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Upload 1 photo', exact: true }).click();
   await expect(page.locator('#photoLibraryBody .library-tile')).toHaveCount(1);
 });

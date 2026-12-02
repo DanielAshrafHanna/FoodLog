@@ -594,11 +594,19 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - An unchanged refresh plus the tested idle window must preserve list/detail nodes without child-node mutations. Map width/content changes retain a user camera; deliberate filter changes can refit. Playlist scrolling must use `auto` under reduced motion. Keep fresh row content with deterministic sorting ties, but retain presented order on background changes. New matches append; removed matches disappear. Update order, manual Refresh, and deliberate browse changes accept current sorting. The count/control slot must not shift layout. Cold-cloud URL/saved location and cuisine values, including Arabic aliases, survive option loading; unknown linked values remain clearable rather than expanding to All.
 - Include `lib/detail-view.js` in the built and precached shell. These checks use disposable local data/mocked remote responses; emulated Chromium does not establish physical Safari/Android frame-rate performance.
 
-- Phone list: no Places/List/Map bottom dock; exactly one labeled Add restaurant action for approved editors/local-only mode. Signed-out/waiting accounts retain visible sign-in/approval access without an empty dock.
+- Phone list: Feed and Saved use the bottom dock, and approved editors and local journals get one labeled Add restaurant action. Signed-out or waiting accounts retain visible sign-in and approval access without an empty dock.
 - Add opens the restaurant form directly; cancellation restores focus and retains the existing draft. Hide the floating action during typing, dialogs, popovers, photo viewers, and restaurant details. Contextual Add dish/review/photo controls remain available.
 - At 320px in both themes, the creation target is at least 48px high and stays inside 16px edge margins plus safe-area insets. The last restaurant can scroll fully above it.
 - Back, history, swipe, deep links, selected restaurant, filters, scroll restoration, and record contents must remain unchanged. Desktop retains List / Map; phones show a usable list when restoring a Map preference/link and desktop Map resumes after resizing wider.
 - Automated coverage: `tests/navigation-actions.e2e.spec.js` plus existing navigation, auth, creation, and lookup suites; all cloud behavior uses mocks.
+
+### Navigation, rendering and overlay continuity · 2026-12-02
+
+- `tests/navigation-stability.e2e.spec.js` checks cold shared links, a stale unrelated cache, incoming-link Back, native Back over a gallery, and dish editor ownership when browser history changes. Native Back finishes its committed close. App-initiated swipe still supports a re-grab. A fresh tap on an uncovered row waits for the committed return.
+- `tests/navigation-actions.e2e.spec.js` checks bottom-of-feed scroll and dock clearance through the entire drawer cycle. The Search shortcut returns to an interactive search field after the drawer closes. `tests/browse-controls.e2e.spec.js` checks Update order and keyboard reachability while preserving the feed’s position.
+- `tests/render-stability.e2e.spec.js` checks identity of a loaded Browse image, focused row action, existing Photos tile, active tab, and Dish Detail carousel during updates. A contributor change for the same photo ID must update the accessible name. Content removal must still remove the correct item.
+- `tests/menus-and-filters.e2e.spec.js` checks viewport-aware anchored menus and keyboard search. `tests/restaurant-form.e2e.spec.js` guards the scrolled capture sheet’s closing frame and draft on reopen. Leave outgoing content present until native dialog exit has settled.
+- `tests/photo-library.e2e.spec.js` and `tests/gallery-behavior.test.js` check stable viewer geometry, review rail scrolling, explicit focus handoff, and stale asynchronous work. A pending Make it a dish transfer belongs to the editor that requested it. Cover and Trash transactions retain their originating photo and place. [Audit and evidence](docs/navigation-rendering-audit-2026-12-02.md).
 
 ### Supplied FoodLog logo (2026-10-04)
 

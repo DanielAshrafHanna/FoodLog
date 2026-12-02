@@ -11,14 +11,14 @@ async function boot(page,theme){
 for(const theme of ['light','dark'])test(`${theme} restaurant identity and dish actions have a clear shared alignment`,async({page},info)=>{
  await boot(page,theme);const detail=page.locator('#detailPanel'),card=detail.locator('.dish-card').first();
  await expect(detail.locator('.detail-header-actions').getByRole('button',{name:'More',exact:true})).toBeVisible();
- await expect(detail.locator('.detail-primary-cta')).toHaveText('Add dish');
+ await expect(page.getByRole('button', {name:'Add dish',exact:true})).toBeVisible();
  await expect(detail.locator('.map-action')).toHaveCount(0);
  await expect(detail.locator('.detail-meta-row')).toContainText('New Cairo');await expect(detail.locator('.detail-meta-row')).toContainText('450–1,200 EGP');
  await detail.locator('.detail-bookmark-action').click();await expect(detail.locator('.detail-bookmark-action')).toHaveAttribute('aria-pressed','true');
  await expect(card.getByRole('button',{name:'Edit dish details',exact:true})).toHaveCount(0);
  await card.locator('[data-action="open-dish-reviews"]').click();
  const sheet=page.locator('#dishReviewsSheet');
- const review=sheet.getByRole('button',{name:'Edit review',exact:true}),photos=sheet.getByRole('button',{name:'Add photos',exact:true}),like=sheet.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
+ const review=sheet.getByRole('button',{name:'Add a note',exact:true}),photos=sheet.getByRole('button',{name:'Add photos',exact:true}),like=sheet.getByRole('button',{name:'Like Grilled chicken bowl',exact:true});
  const bounds=await Promise.all([review,photos,like].map(el=>el.boundingBox()));
  for(const box of bounds){expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeLessThanOrEqual(56);}
  if(info.project.name==='mobile-chromium')await expect(like).toBeInViewport();
