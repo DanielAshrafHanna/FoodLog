@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 async function detail(page) { await page.getByRole('button', { name: 'Fixture Kitchen, Visited', exact: true }).click(); }
 async function openEditReview(page) {
   await page.locator('#detail-tab-reviews').click();
-  await page.locator('[data-action="edit-my-restaurant-review"]').click();
+  await page.locator('#detailFab').click();
 }
 
 test('restaurant review draft survives Close, Escape and reload; stale draft cannot overwrite', async ({ page }) => {
@@ -25,7 +25,7 @@ test('restaurant review draft survives Close, Escape and reload; stale draft can
   let form = page.locator('#restaurantRatingModal');
   await form.getByLabel('Your review').fill('Keep my unsaved restaurant draft');
   await form.getByRole('button', { name: 'Close restaurant review', exact: true }).click();
-  await page.locator('[data-action="edit-my-restaurant-review"]').click();
+  await page.locator('#detailFab').click();
   await expect(form.getByLabel('Your review')).toHaveValue('Keep my unsaved restaurant draft');
   await form.press('Escape');
   await page.reload();
@@ -35,7 +35,7 @@ test('restaurant review draft survives Close, Escape and reload; stale draft can
   await expect(page.locator('.rating-row--mine')).toContainText('Keep my unsaved restaurant draft');
   const draftCount = await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('foodlog-restaurant-review-draft')).length);
   expect(draftCount).toBe(0);
-  await page.locator('[data-action="edit-my-restaurant-review"]').click();
+  await page.locator('#detailFab').click();
   await form.getByLabel('Your review').fill('Older draft');
   await form.press('Escape');
   await page.evaluate(() => {
@@ -92,7 +92,7 @@ test('Undo does not replace a newer local review', async ({ page }) => {
   await page.locator('.restaurant-score-link').click();
   await page.getByRole('button', { name: 'Actions for your review' }).click();
   await page.getByRole('button', { name: 'Move review to Trash', exact: true }).click();
-  await page.locator('#restaurantReviewsWriteButton').click();
+  await page.locator('#detailFab').click();
   const form = page.locator('#restaurantRatingModal');
   await form.getByRole('slider').press('End');
   await form.getByLabel('Your review').fill('New version');
@@ -181,8 +181,8 @@ test('star picker pointercancel reverts, playlist drag cancels hold, and mobile 
   if (info.project.name === 'mobile-chromium') {
     await page.getByRole('button', { name: 'Back to places', exact: true }).click();
     await expect(page.locator('#dockAddButton')).toBeVisible();
-    // Trigger a list-level toast (via Show all after filtering) and confirm no overlap with Add restaurant.
-    await page.locator('#visitFilter [data-visit="want"]').click();
+    // Trigger a list-level toast (via Reset after filtering) and confirm no overlap with Add restaurant.
+    await page.getByRole('searchbox').fill('Fixture');
     await page.locator('#playlistShowAllButton').click();
     await expect(page.locator('#toast')).toHaveClass(/is-open/);
     const [toastBox, addBox] = await Promise.all([

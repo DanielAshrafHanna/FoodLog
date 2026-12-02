@@ -59,7 +59,7 @@ test('photo and restaurant review shortcuts remain focused and return to their c
   await page.keyboard.press('Escape');await expect(opener).toBeFocused();
   await page.keyboard.press('Escape');
   await page.locator('#detailPanel .rating-summary-pill').click();
-  await page.locator('[data-action="edit-my-restaurant-review"]').click();const review=page.locator('#restaurantRatingModal');
+  await page.locator('#detailFab').click();const review=page.locator('#restaurantRatingModal');
   await expect(review).toBeVisible();await expect(page.locator('#restaurantModal')).toBeHidden();await expect(review.locator('input[type=file]')).toHaveCount(0);
 });
 test('narrow and dark focused dialogs have no serious accessibility issues or horizontal overflow',async({page})=>{
@@ -143,7 +143,7 @@ test('Add dish fits its contents and expanded fields scroll without losing its s
     await expect(card(page)).toBeVisible();
     for (const dark of [false,true]) {
       await page.evaluate(dark=>{document.documentElement.classList.toggle('dark-theme',dark);document.body.classList.toggle('dark-theme',dark);},dark);
-      await page.locator('#detailPanel').getByRole('button',{name:'Add dish',exact:true}).click();
+      await page.locator('#detailFab').click();
       const modal=page.locator('#dishModal');
       await expect(modal).toBeVisible();
       const more=modal.getByRole('button',{name:/More details/});
@@ -166,7 +166,7 @@ test('Add dish fits its contents and expanded fields scroll without losing its s
       await expect(modal.locator('.photo-capture-field')).toBeVisible();
       await modal.getByRole('button',{name:'Close',exact:true}).click();
       await expect(modal).toBeHidden();
-      await page.locator('#detailPanel').getByRole('button',{name:'Add dish',exact:true}).click();
+      await page.locator('#detailFab').click();
       await expect(modal.getByLabel('Your review (optional)')).toHaveValue('Keep this draft when the X closes the form.');
       await page.keyboard.press('Escape');
     }

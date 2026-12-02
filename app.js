@@ -2658,9 +2658,8 @@ function renderRestaurantReviewsSheet() {
 
   const write = document.querySelector("#restaurantReviewsWriteButton");
   if (write) {
-    // Eliminate duplicate Edit trigger when user's own review card is already below.
-    write.hidden = !canReview || ratings.length === 0 || Boolean(mine);
-    write.textContent = "+ Write a review";
+    // Floating #detailFab is the single primary write/edit action on Place Detail Reviews.
+    write.hidden = true;
   }
 
   paintReviewList(els.restaurantReviewsBody, renderRatingsBreakdown(restaurant));
@@ -2852,7 +2851,9 @@ function renderDishDetailSheet(dish) {
 
   if (els.dishReviewsWriteButton) {
     els.dishReviewsWriteButton.hidden = !canReview;
-    els.dishReviewsWriteButton.textContent = myReview ? "Edit review" : "Rate dish";
+    els.dishReviewsWriteButton.textContent = !myReview
+      ? "Rate dish"
+      : (myReview.notes?.trim() ? "Edit review" : "Add a note");
     els.dishReviewsWriteButton.classList.toggle("is-tonal-review", Boolean(myReview));
   }
   if (els.dishDetailSecondaryActions) {
@@ -2929,9 +2930,7 @@ function closeRestaurantRatingModal() {
   els.restaurantRatingModal?.close();
   if (restaurantReviewsActive()) {
     afterDialogFocusRestore(() => {
-      const writeBtn = document.querySelector("#restaurantReviewsWriteButton");
-      const target = (writeBtn && !writeBtn.hidden ? writeBtn : null)
-        ?? els.restaurantReviewsBody?.querySelector('[data-action="edit-my-restaurant-review"]')
+      const target = (!els.detailFab?.hidden ? els.detailFab : null)
         ?? els.restaurantReviewsBody?.querySelector('[data-own-review] [data-action="review-actions"]')
         ?? els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
       target?.focus({ preventScroll: true });
@@ -3110,8 +3109,13 @@ function closeOwnReviewActions() {
   document.querySelector('#reviewActionSheet').close();
   reviewActionContext = null;
   afterDialogFocusRestore(() => {
-    const target = context?.opener?.isConnected ? context.opener : restaurantReviewsActive() && context?.type === 'restaurant' ? document.querySelector('#restaurantReviewsWriteButton') : context?.type === 'dish'
-      ? liveDishControl(context.id, 'open-dish-reviews') : els.detailPanel.querySelector('[data-action="write-restaurant-rating"]');
+    const target = context?.opener?.isConnected
+      ? context.opener
+      : restaurantReviewsActive() && context?.type === 'restaurant'
+        ? (!els.detailFab?.hidden ? els.detailFab : els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]'))
+        : context?.type === 'dish'
+          ? liveDishControl(context.id, 'open-dish-reviews')
+          : els.detailPanel.querySelector('[data-action="write-restaurant-rating"]');
     target?.focus({ preventScroll: true });
   });
   return context;
@@ -6158,9 +6162,6 @@ function renderAdaptiveReviewsMarkup({
         ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
         : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
       : "";
-    const inlineEditBtn = !isDish && isMine && canReview
-      ? `<button class="review-inline-edit" type="button" data-action="edit-my-restaurant-review" aria-label="Edit your review">Edit</button>`
-      : "";
     const inlineDate = reviewTimestampMarkup(entry.updatedAt);
 
     return `
@@ -6178,7 +6179,6 @@ function renderAdaptiveReviewsMarkup({
             </div>
           </div>
           <span class="editorial-review-controls">
-            ${inlineEditBtn}
             ${removeBtn}
             ${isMine && canReview ? reviewActionsButton(mode, entityId, entry.email) : ""}
           </span>
@@ -6197,21 +6197,18 @@ function renderAdaptiveReviewsMarkup({
         ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
         : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
       : "";
-    const addNoteBtn = isMine && canReview
-      ? isDish
-        ? `<button type="button" class="also-rated-add-note" data-action="write-dish-review" data-dish-id="${escapeHtml(entityId)}">+ Add a note</button>`
-        : `<button type="button" class="also-rated-add-note" data-action="edit-my-restaurant-review">+ Add a note</button>`
-      : "";
     const dateEl = reviewTimestampMarkup(entry.updatedAt);
 
     return `
       <li class="${rowBaseClass} also-rated-row${isMine ? ` ${mineClass}` : ""}" data-rating-email="${escapeHtml(entry.email)}" ${isMine && canReview ? `data-own-review data-review-type="${mode}" data-review-id="${escapeHtml(entityId)}" data-review-email="${escapeHtml(entry.email)}"` : ""}>
         <div class="also-rated-person">
           <span class="also-rated-avatar${isMine ? " is-mine" : ""}" aria-hidden="true">${escapeHtml(likeInitials(displayName))}</span>
-          <span class="${rowBaseClass}-name also-rated-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+          <div class="also-rated-identity">
+            <span class="${rowBaseClass}-name also-rated-name">${escapeHtml(displayName)}${isMine ? ' <span class="rating-row-you">You</span>' : ""}</span>
+            ${dateEl}
+          </div>
         </div>
         <div class="also-rated-meta">
-          ${addNoteBtn || dateEl}
           <span class="also-rated-score" aria-label="Rated ${formatRating(entry.rating)} out of 5"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(entry.rating)}</strong></span>
           ${removeBtn}
           ${isMine && canReview ? reviewActionsButton(mode, entityId, entry.email) : ""}
@@ -6235,26 +6232,11 @@ function renderAdaptiveReviewsMarkup({
   }
 
   if (starOnlyEntries.length) {
-    if (!writtenEntries.length) {
-      const mine = ordered.find((entry) => entry.email.toLowerCase() === myEmail.toLowerCase());
-      const nudgeCopy = isDish
-        ? "Share what stood out — flavor, texture, or portion size."
-        : `Share what stood out about ${escapeHtml(entityName)} — vibe, service, or tips.`;
-      const nudgeBtn = canReview
-        ? isDish
-          ? `<button type="button" class="reviews-nudge-action" data-action="write-dish-review" data-dish-id="${escapeHtml(entityId)}">${mine ? "+ Add a note" : "Write a review"}</button>`
-          : `<button type="button" class="reviews-nudge-action" data-action="write-restaurant-rating">${mine ? "+ Add a note" : "Write a review"}</button>`
-        : "";
-      parts.push(`<div class="reviews-star-only-nudge">
-        <div class="reviews-star-only-copy">
-          <strong>No written notes yet</strong>
-          <span>${nudgeCopy}</span>
-        </div>
-        ${nudgeBtn}
-      </div>`);
-    }
+    const sectionHeading = writtenEntries.length
+      ? `Also rated by · ${starOnlyEntries.length}`
+      : `Ratings · ${starOnlyEntries.length}`;
     parts.push(`<div class="also-rated-section">
-      <h3 class="reviews-subsection-label">Also rated by · ${starOnlyEntries.length}</h3>
+      <h3 class="reviews-subsection-label">${sectionHeading}</h3>
       <ul class="also-rated-list">${starOnlyEntries.map(renderStarOnlyRow).join("")}</ul>
     </div>`);
   }
@@ -6272,7 +6254,6 @@ function renderRatingsBreakdown(restaurant) {
         <div class="detail-empty-icon detail-empty-icon--amber" aria-hidden="true">${starActionIcon}</div>
         <h4>No reviews yet</h4>
         <p>${canReview ? `Be the first to rate ${escapeHtml(restaurant.name)} and share your experience.` : "Sign in as an editor to rate this place."}</p>
-        ${canReview ? `<button class="primary-action compact" type="button" data-action="write-restaurant-rating">Write a review</button>` : ""}
       </div>
     </div>`;
   }
@@ -11004,6 +10985,7 @@ function updateDetailFab() {
   const icons = {
     dishes: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     reviews: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    editReview: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     photos: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
   };
   const restaurant = currentRestaurant();
@@ -11021,12 +11003,26 @@ function updateDetailFab() {
   const section = currentDetailSection();
   const myReview = myRestaurantRatingEntry(restaurant);
   let label = "Add dish";
-  if (section === "reviews") label = myReview ? "Edit review" : "Write review";
-  else if (section === "photos") label = "Add photos";
+  let icon = icons.dishes;
+  if (section === "reviews") {
+    if (!myReview) {
+      label = "Write review";
+      icon = icons.reviews;
+    } else if (!myReview.notes?.trim()) {
+      label = "Add a note";
+      icon = icons.editReview;
+    } else {
+      label = "Edit review";
+      icon = icons.editReview;
+    }
+  } else if (section === "photos") {
+    label = "Add photos";
+    icon = icons.photos;
+  }
   const prevSection = fab.dataset.fabSection;
   fab.dataset.fabSection = section;
   if (els.detailFabLabel) els.detailFabLabel.textContent = label;
-  if (els.detailFabIcon) els.detailFabIcon.innerHTML = icons[section] ?? icons.dishes;
+  if (els.detailFabIcon) els.detailFabIcon.innerHTML = icon;
   fab.setAttribute("aria-label", label);
   if (prevSection && prevSection !== section && !prefersReducedMotion() && typeof fab.animate === "function") {
     fab.animate(
@@ -12448,7 +12444,6 @@ function renderPhotoLibrary() {
   const counts = photoLibraryCounts(entries);
   const filter = photoLibrary.filter;
   document.querySelector('#photoLibraryPlace').textContent = restaurant.name;
-  document.querySelector('#photoLibraryAdd').hidden = !(state.canEdit || !canUseSupabase);
   for (const button of photoLibrary.dialog.querySelectorAll('[data-library-filter]')) {
     button.setAttribute('aria-pressed', String(button.dataset.libraryFilter === filter));
     button.querySelector('[data-library-count]').textContent = counts[button.dataset.libraryFilter];

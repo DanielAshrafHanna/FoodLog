@@ -527,11 +527,8 @@ __MODULE_PRELOADS__
             <button type="button" data-library-filter="place" aria-pressed="false">Place <span data-library-count="place">0</span></button>
             <button type="button" data-library-filter="dish" aria-pressed="false">Dishes <span data-library-count="dish">0</span></button>
           </div>
-          <label class="secondary-action compact upload-action photo-library-add place-section-action" id="photoLibraryAdd" hidden>
-            <span class="photo-library-add-label">+ Add<span class="sr-only"> photos</span></span>
-            <input id="photoLibraryInput" type="file" accept="image/*" multiple />
-          </label>
         </div>
+        <input id="photoLibraryInput" class="sr-only" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" />
         <div class="photo-library-body" id="photoLibraryBody"></div>
       </div>
     </section>

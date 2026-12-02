@@ -47,11 +47,11 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  await tabs.locator('[data-section=photos]').click();await page.locator('[data-library-filter=dish]').click();
  await tabs.locator('[data-section=reviews]').click();
  await expect(page.locator('#restaurantReviewsBody')).toContainText('A calm setting for lunch.');
- await page.locator('[data-action="edit-my-restaurant-review"]').click();
+ await page.locator('#detailFab').click();
  await page.locator('#restaurantRatingModal').getByLabel('Your review').fill('Updated in the reviews view.');
  await page.locator('#saveRestaurantRatingButton').click();
  await expect(page.locator('#restaurantReviewsBody')).toContainText('Updated in the reviews view.');
- await expect(page.locator('[data-action="edit-my-restaurant-review"]')).toBeFocused();
+ await expect(page.locator('#detailFab')).toBeFocused();
  await page.keyboard.press('Escape');await expect(tabs.locator('[data-section=reviews]')).toHaveAttribute('aria-selected','true');
  await tabs.locator('[data-section=photos]').click();await expect(page.locator('[data-library-filter=dish]')).toHaveAttribute('aria-pressed','true');
  await page.locator('#photoLibrary .library-tile').first().click();await expect(page.locator('#sharedGallery')).toBeVisible();
@@ -91,8 +91,9 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
  expect((await ratingPill.boundingBox()).height).toBeGreaterThanOrEqual(44);
  await ratingPill.click();
  await expect(nav.locator('[data-section=reviews]')).toHaveAttribute('aria-selected','true');
- const editReview=detail.locator('[data-action="edit-my-restaurant-review"]');
+ const editReview=page.locator('#detailFab');
  await expect(editReview).toBeVisible();
+ await expect(editReview).toContainText('Edit review');
  await editReview.click();
  await expect(page.locator('#restaurantRatingModal')).toBeVisible();await page.keyboard.press('Escape');
  await expect(editReview).toBeFocused();
@@ -181,8 +182,8 @@ test('restaurant reviews and their action fit the desktop split pane', async ({ 
   await expect.poll(() => reviews.evaluate(sheet => {
    const pane = sheet.parentElement.getBoundingClientRect();
    const bounds = sheet.getBoundingClientRect();
-   const action = (sheet.querySelector('[data-action="edit-my-restaurant-review"]') ?? sheet.querySelector('#restaurantReviewsWriteButton')).getBoundingClientRect();
-   return bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && action.right <= pane.right + 1;
+   const action = document.querySelector('#detailFab').getBoundingClientRect();
+   return bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && action.right <= window.innerWidth + 1;
   })).toBe(true);
  }
 });

@@ -413,12 +413,14 @@ for (const theme of ['light', 'dark']) {
     await page.keyboard.press('Escape');
     await expect(dishSheet).toBeHidden();
 
-    // Reviews tab (>= 3 ratings): histogram + filter pills, written first + compact star-only, inline Edit on own card
+    // Reviews tab (>= 3 ratings): histogram + filter pills, written first + compact star-only, single #detailFab CTA (no duplicate Edit/Write buttons)
     await detail.locator('#detail-tab-reviews').click();
     await expect(page.locator('#restaurantReviewsOverview')).toBeVisible();
     await expect(page.locator('#restaurantReviewsOverview .rating-dist-row')).toHaveCount(5);
     await expect(page.locator('#restaurantReviewsWriteButton')).toBeHidden();
-    await expect(page.locator('#restaurantReviewsBody [data-action="edit-my-restaurant-review"]')).toBeVisible();
+    await expect(page.locator('#restaurantReviewsBody [data-action="edit-my-restaurant-review"]')).toHaveCount(0);
+    await expect(page.locator('#restaurantReviewsBody .reviews-star-only-nudge')).toHaveCount(0);
+    await expect(page.locator('#detailFab')).toContainText('Edit review');
     await expect(page.locator('#restaurantReviewsBody .editorial-review-card')).toHaveCount(2);
     await expect(page.locator('#restaurantReviewsBody .also-rated-row')).toHaveCount(1);
     await page.locator('#restaurantReviewsOverview [data-review-filter="written"]').click();
@@ -428,8 +430,15 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('#restaurantReviewsBody .restaurant-rating-review')).toHaveCount(0);
     await checkAxe();
 
-    // Photos tab: single-row segmented filter + lightbox Set as main photo
+    // Photos tab: full-width 44px segmented filter + single #detailFab Add photos (no duplicate top + Add) + lightbox
     await detail.locator('#detail-tab-photos').click();
+    await expect(page.locator('#photoLibraryAdd')).toHaveCount(0);
+    await expect(page.locator('#detailFab')).toContainText('Add photos');
+    const photoFilterBox = await page.locator('#photoLibrary .photo-library-filter').boundingBox();
+    const photoGridBox = await page.locator('#photoLibrary .photo-library-grid').boundingBox();
+    expect(Math.abs(photoFilterBox.width - photoGridBox.width)).toBeLessThanOrEqual(2);
+    const photoFilterBtnHeights = await page.locator('#photoLibrary .photo-library-filter button').evaluateAll(btns => btns.map(b => b.getBoundingClientRect().height));
+    expect(photoFilterBtnHeights.every(h => h >= 44)).toBe(true);
     await expect(page.locator('#photoLibrary .library-tile')).toHaveCount(3);
     await page.locator('#photoLibrary .library-tile').first().click();
     await expect(page.locator('#sharedGallery')).toBeVisible();
