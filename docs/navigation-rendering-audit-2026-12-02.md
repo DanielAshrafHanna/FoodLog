@@ -1,6 +1,6 @@
 # FoodLog navigation and rendering audit
 
-2 December 2026 · Verified against production baseline `805ca0e`.
+2 December 2026 · Verified against production baseline `805ca0e` and deployed as `d79eeba`.
 
 The main defects were in the handoffs between screens. Opening or closing a place could change the feed underneath it. A background refresh could replace a focused control or leave new photo credits out of the rendered view. Editors and the photo viewer could outlive the place that opened them, so their original destination needed to stay explicit throughout the interaction.
 
