@@ -207,6 +207,22 @@ describe("bindSegmentedPill DOM & gesture contracts", () => {
     ctrl2.destroy();
   });
 
+  it("clears pressing state cleanly on pointerleave and window blur without stuck gesture", () => {
+    const { track } = setupTrack({ variant: "strong" });
+    const ctrl = bindSegmentedPill(track, { itemSelector: ".tab", variant: "strong" });
+
+    track.dispatchEvent(pointerEvent("pointerdown", { clientX: 48 }));
+    expect(track.classList.contains("is-seg-pressing")).toBe(true);
+    track.dispatchEvent(new Event("pointerleave"));
+    expect(track.classList.contains("is-seg-pressing")).toBe(false);
+
+    track.dispatchEvent(pointerEvent("pointerdown", { clientX: 48 }));
+    expect(track.classList.contains("is-seg-pressing")).toBe(true);
+    window.dispatchEvent(new Event("blur"));
+    expect(track.classList.contains("is-seg-pressing")).toBe(false);
+    ctrl.destroy();
+  });
+
   it("updates .detail-tab-indicator transform in place without replacing the node", () => {
     const indicator = document.createElement("span");
     indicator.className = "detail-tab-indicator";

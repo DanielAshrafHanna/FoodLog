@@ -18087,9 +18087,14 @@ html.dark-theme #mobileDockNav[data-segmented-enhanced="true"] {
   --seg-pill-shadow: 0 2px 8px rgb(0 0 0 / 34%);
 }
 
+#mobileDockNav[data-segmented-enhanced="true"] .mobile-dock-tab {
+  font-weight: 680;
+}
+
 #mobileDockNav[data-segmented-enhanced="true"] .mobile-dock-tab.active {
   background: transparent;
   box-shadow: none;
+  font-weight: 680;
 }
 
 #journalSectionSwitch[data-segmented-enhanced="true"] {

@@ -205,7 +205,31 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
       savedBox.x + savedBox.width / 2,
       feedBox.y + feedBox.height / 2
     );
-    await expect(page.locator("#mobileDockSavedButton")).toHaveAttribute("aria-pressed", "true");
+    // Wait for drag release settle, then tap Saved -> Feed via real pointer tap and verify full jelly spring
+    await page.waitForTimeout(350);
+    await page.evaluate(() => {
+      const dock = document.querySelector("#mobileDockNav");
+      const thumb = dock.querySelector(".seg-pill-thumb");
+      window.__dockTapProbe = { sawAnimating: false, minScaleY: 1, maxWidthRatio: 1 };
+      const baseW = document.querySelector("#mobileDockFeedButton").getBoundingClientRect().width;
+      const start = performance.now();
+      const probe = () => {
+        if (dock.classList.contains("is-seg-animating")) window.__dockTapProbe.sawAnimating = true;
+        const m = thumb.style.transform.match(/scaleY\(([0-9.]+)\)/);
+        if (m) window.__dockTapProbe.minScaleY = Math.min(window.__dockTapProbe.minScaleY, Number(m[1]));
+        const w = parseFloat(thumb.style.width) || baseW;
+        window.__dockTapProbe.maxWidthRatio = Math.max(window.__dockTapProbe.maxWidthRatio, w / baseW);
+        if (performance.now() - start < 260) requestAnimationFrame(probe);
+      };
+      requestAnimationFrame(probe);
+    });
+    await page.locator("#mobileDockFeedButton").click();
+    await page.waitForTimeout(260);
+    const tapFlight = await page.evaluate(() => window.__dockTapProbe);
+    expect(tapFlight.sawAnimating).toBe(true);
+    expect(tapFlight.minScaleY).toBeLessThan(0.95);
+    expect(tapFlight.maxWidthRatio).toBeGreaterThan(1.1);
+    await expect(page.locator("#mobileDockFeedButton")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("320px narrow phone keeps visit filter, count, and sort on one row with zero overflow", async ({ page }) => {
