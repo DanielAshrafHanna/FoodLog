@@ -26,6 +26,7 @@ const APP_SHELL = [
   "lib/reliable-sync.js",
   "lib/service-worker-update.js",
   "lib/sheet-swipe.js",
+  "lib/segmented-pill.js",
   "lib/filter-bar.js",
   "vendor/supabase-2.110.8.js",
   "assets/fonts/schibsted-grotesk-latin-variable.woff2",

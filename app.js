@@ -4,6 +4,7 @@ import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.j
 import { bindPageZoomLock } from './lib/page-zoom.js';
 import { afterOverlayExit, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
 import { bindSheetSwipe } from './lib/sheet-swipe.js';
+import { animateTabIndicator, bindSegmentedPill } from './lib/segmented-pill.js';
 import { galleryPhotos, mountGallery, mountDishCarousels, syncDishCarouselPosition, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
 import { buildPhotoLibrary, filterPhotoLibrary, groupLibraryByDish, photoLibraryCounts } from './lib/photo-library.js';
 import {
@@ -3917,7 +3918,7 @@ function startDetailSwipe(event) {
   suppressDetailPanelClick = false;
   if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
   const target = event.target;
-  if (target.closest("input, select, textarea, summary, .dish-carousel, .dish-photo-track, [contenteditable]")) return;
+  if (target.closest("input, select, textarea, summary, .dish-carousel, .dish-photo-track, [data-segmented-pill], [contenteditable]")) return;
   const interrupting = isDetailSwipeSettling();
   const canSwipeBack = !target.closest("button, a, [data-own-review]");
   const sectionPanel = !interrupting && event.clientX > DETAIL_BACK_EDGE_PX
@@ -8106,6 +8107,7 @@ function setRestaurantIntent(intent, { resetWantToGo = false } = {}) {
   if (!state.editingRestaurantId && resetWantToGo) els.restaurantWantToGo.checked = value === 'want';
   updateRestaurantVisitFields();
   els.restaurantReviewDisclosure.open = !state.editingRestaurantId && value === "visited";
+  syncSegmentedPills(["captureIntent"]);
 }
 
 function restaurantSectionValue() {
@@ -8118,6 +8120,7 @@ function setRestaurantFormSection(section) {
   const radio = els.restaurantForm?.querySelector(`input[name="restaurantSection"][value="${normalized}"]`);
   if (radio) radio.checked = true;
   syncRestaurantFormSectionUI();
+  syncSegmentedPills(["captureSection", "captureIntent"]);
 }
 
 function syncRestaurantFormSectionUI() {
@@ -8864,6 +8867,7 @@ function openRestaurantModal(id = null, options = {}) {
   renderRestaurantDuplicateWarning();
   els.restaurantModal.showModal();
   els.restaurantEditorBody.scrollTop = 0;
+  syncSegmentedPills(["captureSection", "captureIntent"], { immediate: true });
   if (!restaurant && initialSection === "dine_in" && els.mapsInput.value) scheduleMapsResolution();
   if (options.focusOrderChannels) {
     requestAnimationFrame(() => {
@@ -10864,6 +10868,7 @@ function openAuthModal() {
   els.settingsModal?.close();
   const dialog = document.querySelector('#authModal');
   if (!dialog.open) dialog.showModal();
+  syncSegmentedPills(["authMode"], { immediate: true });
 }
 function closeAuthModal() {
   document.querySelector('#authModal').close();
@@ -11267,6 +11272,7 @@ els.accountMenu?.addEventListener("beforetoggle", (event) => {
 });
 els.accountMenu?.addEventListener("toggle", (event) => {
   if (event.newState !== "open") return;
+  syncSegmentedPills(["themeChoice"], { immediate: true });
   requestAnimationFrame(() => els.accountMenu?.querySelector('[role="menuitem"]:not([hidden])')?.focus());
 });
 els.accountMenu?.addEventListener("keydown", (event) => {
@@ -12037,6 +12043,54 @@ bindSheetSwipe(document.querySelector("#photoContributionModal"), {
   onDismiss: () => document.querySelector("#photoContributionModal")?.close()
 });
 
+var segmentedPills = {
+  mobileDock: bindSegmentedPill(els.mobileDockNav, {
+    itemSelector: ".mobile-dock-tab",
+    variant: "strong"
+  }),
+  journalSection: bindSegmentedPill(els.journalSectionSwitch, {
+    itemSelector: ".journal-section-tab",
+    variant: "strong"
+  }),
+  visitFilter: bindSegmentedPill(els.visitFilter, {
+    itemSelector: ".visit-chip",
+    variant: "strong"
+  }),
+  photoLibrary: bindSegmentedPill(document.querySelector(".photo-library-filter"), {
+    itemSelector: "button[data-library-filter]",
+    variant: "tonal"
+  }),
+  primaryNav: bindSegmentedPill(document.querySelector("nav.primary-nav"), {
+    itemSelector: ".primary-nav-item[data-nav]",
+    variant: "tonal",
+    isDragEnabled: () => state.section === "dine_in"
+  }),
+  themeChoice: bindSegmentedPill(document.querySelector(".theme-choice-group"), {
+    itemSelector: ".theme-choice",
+    variant: "tonal"
+  }),
+  authMode: bindSegmentedPill(document.querySelector(".auth-mode"), {
+    itemSelector: "button",
+    variant: "strong"
+  }),
+  captureSection: bindSegmentedPill(document.querySelector("#restaurantSectionFieldset .section-choice-options"), {
+    itemSelector: ".section-choice-card",
+    variant: "strong"
+  }),
+  captureIntent: bindSegmentedPill(document.querySelector("#restaurantIntentFieldset .intent-options"), {
+    itemSelector: ".intent-card",
+    variant: "tonal"
+  })
+};
+
+function syncSegmentedPills(keys, { immediate = false } = {}) {
+  if (typeof segmentedPills === "undefined" || !segmentedPills) return;
+  const targetKeys = keys ?? Object.keys(segmentedPills);
+  for (const key of targetKeys) {
+    segmentedPills[key]?.sync({ immediate });
+  }
+}
+
 const placePhotoConfirmDialog = document.querySelector("#placePhotoConfirmModal");
 let placePhotoConfirmItems = [];
 let placePhotoConfirmRestaurantId = null;
@@ -12746,7 +12800,7 @@ function rememberDetailSectionPosition() {
   view.extents[view.selected] = Math.max(0, view.position - detailSectionAnchor());
   syncDetailScrolledState();
 }
-function applyDetailSection() {
+function applyDetailSection({ immediateIndicator = false } = {}) {
   const selected = currentDetailSection();
   const nav = els.detailPanel.querySelector('.detail-section-nav');
   lastDetailClientHeight = els.detailPanel.clientHeight;
@@ -12761,11 +12815,14 @@ function applyDetailSection() {
   });
   const indicator = nav?.querySelector('.detail-tab-indicator');
   if (indicator && tabs.length) {
-    indicator.style.transform = `translateX(${activeIndex * 100}%)`;
+    animateTabIndicator(indicator, activeIndex, { immediate: immediateIndicator });
   }
   for (const panel of els.detailPanel.querySelectorAll('[role="tabpanel"]')) {
     panel.style.minHeight = `${minimum + (panel.id === `detail-${selected}-panel` ? (detailSectionState()?.extents[selected] ?? 0) : 0)}px`;
     panel.hidden = panel.id !== `detail-${selected}-panel`;
+  }
+  if (selected === 'photos') {
+    syncSegmentedPills(["photoLibrary"], { immediate: true });
   }
   updateDetailFab();
 }
@@ -12778,7 +12835,7 @@ window.addEventListener('resize', () => {
     if (!els.detailPanel.dataset.restaurantId || (window.innerWidth <= 980 && !state.mobileDetailOpen)) return;
     if (!els.detailPanel.getBoundingClientRect().height) return;
     const position = detailSectionState()?.position ?? els.detailPanel.scrollTop;
-    applyDetailSection();
+    applyDetailSection({ immediateIndicator: true });
     els.detailPanel.scrollTop = position;
   });
 }, {passive:true});

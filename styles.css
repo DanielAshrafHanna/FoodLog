@@ -17919,3 +17919,296 @@ html.dark-theme .section-choice-card:has(input:checked) {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Sticky-Resistance Segmented Pill Selectors (lib/segmented-pill.js)
+   ========================================================================== */
+
+[data-segmented-enhanced="true"] {
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-segmented-enhanced="true"] > :not(.seg-pill-thumb):not(.seg-pill-overlay) {
+  position: relative;
+  z-index: 1;
+}
+
+.seg-pill-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-radius: var(--seg-pill-radius, 999px);
+  background: var(--seg-pill-bg, var(--action-bg));
+  border: var(--seg-pill-border, 0);
+  box-shadow: var(--seg-pill-shadow, 0 1px 4px rgb(7 61 74 / 16%));
+  contain: layout style;
+  will-change: transform, width;
+}
+
+.seg-pill-thumb[hidden] {
+  display: none;
+}
+
+.seg-pill-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  color: var(--seg-pill-ink, var(--action-ink));
+}
+
+.seg-pill-mirror {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: var(--seg-mirror-weight, 700);
+  line-height: 1;
+}
+
+.seg-pill-mirror svg {
+  flex: none;
+  opacity: 1;
+}
+
+.seg-pill-mirror .mobile-dock-count {
+  background: rgb(255 255 255 / 20%);
+  color: inherit;
+}
+
+html.dark-theme .seg-pill-mirror .mobile-dock-count {
+  background: rgb(0 0 0 / 16%);
+  color: inherit;
+}
+
+.seg-pill-mirror .visit-chip-count {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.9;
+  color: inherit;
+}
+
+/* Strong-fill tracks: while gliding or dragging, lift pill over unselected base text
+   and reveal selected ink strictly inside the pill clip so contrast stays crisp mid-flight. */
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > .seg-pill-thumb {
+  z-index: 2;
+}
+
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > .seg-pill-overlay {
+  opacity: 1;
+  visibility: visible;
+}
+
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > :not(.seg-pill-thumb):not(.seg-pill-overlay),
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > :not(.seg-pill-thumb):not(.seg-pill-overlay).active,
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > :not(.seg-pill-thumb):not(.seg-pill-overlay)[aria-pressed="true"],
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating > :not(.seg-pill-thumb):not(.seg-pill-overlay):has(input:checked) {
+  color: var(--muted);
+}
+
+[data-segmented-enhanced="true"][data-segmented-variant="strong"].is-seg-animating .mobile-dock-count {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent-text);
+}
+
+/* Tonal tracks: during drag, highlight the previewed option cleanly while keeping base text legible. */
+[data-segmented-enhanced="true"][data-segmented-variant="tonal"].is-seg-dragging > :not(.seg-pill-thumb):not(.seg-pill-overlay) {
+  color: var(--muted);
+}
+
+[data-segmented-enhanced="true"][data-segmented-variant="tonal"].is-seg-dragging > .is-seg-preview {
+  color: var(--ink);
+}
+
+/* Suppress press-scale jitter while actively dragging across segments. */
+[data-segmented-enhanced="true"].is-seg-dragging > :not(.seg-pill-thumb):not(.seg-pill-overlay):active {
+  transform: none;
+}
+
+/* Focus rings on real buttons (z-index: 1) stay cleanly above the resting pill (z-index: 0)
+   without lifting unselected base text above the clipped overlay (z-index: 3) mid-flight. */
+
+/* --- Per-selector pill tokens & transparent active item overrides --- */
+
+#mobileDockNav[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 2px 8px rgb(7 61 74 / 18%);
+  --seg-mirror-weight: 700;
+}
+
+html.dark-theme #mobileDockNav[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 2px 8px rgb(0 0 0 / 34%);
+}
+
+#mobileDockNav[data-segmented-enhanced="true"] .mobile-dock-tab.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+#journalSectionSwitch[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 700;
+}
+
+html.dark-theme #journalSectionSwitch[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+#journalSectionSwitch[data-segmented-enhanced="true"] .journal-section-tab.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+html .list-header #visitFilter[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 650;
+}
+
+html.dark-theme .list-header #visitFilter[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+html .list-header #visitFilter[data-segmented-enhanced="true"] .visit-chip.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.detail-photos-view .photo-library-filter[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--panel);
+  --seg-pill-radius: 10px;
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+html.dark-theme .detail-photos-view .photo-library-filter[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--surface-pressed);
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.detail-photos-view .photo-library-filter[data-segmented-enhanced="true"] button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+html .primary-nav[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--panel);
+  --seg-pill-border: 1px solid var(--line);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+html.dark-theme .primary-nav[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--surface-pressed);
+  --seg-pill-border: 1px solid var(--line-strong);
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+html .primary-nav[data-segmented-enhanced="true"] .primary-nav-item.active,
+html.dark-theme .primary-nav[data-segmented-enhanced="true"] .primary-nav-item.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.theme-choice-group[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--panel);
+  --seg-pill-radius: 9px;
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+
+html.dark-theme .theme-choice-group[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--surface-pressed);
+  --seg-pill-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+}
+
+html .theme-choice-group[data-segmented-enhanced="true"] .theme-choice[aria-checked="true"],
+html.dark-theme .theme-choice-group[data-segmented-enhanced="true"] .theme-choice[aria-checked="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.auth-mode[data-segmented-enhanced="true"] {
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 9px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 700;
+}
+
+html.dark-theme .auth-mode[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.auth-mode[data-segmented-enhanced="true"] button {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.auth-mode[data-segmented-enhanced="true"] button[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--action-ink);
+  box-shadow: none;
+}
+
+.section-choice-options[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 700;
+}
+
+html.dark-theme .section-choice-options[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.section-choice-options[data-segmented-enhanced="true"] .section-choice-card:has(input:checked) {
+  background: transparent;
+  box-shadow: none;
+}
+
+#restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--surface-pressed);
+  --seg-pill-border: 1px solid var(--line-strong);
+  --seg-pill-radius: 9px;
+  --seg-pill-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+}
+
+#restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] .intent-card:has(input:checked) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Shared spring-driven settle for Place Detail 2px underline (.detail-tab-indicator). */
+html .detail-tab-indicator[data-spring-indicator="true"] {
+  transition: none;
+}
