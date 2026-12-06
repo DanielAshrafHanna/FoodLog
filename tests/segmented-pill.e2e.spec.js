@@ -180,7 +180,8 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
       py: allBox.y + allBox.height / 2
     });
 
-    expect(edgePullCheck.leftPullX).toBeGreaterThanOrEqual(-8);
+    expect(edgePullCheck.leftPullX).toBeGreaterThanOrEqual(-22);
+    expect(edgePullCheck.leftPullX).toBeLessThan(0);
     await expect(orderedBtn).toHaveAttribute("aria-pressed", "true");
 
     // Drag #mobileDockNav Feed -> Saved and cancel mid-drag: zero commits

@@ -17930,11 +17930,18 @@ html.dark-theme .section-choice-card:has(input:checked) {
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
+  transform: translate3d(var(--seg-track-nudge, 0px), 0, 0);
 }
 
 [data-segmented-enhanced="true"] > :not(.seg-pill-thumb):not(.seg-pill-overlay) {
   position: relative;
   z-index: 1;
+}
+
+/* Strong-fill tracks animate text color via the clipped overlay; disable CSS color
+   transitions on the base buttons so settle handoff is instant with zero dim flash. */
+[data-segmented-enhanced="true"][data-segmented-variant="strong"] > :not(.seg-pill-thumb):not(.seg-pill-overlay) {
+  transition-property: transform;
 }
 
 .seg-pill-thumb {
@@ -17947,9 +17954,35 @@ html.dark-theme .section-choice-card:has(input:checked) {
   border-radius: var(--seg-pill-radius, 999px);
   background: var(--seg-pill-bg, var(--action-bg));
   border: var(--seg-pill-border, 0);
-  box-shadow: var(--seg-pill-shadow, 0 1px 4px rgb(7 61 74 / 16%));
+  box-shadow: var(--seg-pill-shadow, 0 1px 4px rgb(7 61 74 / 16%)), var(--seg-pill-rim, inset 0 1px 0 rgb(255 255 255 / 22%));
+  transform-origin: center center;
   contain: layout style;
   will-change: transform, width;
+  transition: box-shadow 180ms var(--ease-out);
+}
+
+[data-segmented-enhanced="true"].is-seg-animating > .seg-pill-thumb,
+[data-segmented-enhanced="true"].is-seg-dragging > .seg-pill-thumb {
+  box-shadow: var(--seg-pill-active-shadow, 0 4px 14px rgb(7 61 74 / 24%)), var(--seg-pill-rim, inset 0 1px 0 rgb(255 255 255 / 28%));
+}
+
+[data-segmented-enhanced="true"].is-seg-pressing:not(.is-seg-dragging):not(.is-seg-animating) > .seg-pill-thumb {
+  filter: brightness(1.04);
+}
+
+html.dark-theme [data-segmented-enhanced="true"][data-segmented-variant="strong"] {
+  --seg-pill-rim: inset 0 1px 0 rgb(255 255 255 / 72%);
+  --seg-pill-active-shadow: 0 4px 16px rgb(0 0 0 / 42%);
+}
+
+[data-segmented-enhanced="true"][data-segmented-variant="tonal"] {
+  --seg-pill-rim: inset 0 1px 0 rgb(255 255 255 / 65%);
+  --seg-pill-active-shadow: 0 3px 10px rgb(11 35 40 / 14%);
+}
+
+html.dark-theme [data-segmented-enhanced="true"][data-segmented-variant="tonal"] {
+  --seg-pill-rim: inset 0 1px 0 rgb(255 255 255 / 12%);
+  --seg-pill-active-shadow: 0 4px 12px rgb(0 0 0 / 45%);
 }
 
 .seg-pill-thumb[hidden] {
