@@ -17958,7 +17958,7 @@ html.dark-theme .section-choice-card:has(input:checked) {
   transform-origin: center center;
   contain: layout style;
   will-change: transform, width;
-  transition: box-shadow 180ms var(--ease-out);
+  transition: box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
 }
 
 [data-segmented-enhanced="true"].is-seg-animating > .seg-pill-thumb,
@@ -18246,7 +18246,368 @@ html.dark-theme .section-choice-options[data-segmented-enhanced="true"] {
   box-shadow: none;
 }
 
+/* Place Detail Dishes filter bar (All | Must order | Top rated) */
+.dishes-filter-pills[data-segmented-enhanced="true"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-sunken, var(--panel-soft));
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 650;
+}
+
+html.dark-theme .dishes-filter-pills[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.dishes-filter-pills[data-segmented-enhanced="true"] .dishes-filter-pill {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.dishes-filter-pills[data-segmented-enhanced="true"] .dishes-filter-pill.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--action-ink);
+}
+
+.dishes-filter-pills[data-segmented-enhanced="true"].is-seg-animating .dishes-filter-icon {
+  color: #ea580c;
+}
+
+.dishes-filter-pills[data-segmented-enhanced="true"].is-seg-animating .dishes-filter-star {
+  color: var(--star-color);
+}
+
+.seg-pill-mirror .dishes-filter-icon,
+.seg-pill-mirror .dishes-filter-star {
+  color: inherit;
+}
+
+/* Place Detail & Dish Detail Reviews filter bar (All | Written | Recent | Highest) */
+.review-filter-pills[data-segmented-enhanced="true"] {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-sunken, var(--panel-soft));
+  --seg-pill-bg: var(--ink);
+  --seg-pill-ink: var(--panel);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 650;
+}
+
+html.dark-theme .review-filter-pills[data-segmented-enhanced="true"] {
+  --seg-pill-bg: #eceae4;
+  --seg-pill-ink: #16181d;
+  --seg-pill-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill,
+#dishReviewsSheet .review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill:not(.is-active) {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill.is-active,
+#dishReviewsSheet .review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill.is-active,
+html.dark-theme .review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill.is-active,
+html.dark-theme #dishReviewsSheet .review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill.is-active {
+  background: transparent;
+  border-color: transparent;
+}
+
+@media (max-width: 390px) {
+  .review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill {
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+}
+
+/* Dish verdict pickers (Must order | Solid | Skip): tonal semantic color-morphing jelly pill */
+.verdict-picker[data-segmented-enhanced="true"],
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"] {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-sunken, var(--panel-soft));
+  --seg-pill-bg: var(--panel);
+  --seg-pill-border: 1px solid transparent;
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.verdict-picker[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--must_order[aria-pressed="true"]),
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--must_order.is-seg-preview),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--must_order[aria-pressed="true"]),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--must_order.is-seg-preview) {
+  --seg-pill-bg: var(--verdict-must-bg);
+  --seg-pill-border: 1px solid var(--verdict-must-border);
+}
+
+.verdict-picker[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--solid[aria-pressed="true"]),
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--solid.is-seg-preview),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--solid[aria-pressed="true"]),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--solid.is-seg-preview) {
+  --seg-pill-bg: var(--verdict-solid-bg);
+  --seg-pill-border: 1px solid var(--verdict-solid-border);
+}
+
+.verdict-picker[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--skip[aria-pressed="true"]),
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--skip.is-seg-preview),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"]:not(.is-seg-dragging):has(.verdict-choice--skip[aria-pressed="true"]),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging:has(.verdict-choice--skip.is-seg-preview) {
+  --seg-pill-bg: var(--verdict-skip-bg);
+  --seg-pill-border: 1px solid var(--verdict-skip-border);
+}
+
+.verdict-picker[data-segmented-enhanced="true"] .verdict-choice,
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"] .verdict-choice {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.verdict-picker[data-segmented-enhanced="true"] .verdict-choice::after,
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"] .verdict-choice::after {
+  inset: -4px -2px;
+}
+
+.verdict-picker[data-segmented-enhanced="true"] .verdict-choice:is(.is-selected, [aria-pressed="true"]),
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"] .verdict-choice:is(.is-selected, [aria-pressed="true"]) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--must_order.is-seg-preview,
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--must_order.is-seg-preview {
+  color: var(--verdict-must-ink);
+}
+
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--solid.is-seg-preview,
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--solid.is-seg-preview {
+  color: var(--verdict-solid-ink);
+}
+
+.verdict-picker[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--skip.is-seg-preview,
+.dish-sheet-verdict-bar[data-segmented-enhanced="true"].is-seg-dragging .verdict-choice--skip.is-seg-preview {
+  color: var(--verdict-skip-ink);
+}
+
+/* Browse playlist rail (#playlistSwitcher): tap-to-glide jelly pill preserving native horizontal scroll */
+html .list-header #playlistSwitcher[data-segmented-enhanced="true"] {
+  touch-action: pan-x pan-y;
+  --seg-pill-bg: var(--action-bg);
+  --seg-pill-ink: var(--action-ink);
+  --seg-pill-radius: 999px;
+  --seg-pill-shadow: 0 2px 8px rgb(7 61 74 / 16%);
+  --seg-mirror-weight: 650;
+}
+
+html.dark-theme .list-header #playlistSwitcher[data-segmented-enhanced="true"] {
+  --seg-pill-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+html .list-header #playlistSwitcher[data-segmented-enhanced="true"] .playlist-chip.active,
+html.dark-theme .list-header #playlistSwitcher[data-segmented-enhanced="true"] .playlist-chip.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html .list-header #playlistSwitcher[data-segmented-enhanced="true"].is-seg-animating .playlist-chip,
+html.dark-theme .list-header #playlistSwitcher[data-segmented-enhanced="true"].is-seg-animating .playlist-chip {
+  color: var(--ink);
+}
+
+html .list-header #playlistSwitcher[data-segmented-enhanced="true"].is-seg-animating .playlist-chip.active,
+html.dark-theme .list-header #playlistSwitcher[data-segmented-enhanced="true"].is-seg-animating .playlist-chip.active {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html .list-header #playlistSwitcher[data-segmented-enhanced="true"].is-seg-animating .playlist-chip.active .playlist-chip-count {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.seg-pill-mirror .playlist-chip-count {
+  color: inherit;
+  opacity: 0.92;
+  background: transparent;
+}
+
 /* Shared spring-driven settle for Place Detail 2px underline (.detail-tab-indicator). */
+.detail-section-nav {
+  overflow-x: clip;
+}
+
 html .detail-tab-indicator[data-spring-indicator="true"] {
   transition: none;
+  transform-origin: center center;
+}
+
+/* Clip horizontal swipe glide on #photoLibrary so wider travel never widens .detail-panel. */
+#photoLibrary {
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   App-Wide Tactile Micro-Motion System (lib/micro-motion.js)
+   ========================================================================== */
+
+:root {
+  --ease-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-jelly: linear(
+      0, 0.011 1.4%, 0.044 2.9%, 0.165 6.3%, 0.562 14.3%, 0.752 18.6%,
+      0.903 23.1%, 1.006 27.6%, 1.064 32.5%, 1.084 37.8%, 1.076 43.8%,
+      1.022 57.9%, 0.996 68.5%, 0.994 77.6%, 1.001 91.5%, 1
+    );
+  }
+}
+
+/* 1. iOS/Jitter-style jelly toggle switches: elastic knob stretch on press & spring glide on toggle. */
+.switch-row input[type="checkbox"] {
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
+}
+
+.switch-row input[type="checkbox"]::after {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  transition:
+    transform 320ms var(--ease-jelly),
+    width 200ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+}
+
+.switch-row input[type="checkbox"]:not(:disabled):active::after {
+  width: 28px;
+}
+
+.switch-row input[type="checkbox"]:not(:disabled):checked:active::after {
+  transform: translateX(14px);
+}
+
+/* 2. Elastic toast entrance + swipe-down dismissal. */
+.toast.is-open {
+  pointer-events: auto;
+  touch-action: pan-x;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 360ms var(--ease-jelly);
+}
+
+.toast.is-toast-dragging {
+  transition: none;
+  transform: translateX(-50%) translateY(var(--toast-drag-y, 0px)) scale(1);
+  opacity: var(--toast-drag-opacity, 1);
+}
+
+/* 3. Dynamic-Island FLIP width morphing on #detailFab + tactile spring rebound on primary FABs & chips. */
+.detail-floating-fab:not([hidden]) {
+  transition: transform 280ms var(--ease-jelly), background-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.detail-floating-fab.is-morphing {
+  overflow: hidden;
+  white-space: nowrap;
+  transition: none;
+}
+
+.mobile-create-action {
+  transition: transform 280ms var(--ease-jelly), box-shadow 180ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.detail-floating-fab:not([hidden]):not(:disabled):active,
+.mobile-create-action:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+.playlist-chip,
+.verdict-choice,
+.filter-chip,
+.review-filter-pill,
+.dish-filter-pill,
+.price-segments label {
+  transition:
+    transform 260ms var(--ease-jelly),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+.verdict-choice:not(:disabled):active,
+.review-filter-pill:not(:disabled):active,
+.dish-filter-pill:not(:disabled):active,
+.price-segments label:active {
+  transform: scale(0.95);
+}
+
+/* 4. Star rating fill & readout spring pulse anchors cleanly on the left edge. */
+.star-input-track .stars-fill {
+  transform-origin: left center;
+}
+
+.star-input-readout {
+  display: inline-block;
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input[type="checkbox"]::after,
+  .toast.is-open,
+  .detail-floating-fab:not([hidden]),
+  .mobile-create-action,
+  .playlist-chip,
+  .verdict-choice,
+  .filter-chip,
+  .review-filter-pill,
+  .dish-filter-pill,
+  .price-segments label {
+    transition: none;
+  }
+  .detail-floating-fab:not([hidden]):not(:disabled):active,
+  .mobile-create-action:not(:disabled):active,
+  .verdict-choice:not(:disabled):active,
+  .review-filter-pill:not(:disabled):active,
+  .dish-filter-pill:not(:disabled):active,
+  .price-segments label:active {
+    transform: none;
+  }
+  .switch-row input[type="checkbox"]:not(:disabled):active::after {
+    width: 22px;
+  }
+  .switch-row input[type="checkbox"]:not(:disabled):checked:active::after {
+    transform: translateX(20px);
+  }
 }

@@ -4,7 +4,17 @@ import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.j
 import { bindPageZoomLock } from './lib/page-zoom.js';
 import { afterOverlayExit, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
 import { bindSheetSwipe } from './lib/sheet-swipe.js';
-import { animateTabIndicator, bindSegmentedPill } from './lib/segmented-pill.js';
+import { animateTabIndicator, bindSegmentedPill, scrubTabIndicator } from './lib/segmented-pill.js';
+import {
+  animateBookmarkPop,
+  animateChipPop,
+  animateCountBump,
+  animateHeartPop,
+  animateMorphPill,
+  animateStarTick,
+  bindToastSwipe,
+  mapSwipeContentOffset
+} from './lib/micro-motion.js';
 import { galleryPhotos, mountGallery, mountDishCarousels, syncDishCarouselPosition, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
 import { buildPhotoLibrary, filterPhotoLibrary, groupLibraryByDish, photoLibraryCounts } from './lib/photo-library.js';
 import {
@@ -1478,6 +1488,10 @@ function previewPickerFromPointer(picker, event) {
   if (value === null) return;
   paintStarsFill(picker.fillEl, value);
   if (picker.readout) picker.readout.textContent = `${formatRating(value)} / 5`;
+  if (picker.dragging && picker.lastTickValue !== value) {
+    picker.lastTickValue = value;
+    animateStarTick(picker.fillEl, picker.readout, value);
+  }
 }
 
 function endPickerDrag(picker, event, cancelled = false) {
@@ -1490,6 +1504,7 @@ function endPickerDrag(picker, event, cancelled = false) {
   const activePointerId = picker.pointerId ?? event?.pointerId;
   picker.dragging = false;
   picker.pointerId = null;
+  picker.lastTickValue = null;
   track.classList.remove("is-dragging");
   try {
     if (activePointerId !== undefined && activePointerId !== null && track.hasPointerCapture?.(activePointerId)) {
@@ -1855,18 +1870,6 @@ function getShareUrl(restaurantId) {
   return url.toString();
 }
 
-function animateTactilePop(element, { animate = true } = {}) {
-  if (!animate || !element?.isConnected || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard" || typeof element.animate !== "function") return;
-  element.animate(
-    [
-      { transform: "scale(1)" },
-      { transform: "scale(1.22)", offset: 0.42 },
-      { transform: "scale(1)" }
-    ],
-    { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-  );
-}
-
 function bindBackdropDismiss(dialog, onDismiss) {
   if (!dialog) return;
   let startedOnBackdrop = false;
@@ -1878,6 +1881,19 @@ function bindBackdropDismiss(dialog, onDismiss) {
     startedOnBackdrop = false;
     if (shouldDismiss) onDismiss();
   });
+}
+
+function dismissToastNow() {
+  if (!els.toast) return;
+  clearTimeout(toastTimer);
+  clearTimeout(toastCleanupTimer);
+  els.toast.onfocusin = null;
+  els.toast.onfocusout = null;
+  els.toast.classList.remove("is-open");
+  toastCleanupTimer = setTimeout(() => {
+    els.toast.hidden = true;
+    toastCleanupTimer = null;
+  }, 220);
 }
 
 function showToast(message, action = null) {
@@ -2513,14 +2529,24 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
       await saveWantToGoRemote(restaurant.id, want);
       applyWantToGoLocal(restaurant, want);
       render();
-      if (want) animateTactilePop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${CSS.escape(restaurant.id)}"] svg`), { animate });
+      if (want) {
+        const escapedId = CSS.escape(restaurant.id);
+        animateBookmarkPop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${escapedId}"] svg`), { animate });
+        animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
+        animateCountBump(els.mobileDockSavedCount, { animate });
+      }
       showToast(want ? "Added to Bookmarks" : "Removed from Bookmarks");
       void loadRemoteData();
     } else {
       applyWantToGoLocal(restaurant, want);
       saveLocalData();
       render();
-      if (want) animateTactilePop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${CSS.escape(restaurant.id)}"] svg`), { animate });
+      if (want) {
+        const escapedId = CSS.escape(restaurant.id);
+        animateBookmarkPop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${escapedId}"] svg`), { animate });
+        animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
+        animateCountBump(els.mobileDockSavedCount, { animate });
+      }
       showToast(want ? "Added to Bookmarks" : "Removed from Bookmarks");
     }
   } catch (error) {
@@ -2819,6 +2845,16 @@ function syncReviewFilterButtons(container, filter) {
     button.classList.toggle('is-active', selected);
     button.setAttribute('aria-pressed', String(selected));
   }
+  const track = container.querySelector('.review-filter-pills');
+  if (track) {
+    const slot = container === els.dishReviewsBody || container === els.dishReviewsSheet
+      ? "dishReviewsFilter"
+      : "restaurantReviewsFilter";
+    syncSegmentedSlot(slot, track, {
+      itemSelector: ".review-filter-pill",
+      variant: "strong"
+    });
+  }
 }
 
 function changeReviewFilter(target, container, update) {
@@ -2926,8 +2962,14 @@ function renderRestaurantReviewsSheet() {
         const replacement = summary.querySelector(`[data-review-filter="${CSS.escape(filter)}"]`) ?? els.restaurantReviewsBody;
         replacement.focus({ preventScroll: true });
       }
+      syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
+      syncSegmentedSlot("restaurantReviewsFilter", summary.querySelector(".review-filter-pills"), {
+        itemSelector: ".review-filter-pill",
+        variant: "strong"
+      }, { immediate: true });
+    } else {
+      syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
     }
-    syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
   }
 
   const write = document.querySelector("#restaurantReviewsWriteButton");
@@ -3127,6 +3169,14 @@ function renderDishDetailSheet(dish) {
       </div>
     `);
     syncReviewFilterButtons(body, getReviewFilter(scopeKey));
+    syncSegmentedSlot("dishSheetVerdict", body.querySelector(".dish-sheet-verdict-bar"), {
+      itemSelector: ".verdict-choice",
+      variant: "tonal"
+    }, { immediate: !sameDish });
+    syncSegmentedSlot("dishReviewsFilter", body.querySelector(".review-filter-pills"), {
+      itemSelector: ".review-filter-pill",
+      variant: "strong"
+    }, { immediate: !sameDish });
     mountDishCarousels(body);
     if (body.querySelector(".dish-photo-track") !== previousTrack || !sameDish) restoreDishDetailPhotoPosition(dish.id);
     if (body.scrollTop !== prevScroll) body.scrollTop = prevScroll;
@@ -3183,6 +3233,14 @@ function openDishReviewsSheet(dishId, opener = document.activeElement) {
   if (!els.dishReviewsSheet?.open) {
     if (isDifferentDish && els.dishReviewsBody) els.dishReviewsBody.scrollTop = 0;
     els.dishReviewsSheet?.showModal();
+    syncSegmentedSlot("dishSheetVerdict", els.dishReviewsBody?.querySelector(".dish-sheet-verdict-bar"), {
+      itemSelector: ".verdict-choice",
+      variant: "tonal"
+    }, { immediate: true });
+    syncSegmentedSlot("dishReviewsFilter", els.dishReviewsBody?.querySelector(".review-filter-pills"), {
+      itemSelector: ".review-filter-pill",
+      variant: "strong"
+    }, { immediate: true });
     restoreDishDetailPhotoPosition(dish.id);
     syncDishSheetScrollState();
     navigator.vibrate?.(12);
@@ -3696,13 +3754,21 @@ function flushPendingDetailRender() {
   if (pendingDetailRender && !detailSwipeGesture && !detailCarouselTouchActive && !isDetailSwipeSettling()) render();
 }
 
-function clearDetailSwipeGesture() {
+function clearDetailSwipeGesture({ settleScrub = true } = {}) {
   const gesture = detailSwipeGesture;
   detailSwipeGesture = null;
   if (!gesture) return null;
   if (gesture.sectionSwipe) {
     gesture.sectionPanel?.style.removeProperty("transform");
+    gesture.sectionPanel?.style.removeProperty("opacity");
     gesture.photoBody?.style.removeProperty("transform");
+    gesture.photoBody?.style.removeProperty("opacity");
+    if (settleScrub) {
+      if (gesture.scrubbedPhotoPill) segmentedPills.photoLibrary?.scrub(null, { settle: true });
+      if (gesture.scrubbedTabIndicator) {
+        animateTabIndicator(els.detailPanel.querySelector(".detail-tab-indicator"), DETAIL_SECTIONS.indexOf(gesture.section));
+      }
+    }
   }
   try {
     if (els.detailPanel.hasPointerCapture(gesture.pointerId)) {
@@ -3958,7 +4024,11 @@ function startDetailSwipe(event) {
     photoFilter: photoLibrary.filter,
     photoBody: photoLibrary.body,
     photoOffset: 0,
+    photoOpacity: 1,
     sectionOffset: 0,
+    sectionOpacity: 1,
+    scrubbedPhotoPill: false,
+    scrubbedTabIndicator: false,
     sectionMotion: Boolean(sectionPanel) && !prefersReducedMotion(),
     deltaX: originX,
     samples: [{ x: originX, time: performance.now() }]
@@ -4005,16 +4075,42 @@ function moveDetailSwipe(event) {
     if (gesture.sectionMotion) {
       const nextPhotoFilter = gesture.photoLibrarySwipe ? adjacentPhotoLibraryFilter(gesture.photoFilter, rawX) : null;
       if (nextPhotoFilter && gesture.photoBody?.isConnected) {
+        if (gesture.scrubbedTabIndicator) {
+          animateTabIndicator(els.detailPanel.querySelector(".detail-tab-indicator"), DETAIL_SECTIONS.indexOf(gesture.section));
+          gesture.scrubbedTabIndicator = false;
+        }
         gesture.sectionOffset = 0;
+        gesture.sectionOpacity = 1;
         gesture.sectionPanel.style.removeProperty("transform");
-        gesture.photoOffset = Math.sign(rawX) * Math.min(DETAIL_SECTION_TRAVEL_PX, Math.abs(rawX) * 0.2);
-        gesture.photoBody.style.transform = `translateX(${gesture.photoOffset}px)`;
+        gesture.sectionPanel.style.removeProperty("opacity");
+        const mapped = mapSwipeContentOffset(rawX, { hasAdjacent: true });
+        gesture.photoOffset = mapped.offset;
+        gesture.photoOpacity = mapped.opacity;
+        gesture.photoBody.style.transform = `translateX(${mapped.offset.toFixed(2)}px)`;
+        gesture.photoBody.style.opacity = String(mapped.opacity);
+        segmentedPills.photoLibrary?.scrub(-mapped.progress);
+        gesture.scrubbedPhotoPill = true;
       } else {
+        if (gesture.scrubbedPhotoPill) {
+          segmentedPills.photoLibrary?.scrub(null, { settle: true });
+          gesture.scrubbedPhotoPill = false;
+        }
         gesture.photoOffset = 0;
+        gesture.photoOpacity = 1;
         gesture.photoBody?.style.removeProperty("transform");
-        const limit = adjacentDetailSection(gesture.section, rawX) ? DETAIL_SECTION_TRAVEL_PX : DETAIL_SWIPE_AXIS_PX;
-        gesture.sectionOffset = Math.sign(rawX) * Math.min(limit, Math.abs(rawX) * 0.2);
-        gesture.sectionPanel.style.transform = `translateX(${gesture.sectionOffset}px)`;
+        gesture.photoBody?.style.removeProperty("opacity");
+        const hasAdjacent = Boolean(adjacentDetailSection(gesture.section, rawX));
+        const mapped = mapSwipeContentOffset(rawX, { hasAdjacent });
+        gesture.sectionOffset = mapped.offset;
+        gesture.sectionOpacity = mapped.opacity;
+        gesture.sectionPanel.style.transform = `translateX(${mapped.offset.toFixed(2)}px)`;
+        gesture.sectionPanel.style.opacity = String(mapped.opacity);
+        const indicator = els.detailPanel.querySelector(".detail-tab-indicator");
+        const baseIndex = DETAIL_SECTIONS.indexOf(gesture.section);
+        if (indicator && baseIndex >= 0) {
+          scrubTabIndicator(indicator, baseIndex - mapped.progress);
+          gesture.scrubbedTabIndicator = true;
+        }
       }
     }
   } else {
@@ -4026,7 +4122,7 @@ function moveDetailSwipe(event) {
 function finishDetailSwipe(event, cancelled = false) {
   if (!detailSwipeGesture || event.pointerId !== detailSwipeGesture.pointerId) return;
 
-  const gesture = clearDetailSwipeGesture();
+  const gesture = clearDetailSwipeGesture({ settleScrub: false });
   const intent = detailNavigation.current();
   if (gesture.axis !== "horizontal") {
     resetDetailSwipeStyles();
@@ -4047,23 +4143,33 @@ function finishDetailSwipe(event, cancelled = false) {
       const shouldSwitchFilter = !cancelled && photoLibraryActive() && gesture.photoBody?.isConnected
         && photoLibrary.filter === gesture.photoFilter && meetsThreshold;
       if (shouldSwitchFilter) {
-        selectPhotoLibraryFilter(nextPhotoFilter, { swipeDirection: direction });
-      } else if (gesture.photoOffset && gesture.photoBody?.isConnected) {
-        animateDetailSection(gesture.photoBody, `translateX(${gesture.photoOffset}px)`);
+        segmentedPills.photoLibrary?.scrub(null);
+        selectPhotoLibraryFilter(nextPhotoFilter, { swipeDirection: direction, velocity: Math.abs(velocity) });
+      } else {
+        if (gesture.scrubbedPhotoPill) segmentedPills.photoLibrary?.scrub(null, { settle: true });
+        if (gesture.photoOffset && gesture.photoBody?.isConnected) {
+          animateDetailSection(gesture.photoBody, `translateX(${gesture.photoOffset.toFixed(2)}px)`, gesture.photoOpacity ?? 1, { rebound: true });
+        }
       }
       flushPendingDetailRender();
       return;
     }
+    if (gesture.scrubbedPhotoPill) segmentedPills.photoLibrary?.scrub(null, { settle: true });
     const next = adjacentDetailSection(gesture.section, gesture.deltaX);
     const shouldSwitch = !cancelled && next && gesture.sectionPanel.isConnected && gesture.section === currentDetailSection()
       && meetsThreshold;
     if (shouldSwitch) {
       const focused = document.activeElement;
       const restoreTabFocus = gesture.sectionPanel.contains(focused) || focused?.id === `detail-tab-${gesture.section}`;
-      selectDetailSection(next, { preserveScroll: true, swipeDirection: direction });
+      selectDetailSection(next, { preserveScroll: true, swipeDirection: direction, velocity: Math.abs(velocity) });
       if (restoreTabFocus) els.detailPanel.querySelector(`#detail-tab-${next}`)?.focus({ preventScroll: true });
-    } else if (gesture.sectionOffset && gesture.sectionPanel.isConnected && !gesture.sectionPanel.hidden) {
-      animateDetailSection(gesture.sectionPanel, `translateX(${gesture.sectionOffset}px)`);
+    } else {
+      if (gesture.scrubbedTabIndicator) {
+        animateTabIndicator(els.detailPanel.querySelector(".detail-tab-indicator"), DETAIL_SECTIONS.indexOf(gesture.section));
+      }
+      if (gesture.sectionOffset && gesture.sectionPanel.isConnected && !gesture.sectionPanel.hidden) {
+        animateDetailSection(gesture.sectionPanel, `translateX(${gesture.sectionOffset.toFixed(2)}px)`, gesture.sectionOpacity ?? 1, { rebound: true });
+      }
     }
     flushPendingDetailRender();
     return;
@@ -5374,6 +5480,7 @@ function renderPlaylistFilter(matchingCount) {
     els.mobileBrowseCount.setAttribute("aria-label", state.loading ? "" : `${visibleCount} ${visibleCount === 1 ? "place" : "places"}`);
   }
   syncPlaylistScrollEdges();
+  syncSegmentedPills(["playlistSwitcher"], { immediate: state.loading });
   if (els.playlistShowAllButton) {
     // On phones, only show Reset when Search or Filter Sheet filters are active
     // so tapping All / Not visited / Visited or Feed / Saved never jumps the list.
@@ -7367,7 +7474,11 @@ function renderDetail({ preserveScroll = false } = {}) {
   photoLibrary.dialog.hidden = false;
   mountDishCarousels(els.detailPanel);
   applyDetailSection();
-  if (photoLibraryActive()) { photoLibrary.restaurantId = restaurant.id; photoLibrary.filter = detailSectionState().filter; renderPhotoLibrary(); }
+  syncSegmentedSlot("dishesFilter", els.detailPanel.querySelector(".dishes-filter-pills"), {
+    itemSelector: ".dishes-filter-pill",
+    variant: "strong"
+  }, { immediate: previousRestaurantId !== restaurant.id });
+  if (photoLibraryActive()) { photoLibrary.restaurantId = restaurant.id; photoLibrary.filter = detailSectionState().filter; renderPhotoLibrary({ immediatePill: previousRestaurantId !== restaurant.id }); }
   if (restaurantReviewsActive()) { restaurantReviewsId = restaurant.id; renderRestaurantReviewsSheet(); }
   if (els.dishReviewsSheet?.open && dishReviewsDishId) {
     const activeDish = dishById(dishReviewsDishId);
@@ -7583,7 +7694,7 @@ async function toggleDishLike(dishId, opener, { animate = true } = {}) {
     state.submitting.delete(key);
     render();
     if (liked && !dishLikeErrors.has(dishId)) {
-      animateTactilePop(liveDishControl(dishId, 'toggle-dish-like', opener)?.querySelector('svg'), { animate });
+      animateHeartPop(liveDishControl(dishId, 'toggle-dish-like', opener)?.querySelector('svg'), { animate });
     }
     if (shouldRestoreFocus) {
       afterDialogFocusRestore(() => {
@@ -9254,6 +9365,8 @@ function setVerdictPickerValue(picker, input, value) {
     button.classList.toggle("is-selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
+  if (picker === els.dishVerdictPicker) syncSegmentedPills(["dishVerdict"]);
+  if (picker === els.dishDetailsVerdictPicker) syncSegmentedPills(["dishDetailsVerdict"]);
 }
 
 function bindVerdictPicker(picker, input, onChange = null) {
@@ -9264,6 +9377,7 @@ function bindVerdictPicker(picker, input, onChange = null) {
     const current = normalizeDishVerdict(input?.value);
     const next = current === choice ? "" : choice;
     setVerdictPickerValue(picker, input, next);
+    if (!current && next && event.detail !== 0) animateChipPop(button);
     onChange?.(next);
   });
 }
@@ -9277,6 +9391,10 @@ function syncDishSheetVerdictButtons(dishId, verdict) {
     const selected = normalizeDishVerdict(btn.dataset.verdict) === normalized;
     btn.classList.toggle("is-selected", selected);
     btn.setAttribute("aria-pressed", String(selected));
+  });
+  syncSegmentedSlot("dishSheetVerdict", bar, {
+    itemSelector: ".verdict-choice",
+    variant: "tonal"
   });
 }
 
@@ -9495,6 +9613,7 @@ function openDishDetails(dishId, opener = document.activeElement) {
   document.querySelector('#dishDetailsDuplicate').hidden = true;
   clearFormValidation(form, document.querySelector('#dishDetailsError'));
   document.querySelector('#dishDetailsModal').showModal();
+  syncSegmentedPills(["dishDetailsVerdict"], { immediate: true });
   if (window.innerWidth > 680) requestAnimationFrame(() => document.querySelector('#dishDetailsName').focus());
 }
 function closeDishDetails() {
@@ -9623,6 +9742,7 @@ function openDishModal(id = null, { fresh = false, restaurantId = currentRestaur
   renderDishDuplicateWarning();
   renderPhotoPreview();
   els.dishModal.showModal();
+  syncSegmentedPills(["dishVerdict"], { immediate: true });
   void hydrateQueuedPhotos(
     dishPhotoQueue,
     els.photoPreview,
@@ -12042,6 +12162,7 @@ bindSheetSwipe(document.querySelector("#photoContributionModal"), {
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-photos"),
   onDismiss: () => document.querySelector("#photoContributionModal")?.close()
 });
+bindToastSwipe(els.toast, { onDismiss: dismissToastNow });
 
 var segmentedPills = {
   mobileDock: bindSegmentedPill(els.mobileDockNav, {
@@ -12080,8 +12201,40 @@ var segmentedPills = {
   captureIntent: bindSegmentedPill(document.querySelector("#restaurantIntentFieldset .intent-options"), {
     itemSelector: ".intent-card",
     variant: "tonal"
+  }),
+  playlistSwitcher: bindSegmentedPill(els.playlistSwitcher, {
+    itemSelector: ".playlist-chip",
+    variant: "strong",
+    isDragEnabled: () => false
+  }),
+  dishVerdict: bindSegmentedPill(els.dishVerdictPicker, {
+    itemSelector: ".verdict-choice",
+    variant: "tonal"
+  }),
+  dishDetailsVerdict: bindSegmentedPill(els.dishDetailsVerdictPicker, {
+    itemSelector: ".verdict-choice",
+    variant: "tonal"
   })
 };
+
+var dynamicPillSlots = new Map();
+
+function syncSegmentedSlot(slotName, track, options, { immediate = false } = {}) {
+  if (typeof dynamicPillSlots === "undefined" || !dynamicPillSlots) return null;
+  const existing = dynamicPillSlots.get(slotName);
+  if (existing && existing.track !== track) {
+    existing.controller.destroy();
+    dynamicPillSlots.delete(slotName);
+  }
+  if (!track?.isConnected) return null;
+  let entry = dynamicPillSlots.get(slotName);
+  if (!entry) {
+    entry = { track, controller: bindSegmentedPill(track, options) };
+    dynamicPillSlots.set(slotName, entry);
+  }
+  entry.controller.sync({ immediate });
+  return entry.controller;
+}
 
 function syncSegmentedPills(keys, { immediate = false } = {}) {
   if (typeof segmentedPills === "undefined" || !segmentedPills) return;
@@ -12360,6 +12513,7 @@ function updateDetailFab() {
     !hasEmptyDishesCta &&
     (isPhone ? state.mobileDetailOpen : state.activeSurface === "places")
   );
+  const wasVisible = !fab.hidden;
   fab.hidden = !visible;
   document.body.classList.toggle("has-detail-fab", visible);
   if (!visible) return;
@@ -12382,15 +12536,14 @@ function updateDetailFab() {
     icon = icons.photos;
   }
   const prevSection = fab.dataset.fabSection;
+  const shouldMorph = wasVisible && Boolean(prevSection && prevSection !== section);
+  const prevWidth = shouldMorph ? fab.offsetWidth : 0;
   fab.dataset.fabSection = section;
   if (els.detailFabLabel) els.detailFabLabel.textContent = label;
   if (els.detailFabIcon) els.detailFabIcon.innerHTML = icon;
   fab.setAttribute("aria-label", label);
-  if (prevSection && prevSection !== section && !prefersReducedMotion() && typeof fab.animate === "function") {
-    fab.animate(
-      [{ transform: "scale(0.94)", opacity: 0.84 }, { transform: "scale(1)", opacity: 1 }],
-      { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-    );
+  if (shouldMorph) {
+    animateMorphPill(fab, els.detailFabIcon, prevWidth);
   }
 }
 
@@ -12490,6 +12643,9 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
     }
   }
   if (action === "quick-dish-verdict") {
+    const bar = target.closest(".dish-sheet-verdict-bar");
+    const hadSelection = Boolean(bar?.querySelector('.verdict-choice[aria-pressed="true"]'));
+    if (!hadSelection && event.detail !== 0) animateChipPop(target);
     void quickUpdateDishVerdict(target.dataset.dishId || dishReviewsDishId, target.dataset.verdict);
   }
   if (action === "dish-gallery") {
@@ -12817,11 +12973,13 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   if (indicator && tabs.length) {
     animateTabIndicator(indicator, activeIndex, { immediate: immediateIndicator });
   }
+  const photosPanel = els.detailPanel.querySelector('#detail-photos-panel');
+  const wasPhotosHidden = Boolean(photosPanel?.hidden);
   for (const panel of els.detailPanel.querySelectorAll('[role="tabpanel"]')) {
     panel.style.minHeight = `${minimum + (panel.id === `detail-${selected}-panel` ? (detailSectionState()?.extents[selected] ?? 0) : 0)}px`;
     panel.hidden = panel.id !== `detail-${selected}-panel`;
   }
-  if (selected === 'photos') {
+  if (selected === 'photos' && (wasPhotosHidden || immediateIndicator)) {
     syncSegmentedPills(["photoLibrary"], { immediate: true });
   }
   updateDetailFab();
@@ -12839,15 +12997,17 @@ window.addEventListener('resize', () => {
     els.detailPanel.scrollTop = position;
   });
 }, {passive:true});
-function animateDetailSection(panel, fromTransform, fromOpacity = 1) {
-  if (!panel || prefersReducedMotion()) return;
+function animateDetailSection(panel, fromTransform, fromOpacity = 1, { duration, rebound = false } = {}) {
+  if (!panel || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard") return;
   detailSectionAnimation?.cancel();
   detailSectionAnimation = panel.animate(
-    [{opacity: fromOpacity, transform: fromTransform}, {opacity: 1, transform: 'none'}],
-    {duration: 160, easing: getComputedStyle(panel).getPropertyValue('--ease-out').trim()}
+    [{ opacity: fromOpacity, transform: fromTransform }, { opacity: 1, transform: "none" }],
+    rebound
+      ? { duration: duration ?? 300, easing: "cubic-bezier(0.34, 1.4, 0.64, 1)" }
+      : { duration: duration ?? 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
   );
 }
-function selectDetailSection(section, {opener = null, animate = true, preserveScroll = false, swipeDirection = 0} = {}) {
+function selectDetailSection(section, { opener = null, animate = true, preserveScroll = false, swipeDirection = 0, velocity = 0 } = {}) {
   const view = detailSectionState();
   if (!view || !DETAIL_SECTIONS.includes(section)) return;
   if (detailSwipeGesture?.sectionSwipe) clearDetailSwipeGesture();
@@ -12858,11 +13018,17 @@ function selectDetailSection(section, {opener = null, animate = true, preserveSc
   view.selected = section;
   detailSectionAnimation?.cancel(); detailSectionAnimation = null;
   applyDetailSection();
+  if (section === 'dishes') {
+    syncSegmentedSlot("dishesFilter", els.detailPanel.querySelector(".dishes-filter-pills"), {
+      itemSelector: ".dishes-filter-pill",
+      variant: "strong"
+    }, { immediate: true });
+  }
   if (section === 'reviews') { restaurantReviewsId = currentRestaurant().id; renderRestaurantReviewsSheet(); }
   if (section === 'photos') {
     photoLibrary.restaurantId = currentRestaurant().id;
     photoLibrary.filter = view.filter;
-    renderPhotoLibrary();
+    renderPhotoLibrary({ immediatePill: true });
   }
   const panel = els.detailPanel.querySelector(`#detail-${section}-panel`);
   if (preserveScroll) {
@@ -12871,8 +13037,11 @@ function selectDetailSection(section, {opener = null, animate = true, preserveSc
   rememberDetailSectionPosition();
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});
   if (changed && animate) {
-    const from = swipeDirection ? `translateX(${swipeDirection * DETAIL_SECTION_TRAVEL_PX}px)` : 'translateY(4px)';
-    animateDetailSection(panel, from, .65);
+    const dir = swipeDirection || Math.sign(DETAIL_SECTIONS.indexOf(section) - DETAIL_SECTIONS.indexOf(previous));
+    const travel = swipeDirection ? 52 : 30;
+    const duration = swipeDirection ? Math.round(Math.max(180, Math.min(250, 250 - velocity * 45))) : 225;
+    const from = dir ? `translateX(${dir * travel}px) scale(0.988)` : 'translateY(4px)';
+    animateDetailSection(panel, from, 0.62, { duration });
   }
 }
 function updateActiveDetailSection() { applyDetailSection(); }
@@ -12950,6 +13119,10 @@ els.detailPanel.addEventListener("click", (event) => {
       view.dishFilter = filter;
       const dishes = filterDetailDishes(activeRecords(currentRestaurant().dishes ?? []), filter);
       updateDetailResults(() => updateDishGrid(grid, dishes.map(renderDish).join(""), filter));
+      syncSegmentedSlot("dishesFilter", target.closest(".dishes-filter-pills"), {
+        itemSelector: ".dishes-filter-pill",
+        variant: "strong"
+      });
     }
   }
   if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId, target);
@@ -13850,7 +14023,7 @@ function openPhotoLibrary(opener = null, filter = 'all', animate = true) {
   selectDetailSection('photos',{opener,animate});
 }
 
-function renderPhotoLibrary() {
+function renderPhotoLibrary({ immediatePill = false } = {}) {
   const restaurant = restaurantById(photoLibrary.restaurantId);
   if (!restaurant || restaurant.deletedAt) {
     closePhotoLibrary({ restoreFocus: false });
@@ -13864,6 +14037,7 @@ function renderPhotoLibrary() {
     button.setAttribute('aria-pressed', String(button.dataset.libraryFilter === filter));
     button.querySelector('[data-library-count]').textContent = counts[button.dataset.libraryFilter];
   }
+  syncSegmentedPills(["photoLibrary"], { immediate: immediatePill });
   const visible = filterPhotoLibrary(entries, filter);
   let markup;
   if (!visible.length) {
@@ -13893,18 +14067,22 @@ function renderPhotoLibrary() {
   }
 }
 
-function selectPhotoLibraryFilter(filter, { swipeDirection = 0 } = {}) {
+function selectPhotoLibraryFilter(filter, { swipeDirection = 0, velocity = 0, animate = true } = {}) {
   if (!PHOTO_LIBRARY_FILTERS.includes(filter) || photoLibrary.filter === filter) return;
+  const prevFilter = photoLibrary.filter;
   const restoreFilterFocus = photoLibrary.dialog.contains(document.activeElement) && document.activeElement.matches('[data-library-filter]');
   photoLibrary.filter = filter;
   const view = detailSectionState();
   if (view) view.filter = filter;
-  updateDetailResults(renderPhotoLibrary);
+  updateDetailResults(() => renderPhotoLibrary({ immediatePill: !animate }));
   if (restoreFilterFocus) {
     photoLibrary.dialog.querySelector(`[data-library-filter="${filter}"]`)?.focus({ preventScroll: true });
   }
-  if (swipeDirection && photoLibrary.body?.isConnected) {
-    animateDetailSection(photoLibrary.body, `translateX(${swipeDirection * DETAIL_SECTION_TRAVEL_PX}px)`, 0.65);
+  const dir = swipeDirection || Math.sign(PHOTO_LIBRARY_FILTERS.indexOf(filter) - PHOTO_LIBRARY_FILTERS.indexOf(prevFilter));
+  if (animate && dir && photoLibrary.body?.isConnected) {
+    const travel = swipeDirection ? 48 : 28;
+    const duration = swipeDirection ? Math.round(Math.max(175, Math.min(240, 240 - velocity * 45))) : 215;
+    animateDetailSection(photoLibrary.body, `translateX(${dir * travel}px) scale(0.988)`, 0.62, { duration });
   }
 }
 
@@ -13913,7 +14091,7 @@ photoLibrary.dialog.addEventListener('click', (event) => {
   const filterButton = event.target.closest('[data-library-filter]');
   if (filterButton) {
     event.stopPropagation();
-    selectPhotoLibraryFilter(filterButton.dataset.libraryFilter);
+    selectPhotoLibraryFilter(filterButton.dataset.libraryFilter, { animate: event.detail !== 0 });
     return;
   }
   const tile = event.target.closest('[data-action="library-photo"]');

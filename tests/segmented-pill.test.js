@@ -10,7 +10,8 @@ import {
   computeSquashScaleY,
   elasticSpringStep,
   mapStickyCenter,
-  resolveDragTargetIndex
+  resolveDragTargetIndex,
+  scrubTabIndicator
 } from "../lib/segmented-pill.js";
 
 const UNEQUAL_SEGMENTS = [
@@ -223,14 +224,33 @@ describe("bindSegmentedPill DOM & gesture contracts", () => {
     ctrl.destroy();
   });
 
-  it("updates .detail-tab-indicator transform in place without replacing the node", () => {
+  it("updates .detail-tab-indicator transform in place and supports live swipe scrubbing", () => {
     const indicator = document.createElement("span");
     indicator.className = "detail-tab-indicator";
     document.body.appendChild(indicator);
     animateTabIndicator(indicator, 0, { immediate: true });
     expect(indicator.style.transform).toBe("translateX(0%)");
+    scrubTabIndicator(indicator, 0.45);
+    expect(indicator.style.transform).toContain("translateX(45.00%)");
+    expect(indicator.style.transform).toContain("scaleX(");
     animateTabIndicator(indicator, 2, { immediate: true });
     expect(indicator.style.transform).toBe("translateX(200%)");
     expect(indicator.dataset.springIndicator).toBe("true");
+  });
+
+  it("scrubs segmented pill smoothly during external content swipe and releases cleanly", () => {
+    const { track } = setupTrack({ variant: "tonal" });
+    const ctrl = bindSegmentedPill(track, { itemSelector: ".tab", variant: "tonal" });
+    const thumb = track.querySelector(".seg-pill-thumb");
+    const restTransform = thumb.style.transform;
+
+    ctrl.scrub(0.45);
+    expect(track.classList.contains("is-seg-animating")).toBe(true);
+    expect(thumb.style.transform).not.toBe(restTransform);
+
+    ctrl.scrub(null, { settle: true });
+    ctrl.sync({ immediate: true });
+    expect(track.classList.contains("is-seg-animating")).toBe(false);
+    ctrl.destroy();
   });
 });

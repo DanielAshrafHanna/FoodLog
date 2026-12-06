@@ -1,0 +1,222 @@
+import { test, expect } from "@playwright/test";
+
+const FIXTURE = [
+  {
+    id: "mm-place-1",
+    name: "Hailong",
+    journalSection: "dine_in",
+    location: "New Cairo",
+    cuisine: "Chinese",
+    price: "$$",
+    playlists: ["Friday night"],
+    visited: ["Dany"],
+    notes: "",
+    maps: "https://maps.google.com/?q=30.05,31.34",
+    photos: [],
+    ratings: [
+      { email: "you", name: "Dany", rating: 4.5, notes: "Great dim sum.", updatedAt: 300 },
+      { email: "maya@example.com", name: "Maya", rating: 5, notes: "Loved the noodles.", updatedAt: 290 },
+      { email: "jano@example.com", name: "Jano", rating: 4, notes: "", updatedAt: 270 }
+    ],
+    dishes: [
+      {
+        id: "mm-dish-1",
+        name: "Sizzling Eggplant",
+        verdict: "",
+        ratings: [
+          { email: "you", name: "Dany", rating: 4.5, notes: "Smoky glaze.", updatedAt: 280 },
+          { email: "maya@example.com", name: "Maya", rating: 5, notes: "Best dish here.", updatedAt: 275 },
+          { email: "jano@example.com", name: "Jano", rating: 4, notes: "", updatedAt: 260 }
+        ],
+        likedBy: [],
+        likes: [],
+        photos: [],
+        updatedAt: 280
+      },
+      {
+        id: "mm-dish-2",
+        name: "Biangbiang Noodles",
+        verdict: "must_order",
+        ratings: [{ email: "you", name: "Dany", rating: 5, notes: "Chewy and fragrant.", updatedAt: 270 }],
+        likedBy: [],
+        likes: [],
+        photos: [],
+        updatedAt: 270
+      }
+    ],
+    updatedAt: 500
+  }
+];
+
+async function seed(page) {
+  await page.route("**/config.js*", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "window.PLATE_LOG_CONFIG = {};" })
+  );
+  await page.addInitScript((data) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem("plate-log-data-v1", JSON.stringify(data));
+    localStorage.setItem("foodlog-detail-swipe-hint-seen-v1", "1");
+  }, FIXTURE);
+  await page.goto("/");
+  await expect(page.locator(".restaurant-row")).toHaveCount(1);
+}
+
+test.describe("App-wide tactile micro-motion", () => {
+  test("mobile bookmark pops card icon + dock count, toast swipes away, and #detailFab morphs cleanly across tabs", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+
+    // 1. Bookmark from card -> updates dock count + opens swipeable toast
+    await page.locator('[data-action="card-toggle-want"]').first().click();
+    await expect(page.locator("#mobileDockSavedCount")).toHaveText("1");
+    await expect(page.locator("#toast")).toHaveClass(/is-open/);
+
+    // 2. Swipe toast downward to dismiss cleanly
+    const toastBox = await page.locator("#toast").boundingBox();
+    await page.evaluate(({ x, y0, y1 }) => {
+      const el = document.querySelector("#toast");
+      const mk = (type, y) => new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        pointerId: 33, pointerType: "touch", button: 0, isPrimary: true
+      });
+      el.dispatchEvent(mk("pointerdown", y0));
+      el.dispatchEvent(mk("pointermove", y0 + 12));
+      el.dispatchEvent(mk("pointermove", y1));
+      el.dispatchEvent(mk("pointerup", y1));
+    }, { x: toastBox.x + toastBox.width / 2, y0: toastBox.y + toastBox.height / 2, y1: toastBox.y + toastBox.height / 2 + 44 });
+    await expect(page.locator("#toast")).not.toHaveClass(/is-open/);
+
+    // 3. Open place detail -> switch Dishes -> Reviews -> Photos and verify #detailFab morphs & cleans inline width
+    await page.locator(".restaurant-row .restaurant-card-open").first().click();
+    await expect(page.locator("#detailFab")).toBeVisible();
+    await expect(page.locator("#detailFabLabel")).toHaveText("Add dish");
+
+    await page.locator('.detail-section-nav [data-section="reviews"]').click();
+    await expect(page.locator("#detailFabLabel")).toHaveText("Edit review");
+    await page.waitForTimeout(380);
+    const settledInlineWidth = await page.evaluate(() => document.querySelector("#detailFab").style.width);
+    expect(settledInlineWidth).toBe("");
+
+    await page.locator('.detail-section-nav [data-section="photos"]').click();
+    await expect(page.locator("#detailFabLabel")).toHaveText("Add photos");
+  });
+
+  test("star rating drag updates smoothly, jelly switches toggle cleanly, and dish like & verdict work without errors", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+
+    // Filter sheet switch toggle
+    await page.locator("#filterButton").click();
+    await expect(page.locator("#filterSheet")).toBeVisible();
+    const needsDetails = page.locator("#needsDetailsFilter");
+    await needsDetails.click();
+    await expect(needsDetails).toBeChecked();
+    await page.locator("#closeFilterSheet").click();
+
+    // Open Place Detail -> open Dish Detail -> quick verdict + heart like
+    await page.locator(".restaurant-row .restaurant-card-open").first().click();
+    await page.locator(".dish-card .dish-card-open").first().click();
+    await expect(page.locator("#dishReviewsSheet")).toBeVisible();
+
+    const mustOrderBtn = page.locator('#dishReviewsSheet [data-action="quick-dish-verdict"][data-verdict="must_order"]');
+    await mustOrderBtn.click();
+    await expect(mustOrderBtn).toHaveAttribute("aria-pressed", "true");
+
+    const likeBtn = page.locator('#dishReviewsSheet [data-action="toggle-dish-like"]').first();
+    await likeBtn.click();
+    await expect(likeBtn).toHaveClass(/is-liked/);
+
+    // Open Edit Review -> drag star rating slider to 5.0
+    await page.locator("#dishReviewsWriteButton").click();
+    await expect(page.locator("#dishReviewModal")).toBeVisible();
+    const track = page.locator("#dishReviewStarsRow");
+    const box = await track.boundingBox();
+    await page.evaluate(({ x0, x1, y }) => {
+      const el = document.querySelector("#dishReviewStarsRow");
+      const mk = (type, x) => new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        pointerId: 44, pointerType: "touch", button: 0, isPrimary: true
+      });
+      el.dispatchEvent(mk("pointerdown", x0));
+      el.dispatchEvent(mk("pointermove", x1));
+      el.dispatchEvent(mk("pointerup", x1));
+    }, { x0: box.x + box.width * 0.5, x1: box.x + box.width * 0.96, y: box.y + box.height / 2 });
+    await expect(page.locator("#dishReviewRatingReadout")).toHaveText("5 / 5");
+  });
+
+  test("jelly segmented pills cover All|Must order|Top rated, review filters, verdict pickers, and playlist rail cleanly", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+
+    // 1. Playlist rail (#playlistSwitcher) glides on tap without hijacking horizontal scroll
+    const playlistTrack = page.locator("#playlistSwitcher");
+    await expect(playlistTrack).toHaveAttribute("data-segmented-enhanced", "true");
+    const touchAction = await playlistTrack.evaluate((el) => getComputedStyle(el).touchAction);
+    expect(touchAction).toContain("pan-x");
+    await playlistTrack.locator('.playlist-chip[data-playlist="Friday night"]').click();
+    await expect(playlistTrack.locator('.playlist-chip[data-playlist="Friday night"]')).toHaveClass(/active/);
+    await playlistTrack.locator('.playlist-chip[data-playlist="all"]').click();
+
+    // 2. Place Detail -> Dishes filter bar (All | Must order | Top rated) supports jelly drag & tap without triggering detail swipe
+    await page.locator(".restaurant-row .restaurant-card-open").first().click();
+    const dishFilterTrack = page.locator("#detailPanel .dishes-filter-pills");
+    await expect(dishFilterTrack).toHaveAttribute("data-segmented-enhanced", "true");
+    await expect.poll(async () => (await page.locator("#detailPanel").boundingBox())?.x ?? 999).toBeLessThanOrEqual(1);
+    const allBox = await dishFilterTrack.locator('[data-dish-filter="all"]').boundingBox();
+    const mustBox = await dishFilterTrack.locator('[data-dish-filter="must_order"]').boundingBox();
+    await page.evaluate(({ x0, x1, y }) => {
+      const el = document.querySelector("#detailPanel .dishes-filter-pills");
+      const mk = (type, x) => new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        pointerId: 55, pointerType: "touch", button: 0, isPrimary: true
+      });
+      el.dispatchEvent(mk("pointerdown", x0));
+      el.dispatchEvent(mk("pointermove", (x0 + x1) / 2));
+      el.dispatchEvent(mk("pointermove", x1));
+      el.dispatchEvent(mk("pointerup", x1));
+    }, { x0: allBox.x + allBox.width / 2, x1: mustBox.x + mustBox.width / 2, y: allBox.y + allBox.height / 2 });
+    await expect(dishFilterTrack.locator('[data-dish-filter="must_order"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#detailPanel .dish-card")).toHaveCount(1);
+    await dishFilterTrack.locator('[data-dish-filter="top"]').click();
+    await expect(dishFilterTrack.locator('[data-dish-filter="top"]')).toHaveAttribute("aria-pressed", "true");
+
+    // 3. Place Detail -> Reviews filter bar (All | Written | Recent | Highest) stays single-row & jelly-enhanced even at 320px
+    await page.locator('.detail-section-nav [data-section="reviews"]').click();
+    const reviewFilterTrack = page.locator("#restaurantReviewsSummary .review-filter-pills");
+    await expect(reviewFilterTrack).toHaveAttribute("data-segmented-enhanced", "true");
+    await reviewFilterTrack.locator('[data-review-filter="written"]').click();
+    await expect(reviewFilterTrack.locator('[data-review-filter="written"]')).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 320, height: 640 });
+    const singleRow = await reviewFilterTrack.evaluate((el) => {
+      const tops = [...el.querySelectorAll(".review-filter-pill")].map((b) => Math.round(b.getBoundingClientRect().top));
+      return Math.max(...tops) - Math.min(...tops) <= 2 && el.getBoundingClientRect().right <= window.innerWidth + 1;
+    });
+    expect(singleRow).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 4. Dish Detail -> verdict bar (Must order | Solid | Skip) shows/glides/hides tonal semantic jelly pill + review filter pill
+    await page.locator('.detail-section-nav [data-section="dishes"]').click();
+    await dishFilterTrack.locator('[data-dish-filter="all"]').click();
+    await page.locator('.dish-card[data-dish-id="mm-dish-1"] .dish-card-open').click();
+    await expect(page.locator("#dishReviewsSheet")).toBeVisible();
+
+    const verdictBar = page.locator("#dishReviewsSheet .dish-sheet-verdict-bar");
+    await expect(verdictBar).toHaveAttribute("data-segmented-enhanced", "true");
+    const thumb = verdictBar.locator("> .seg-pill-thumb");
+    await expect(thumb).toBeHidden();
+
+    await verdictBar.locator('[data-verdict="must_order"]').click();
+    await expect(thumb).toBeVisible();
+    await verdictBar.locator('[data-verdict="solid"]').click();
+    await expect(verdictBar.locator('[data-verdict="solid"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(thumb).toBeVisible();
+    await verdictBar.locator('[data-verdict="solid"]').click();
+    await expect(thumb).toBeHidden();
+
+    const dishReviewFilter = page.locator("#dishReviewsSheet .review-filter-pills");
+    await expect(dishReviewFilter).toHaveAttribute("data-segmented-enhanced", "true");
+    await dishReviewFilter.locator('[data-review-filter="written"]').click();
+    await expect(dishReviewFilter.locator('[data-review-filter="written"]')).toHaveAttribute("aria-pressed", "true");
+  });
+});
