@@ -211,6 +211,18 @@ __MODULE_PRELOADS__
 
         <div class="list-header">
           <h2 class="visually-hidden">Your shared places</h2>
+          <div class="journal-section-bar" id="journalSectionBar">
+            <div class="journal-section-switch" id="journalSectionSwitch" role="group" aria-label="Journal section">
+              <button class="journal-section-tab active" type="button" data-section="dine_in" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2.2 0 3.5 1.8 3.5 4.8S19.2 12 17 12"/></svg>
+                <span>Dine in</span>
+              </button>
+              <button class="journal-section-tab" type="button" data-section="order_in" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                <span>Order in</span>
+              </button>
+            </div>
+          </div>
           <div class="browse-heading">
             <div class="filter-bar" id="filterBar" role="group" aria-label="Quick filters">
               <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
@@ -220,6 +232,9 @@ __MODULE_PRELOADS__
               <button class="filter-chip" type="button" data-filter-chip="sort" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu">
                 <svg class="filter-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
                 <span data-chip-label>Recent</span>
+              </button>
+              <button class="filter-chip filter-chip--toggle" id="fastFoodChipButton" type="button" aria-pressed="false" hidden>
+                <span>Fast food</span>
               </button>
               <button class="filter-chip" type="button" data-filter-chip="location" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Area</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
               <button class="filter-chip" type="button" data-filter-chip="cuisine" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Cuisine</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -463,7 +478,7 @@ __MODULE_PRELOADS__
         </div>
         <div class="sheet-body">
           <div class="sheet-grid">
-            <label>
+            <label id="locationFilterField">
               Location
               <select id="locationFilter" name="locationFilter"></select>
             </label>
@@ -505,8 +520,12 @@ __MODULE_PRELOADS__
               </label>
             </div>
           </details>
+          <label class="switch-row filter-fast-food-row" id="fastFoodFilterRow" hidden>
+            <span><strong>Fast food only</strong><small>Show fast food &amp; quick delivery spots</small></span>
+            <input id="fastFoodFilter" name="fastFoodFilter" type="checkbox" />
+          </label>
           <label class="switch-row filter-needs-details-row" id="needsDetailsFilterRow">
-            <span><strong>Needs details</strong><small>Missing cuisine or cover photo</small></span>
+            <span><strong>Needs details</strong><small id="needsDetailsFilterHint">Missing cuisine or cover photo</small></span>
             <input id="needsDetailsFilter" name="needsDetailsFilter" type="checkbox" />
           </label>
         </div>
@@ -708,7 +727,7 @@ __MODULE_PRELOADS__
           <div class="capture-section capture-section--essential">
             <div class="icon-field">
               <div class="restaurant-name-heading">
-                <label for="nameInput">Restaurant name</label>
+                <label for="nameInput" id="nameInputLabel">Restaurant name</label>
                 <span aria-hidden="true">Required</span>
               </div>
               <span class="icon-field-shell">
@@ -716,6 +735,26 @@ __MODULE_PRELOADS__
                 <input id="nameInput" name="restaurantName" required placeholder="Enter a name" autocomplete="organization" />
               </span>
             </div>
+
+            <fieldset class="capture-section-picker" id="restaurantSectionFieldset">
+              <legend class="sr-only">Section</legend>
+              <div class="section-choice-options">
+                <label class="section-choice-card">
+                  <input type="radio" name="restaurantSection" value="dine_in" checked />
+                  <span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2.2 0 3.5 1.8 3.5 4.8S19.2 12 17 12"/></svg>
+                    <strong>Dine in</strong>
+                  </span>
+                </label>
+                <label class="section-choice-card">
+                  <input type="radio" name="restaurantSection" value="order_in" />
+                  <span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                    <strong>Order in</strong>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
 
             <section
               class="duplicate-warning"
@@ -740,7 +779,7 @@ __MODULE_PRELOADS__
             </section>
 
             <div class="capture-two-column">
-              <section class="restaurant-location-fields" aria-labelledby="restaurantLocationsTitle">
+              <section class="restaurant-location-fields" id="restaurantLocationsSection" aria-labelledby="restaurantLocationsTitle">
                 <div class="restaurant-location-group-heading">
                   <h3 id="restaurantLocationsTitle">Locations</h3>
                   <span class="field-help">Optional</span>
@@ -783,6 +822,22 @@ __MODULE_PRELOADS__
                   </button>
                 </div>
               </section>
+
+              <section class="restaurant-order-channels" id="restaurantOrderChannelsSection" aria-labelledby="restaurantOrderChannelsTitle" hidden>
+                <div class="restaurant-location-group-heading">
+                  <h3 id="restaurantOrderChannelsTitle">How to order</h3>
+                  <span class="field-help">Optional</span>
+                </div>
+                <div id="orderChannelsList" class="order-channels-editor-list"></div>
+                <p id="orderChannelsHelp" class="field-help">Paste a Talabat, Elmenus, website, Instagram, or WhatsApp link — or enter a hotline like 19991.</p>
+                <div class="order-channels-actions">
+                  <button class="text-action location-add" id="addOrderChannelButton" type="button" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Add another method
+                  </button>
+                </div>
+              </section>
+
               <div class="lookup-field">
                 <div class="restaurant-location-group-heading">
                   <label for="cuisineSelect">Cuisine</label>
@@ -800,16 +855,21 @@ __MODULE_PRELOADS__
               </div>
             </div>
 
+            <label class="switch-row restaurant-fast-food-row" id="restaurantFastFoodRow" hidden>
+              <span><strong>Fast food</strong><small>Chains, burgers, fried chicken, or quick delivery bites.</small></span>
+              <input id="restaurantFastFood" name="isFastFood" type="checkbox" />
+            </label>
+
             <fieldset class="capture-intent visit-status-card" id="restaurantIntentFieldset">
-              <legend>Visit status</legend>
+              <legend id="restaurantIntentLegend">Visit status</legend>
               <div class="intent-options">
                 <label class="intent-card">
                   <input type="radio" name="restaurantIntent" value="want" checked />
-                  <span><strong>Not visited</strong></span>
+                  <span><strong id="restaurantIntentWantLabel">Not visited</strong></span>
                 </label>
                 <label class="intent-card">
                   <input type="radio" name="restaurantIntent" value="visited" aria-controls="visitDetails" />
-                  <span><strong>Visited</strong></span>
+                  <span><strong id="restaurantIntentBeenLabel">Visited</strong></span>
                 </label>
               </div>
             </fieldset>

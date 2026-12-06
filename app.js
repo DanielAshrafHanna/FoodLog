@@ -38,14 +38,32 @@ import {
   normalizeLookupValue,
   recoverExpiredSession,
   restaurantIdFromRealtimeChange,
+  restaurantIsFastFood,
+  restaurantIsOrderIn,
   restaurantNeedsDetails,
+  restaurantOrderChannels,
+  restaurantOrderedBy,
   restaurantPriceLabel,
+  restaurantSection,
   restaurantVisitStatus,
   restoreRecord,
   trashRecord,
   shouldShowOwnerRelease,
   validateImportPayload
 } from "./lib/foodlog-core.js";
+import {
+  ORDER_CHANNEL_KINDS,
+  detectOrderChannelKind,
+  highlightedOrderDish,
+  journalSectionLabel,
+  normalizeJournalSection,
+  normalizeOrderChannels,
+  orderChannelActionLabel,
+  orderChannelDisplayName,
+  orderChannelHref,
+  orderChannelShortLabel,
+  validateOrderChannelInput
+} from "./lib/order-channels.js";
 import {
   ORIGINAL_MAX_DIMENSION,
   ORIGINAL_QUALITY,
@@ -452,6 +470,7 @@ const state = {
   selectedId: null,
   editingRestaurantId: null,
   restaurantFormVisited: [],
+  restaurantFormOrderedBy: [],
   restaurantFormPlaylists: [],
   restaurantBookmarkTouched: false,
   editingDishId: null,
@@ -478,17 +497,21 @@ const state = {
   lookupRegistryReady: false,
   additionalLocationsReady: null,
   dishVerdictReady: null,
+  orderInReady: null,
   lookupLocations: [],
   lookupCuisines: [],
   lookupPlaylists: readLocalCollection(canUseSupabase ? CLOUD_PLAYLIST_CACHE_KEY : PLAYLIST_STORAGE_KEY).filter(name => typeof name === "string" && name.trim()),
   playlistCatalogReady: !canUseSupabase,
   editorDisplayNames: {},
+  section: "dine_in",
+  dineInSurface: "places",
   panelView: "list",
   activeSurface: "places",
   mobileDetailOpen: false,
   playlistFilter: "all",
   visitFilter: "all",
   wantToGoFilter: false,
+  fastFoodFilter: false,
   needsDetailsFilter: false,
   managingPlaylistName: null,
   trashItems: [],
@@ -900,6 +923,25 @@ const els = {
   toast: document.querySelector("#toast"),
   mapPanel: document.querySelector("#mapPanel"),
   listHeader: document.querySelector(".list-header"),
+  filterBar: document.querySelector("#filterBar"),
+  journalSectionBar: document.querySelector("#journalSectionBar"),
+  journalSectionSwitch: document.querySelector("#journalSectionSwitch"),
+  fastFoodChipButton: document.querySelector("#fastFoodChipButton"),
+  locationFilterField: document.querySelector("#locationFilterField"),
+  fastFoodFilterRow: document.querySelector("#fastFoodFilterRow"),
+  fastFoodFilter: document.querySelector("#fastFoodFilter"),
+  needsDetailsFilterHint: document.querySelector("#needsDetailsFilterHint"),
+  restaurantSectionFieldset: document.querySelector("#restaurantSectionFieldset"),
+  restaurantLocationsSection: document.querySelector("#restaurantLocationsSection"),
+  restaurantOrderChannelsSection: document.querySelector("#restaurantOrderChannelsSection"),
+  orderChannelsList: document.querySelector("#orderChannelsList"),
+  addOrderChannelButton: document.querySelector("#addOrderChannelButton"),
+  restaurantFastFoodRow: document.querySelector("#restaurantFastFoodRow"),
+  restaurantFastFood: document.querySelector("#restaurantFastFood"),
+  nameInputLabel: document.querySelector("#nameInputLabel"),
+  restaurantIntentLegend: document.querySelector("#restaurantIntentLegend"),
+  restaurantIntentWantLabel: document.querySelector("#restaurantIntentWantLabel"),
+  restaurantIntentBeenLabel: document.querySelector("#restaurantIntentBeenLabel"),
   listPanel: document.querySelector(".list-panel"),
   listLayout: document.querySelector("#listLayout"),
   detailUnderlayScrim: document.querySelector("#detailUnderlayScrim"),
@@ -1674,7 +1716,9 @@ function browseUrl(snapshot = currentBrowseSnapshot()) {
     playlist: state.playlistFilter,
     visit: state.visitFilter,
     wantToGo: state.wantToGoFilter,
+    fastFood: state.fastFoodFilter,
     sort: state.sort,
+    section: snapshot.section,
     view: snapshot.activeSurface,
     place: includePlace ? snapshot.selectedId ?? "" : ""
   }));
@@ -1682,9 +1726,10 @@ function browseUrl(snapshot = currentBrowseSnapshot()) {
 
 function currentBrowseFilterKey({ includeSort = true } = {}) {
   return paintFingerprint([
+    state.section,
     els.searchInput.value, els.locationFilter.value, els.cuisineFilter.value,
     els.priceFilter.value, els.ratingFilter.value, state.playlistFilter,
-    state.visitFilter, state.wantToGoFilter, state.needsDetailsFilter, includeSort ? state.sort : ""
+    state.visitFilter, state.wantToGoFilter, state.fastFoodFilter, state.needsDetailsFilter, includeSort ? state.sort : ""
   ]);
 }
 
@@ -1694,11 +1739,13 @@ function currentBrowseSnapshot() {
 
 function snapshotFromLocation() {
   const params = new URL(window.location.href).searchParams;
+  const section = normalizeJournalSection(params.get("section"));
   const view = params.get("view");
   const place = params.get("place");
   return browseSnapshot({
     selectedId: place || state.selectedId,
-    activeSurface: view === "map" ? "map" : "places",
+    section,
+    activeSurface: section === "dine_in" && view === "map" ? "map" : "places",
     mobileDetailOpen: Boolean(place) && window.innerWidth <= 980
   }, { listScrollY: mobileListScrollY });
 }
@@ -1758,13 +1805,17 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
   detailNavigation.begin();
   clearDetailSwipeGesture();
   const wasMobileDetailOpen = state.mobileDetailOpen;
+  const nextSection = normalizeJournalSection(snapshot.section);
   if ((wasMobileDetailOpen && !snapshot.mobileDetailOpen)
     || (snapshot.selectedId && snapshot.selectedId !== state.selectedId)
-    || snapshot.activeSurface !== state.activeSurface) {
+    || snapshot.activeSurface !== state.activeSurface
+    || nextSection !== state.section) {
     closePlaceViewOverlays();
   }
+  state.section = nextSection;
   state.selectedId = snapshot.selectedId ?? state.selectedId;
-  state.activeSurface = snapshot.activeSurface === "map" ? "map" : "places";
+  state.activeSurface = nextSection === "dine_in" && snapshot.activeSurface === "map" ? "map" : "places";
+  if (nextSection === "dine_in") state.dineInSurface = state.activeSurface;
   state.panelView = state.activeSurface === "map" ? "map" : "list";
   state.mobileDetailOpen = Boolean(snapshot.mobileDetailOpen);
   if (state.mobileDetailOpen) {
@@ -1775,12 +1826,7 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
   if (openingMobileDetail) queueDetailOpenAnimation({ fromCurrent: resumingDetail });
   const intent = detailNavigation.current();
   if (typeof snapshot.listScrollY === "number") mobileListScrollY = snapshot.listScrollY;
-  document.querySelectorAll("[data-nav]").forEach((button) => {
-    const active = button.dataset.nav === state.activeSurface;
-    button.classList.toggle("active", active);
-    if (active) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-  });
+  syncPrimaryNavUI();
   void paintWithTransition(detailNavigation.guard(intent, () => {
     applyingHistory = true;
     try { render(); }
@@ -1801,6 +1847,9 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
 
 function getShareUrl(restaurantId) {
   const url = new URL(window.location.href);
+  const place = restaurantById(restaurantId);
+  if (place && restaurantIsOrderIn(place)) url.searchParams.set("section", "order-in");
+  else url.searchParams.delete("section");
   url.searchParams.set("place", restaurantId);
   return url.toString();
 }
@@ -1950,9 +1999,11 @@ function saveFilterPrefs() {
       playlist: state.playlistFilter,
       visit: state.visitFilter,
       wantToGo: state.wantToGoFilter,
+      fastFood: state.fastFoodFilter,
       needsDetails: state.needsDetailsFilter,
       sort: state.sort,
-      view: state.panelView
+      section: state.section,
+      view: state.dineInSurface === "map" ? "map" : "list"
     })
   );
   updateBrowseUrl();
@@ -1963,6 +2014,7 @@ function loadFilterPrefs() {
     const raw = localStorage.getItem(FILTER_PREFS_KEY);
     const prefs = raw ? JSON.parse(raw) : {};
     const params = new URL(window.location.href).searchParams;
+    if (params.has("section")) prefs.section = params.get("section");
     if (params.has("q")) prefs.search = params.get("q");
     if (params.has("location")) prefs.location = params.get("location");
     if (params.has("cuisine")) prefs.cuisine = params.get("cuisine");
@@ -1971,9 +2023,14 @@ function loadFilterPrefs() {
     if (params.has("playlist")) prefs.playlist = params.get("playlist");
     if (params.has("visit")) prefs.visit = params.get("visit");
     if (params.has("wantgo")) prefs.wantToGo = params.get("wantgo") === "1";
+    if (params.has("fastfood")) prefs.fastFood = params.get("fastfood") === "1";
     if (params.has("sort")) prefs.sort = params.get("sort");
+    state.section = normalizeJournalSection(prefs.section);
     const requestedSurface = params.has("view") ? params.get("view") : "";
-    if (requestedSurface === "map" || requestedSurface === "places") state.activeSurface = requestedSurface;
+    if (requestedSurface === "map" || requestedSurface === "places") {
+      state.dineInSurface = requestedSurface;
+      state.activeSurface = state.section === "dine_in" ? requestedSurface : "places";
+    }
     if (prefs.search != null) els.searchInput.value = prefs.search;
     syncSearchClearButton();
     for (const [select, value] of [[els.locationFilter, prefs.location], [els.cuisineFilter, prefs.cuisine]]) {
@@ -1988,14 +2045,27 @@ function loadFilterPrefs() {
     if (prefs.playlist) state.playlistFilter = prefs.playlist;
     if (prefs.visit === "want" || prefs.visit === "been") state.visitFilter = prefs.visit;
     if (prefs.wantToGo === true) state.wantToGoFilter = true;
+    if (prefs.fastFood === true) state.fastFoodFilter = true;
+    if (els.fastFoodFilter) els.fastFoodFilter.checked = state.fastFoodFilter;
     if (prefs.needsDetails === true) state.needsDetailsFilter = true;
     if (els.needsDetailsFilter) els.needsDetailsFilter.checked = state.needsDetailsFilter;
     if (prefs.sort) state.sort = prefs.sort;
     if (requestedSurface) {
       state.panelView = state.activeSurface === "map" ? "map" : "list";
     } else if (prefs.view === "map" || prefs.view === "list") {
-      state.panelView = prefs.view;
-      state.activeSurface = prefs.view === "map" ? "map" : "places";
+      state.dineInSurface = prefs.view === "map" ? "map" : "places";
+      state.activeSurface = state.section === "dine_in" && prefs.view === "map" ? "map" : "places";
+      state.panelView = state.activeSurface === "map" ? "map" : "list";
+    }
+    if (initialUrlPlace) {
+      const linked = restaurantById(initialUrlPlace);
+      if (linked) {
+        state.section = restaurantSection(linked);
+        if (state.section === "order_in") {
+          state.activeSurface = "places";
+          state.panelView = "list";
+        }
+      }
     }
     if (els.sortFilter) els.sortFilter.value = state.sort;
     document.querySelectorAll("[data-sort]").forEach((button) => {
@@ -2010,25 +2080,43 @@ function loadFilterPrefs() {
 }
 
 // Count active (non-default) Filter Sheet filters for the Search Filter button badge.
-// Primary on-screen switchers (All/Not visited/Visited, Feed/Saved) stay self-evident without lighting up the sheet badge.
+// Primary on-screen switchers (Dine in/Order in, All/Not visited/Visited, Feed/Saved) stay self-evident without lighting up the sheet badge.
 function activeFilterCount() {
   let count = 0;
-  if (els.locationFilter && els.locationFilter.value && els.locationFilter.value !== "all") count += 1;
+  if (state.section !== "order_in" && els.locationFilter && els.locationFilter.value && els.locationFilter.value !== "all") count += 1;
   if (els.cuisineFilter && els.cuisineFilter.value && els.cuisineFilter.value !== "all") count += 1;
   if (els.priceFilter && els.priceFilter.value && els.priceFilter.value !== "all") count += 1;
   if (els.ratingFilter && els.ratingFilter.value && els.ratingFilter.value !== "0") count += 1;
+  if (state.section === "order_in" && state.fastFoodFilter) count += 1;
   if (state.needsDetailsFilter) count += 1;
   return count;
 }
 
 function syncFilterBar() {
+  const isOrderInSection = state.section === "order_in";
   if (els.sortFilter && els.sortFilter.value !== state.sort) els.sortFilter.value = state.sort;
   filterBar?.sync();
+  const locationChip = els.filterBar?.querySelector('[data-filter-chip="location"]');
+  if (locationChip) locationChip.hidden = isOrderInSection;
+  if (els.locationFilterField) els.locationFilterField.hidden = isOrderInSection;
+  if (els.fastFoodChipButton) {
+    els.fastFoodChipButton.hidden = !isOrderInSection;
+    els.fastFoodChipButton.classList.toggle("is-set", isOrderInSection && state.fastFoodFilter);
+    els.fastFoodChipButton.setAttribute("aria-pressed", String(isOrderInSection && state.fastFoodFilter));
+  }
+  if (els.fastFoodFilterRow) els.fastFoodFilterRow.hidden = !isOrderInSection;
+  if (els.fastFoodFilter) els.fastFoodFilter.checked = Boolean(state.fastFoodFilter);
+  if (els.needsDetailsFilterHint) {
+    els.needsDetailsFilterHint.textContent = isOrderInSection
+      ? "Missing cuisine, ordering method, or cover photo"
+      : "Missing cuisine or cover photo";
+  }
   if (els.mobileSortLabel && els.sortFilter) {
     const sortText = els.sortFilter.selectedOptions[0]?.textContent?.trim() || "Recent";
     els.mobileSortLabel.textContent = sortText;
     els.mobileSortButton?.setAttribute("aria-label", `Sort: ${sortText}`);
   }
+  syncPrimaryNavUI();
 }
 
 function updateFilterBadge() {
@@ -2147,10 +2235,18 @@ function compressImage(file, maxDimension = ORIGINAL_MAX_DIMENSION, quality = OR
   return compressStoredImage(file, maxDimension, quality);
 }
 
+function activeSectionRestaurants(section = state.section) {
+  const target = normalizeJournalSection(section);
+  return activeRecords(state.data).filter((restaurant) => restaurantSection(restaurant) === target);
+}
+
 function currentRestaurant() {
   if (waitingForLinkedPlace()) return restaurantById(state.selectedId);
-  if (!(isDetailSelectionPinned() && restaurantById(state.selectedId)) && isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) return null;
-  return restaurantById(state.selectedId) ?? activeRecords(state.data)[0] ?? null;
+  const pinned = isDetailSelectionPinned() && restaurantById(state.selectedId);
+  if (!pinned && isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) return null;
+  const sectionPlaces = activeSectionRestaurants();
+  if (!pinned && !sectionPlaces.length) return null;
+  return restaurantById(state.selectedId) ?? sectionPlaces[0] ?? null;
 }
 
 function isDetailSelectionPinned() {
@@ -2177,6 +2273,12 @@ function restaurantToRow(restaurant) {
     updated_at: new Date().toISOString()
   };
   if (restaurant.additionalLocations !== undefined) row.additional_locations = restaurant.additionalLocations;
+  if (state.orderInReady !== false) {
+    if (restaurant.journalSection !== undefined) row.journal_section = normalizeJournalSection(restaurant.journalSection);
+    if (restaurant.isFastFood !== undefined) row.is_fast_food = Boolean(restaurant.isFastFood);
+    if (restaurant.orderChannels !== undefined) row.order_channels = normalizeOrderChannels(restaurant.orderChannels);
+    if (restaurant.orderedBy !== undefined) row.ordered_by = restaurantOrderedBy(restaurant);
+  }
   const by = editorDisplayName();
   if (by) row.updated_by = by;
   return row;
@@ -2431,29 +2533,49 @@ async function markRestaurantBeen(restaurantId) {
   if (!restaurant || restaurantVisitStatus(restaurant) === "been") return;
   if (state.submitting.has("mark-been")) return;
 
+  const isOrderIn = restaurantIsOrderIn(restaurant);
   const { name } = currentRaterIdentity();
-  const visited = [...(restaurant.visited ?? [])];
-  const alreadyNamed = visited.some((entry) => String(entry).toLowerCase() === String(name).toLowerCase());
-  if (name && !alreadyNamed) visited.push(name);
-  if (!visited.length) visited.push("Visited");
-  restaurant.visited = visited;
+  const previousList = isOrderIn ? [...restaurantOrderedBy(restaurant)] : [...(restaurant.visited ?? [])];
+  const nextList = [...previousList];
+  const alreadyNamed = nextList.some((entry) => String(entry).toLowerCase() === String(name).toLowerCase());
+  if (name && !alreadyNamed) nextList.push(name);
+  if (!nextList.length) nextList.push(isOrderIn ? "Ordered" : "Visited");
+  if (isOrderIn) restaurant.orderedBy = nextList;
+  else restaurant.visited = nextList;
   restaurant.updatedAt = Date.now();
 
   state.submitting.add("mark-been");
   try {
     if (state.remoteReady && canUseSupabase) {
-      await saveRestaurantRemote(restaurantToRow(restaurant), restaurant.id, myRatingFor(restaurant));
+      if (isOrderIn) {
+        const { data, error } = await client.rpc("record_restaurant_order", {
+          p_restaurant_id: restaurant.id,
+          p_actor_name: name || ""
+        });
+        if (error) {
+          if (["PGRST202", "42883"].includes(error.code) && canManageRestaurant(restaurant)) {
+            await saveRestaurantRemote(restaurantToRow(restaurant), restaurant.id, myRatingFor(restaurant));
+          } else {
+            throw error;
+          }
+        } else if (Array.isArray(data)) {
+          restaurant.orderedBy = data;
+        }
+      } else {
+        await saveRestaurantRemote(restaurantToRow(restaurant), restaurant.id, myRatingFor(restaurant));
+      }
     } else {
       saveLocalData();
     }
     if (state.visitFilter === "want") state.visitFilter = "all";
     saveFilterPrefs();
     render();
-    showToast(`Marked ${restaurant.name} as visited.`);
+    showToast(isOrderIn ? `Marked ${restaurant.name} as ordered.` : `Marked ${restaurant.name} as visited.`);
     if (state.remoteReady && canUseSupabase) void loadRemoteData();
   } catch (error) {
-    restaurant.visited = visited.filter((entry) => entry !== name);
-    showToast(`Could not mark as visited: ${error.message}`);
+    if (isOrderIn) restaurant.orderedBy = previousList;
+    else restaurant.visited = previousList;
+    showToast(`Could not mark as ${isOrderIn ? "ordered" : "visited"}: ${error.message}`);
   } finally {
     state.submitting.delete("mark-been");
   }
@@ -2497,8 +2619,11 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
     els.placeActionWantToGo.setAttribute("aria-label", marked ? "Remove from Bookmarks" : "Add to Bookmarks");
   }
   const canEditPlace = canManageRestaurant(restaurant);
+  const canMarkStatus = restaurantIsOrderIn(restaurant) ? (state.canEdit || !canUseSupabase) : canEditPlace;
   if (els.placeActionMarkBeen) {
-    els.placeActionMarkBeen.hidden = !canEditPlace || restaurantVisitStatus(restaurant) !== "want";
+    els.placeActionMarkBeen.hidden = !canMarkStatus || restaurantVisitStatus(restaurant) !== "want";
+    const markLabel = els.placeActionMarkBeen.querySelector("span");
+    if (markLabel) markLabel.textContent = restaurantIsOrderIn(restaurant) ? "Mark as ordered" : "Mark as visited";
   }
   if (els.placeActionEdit) els.placeActionEdit.hidden = !canEditPlace;
   if (els.placeActionAddCover) {
@@ -3119,7 +3244,8 @@ function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
   const identity = currentRaterIdentity();
   restaurantRatingRestaurantId = restaurant.id;
   els.restaurantRatingEyebrow.textContent = restaurant.name;
-  els.restaurantRatingTitle.textContent = mine ? "Edit your review" : "Add your review";
+  const isOrderIn = restaurantIsOrderIn(restaurant);
+  els.restaurantRatingTitle.textContent = mine ? "Edit your review" : isOrderIn ? "Log order & review" : "Add your review";
   els.restaurantRatingIdentity.textContent = `Reviewing as ${identity.name}. This stays separate from everyone else’s.`;
   setRestaurantRatingValue(mine ? Number(mine.rating) : null);
   els.restaurantRatingNotesInput.value = mine?.notes ?? "";
@@ -3174,25 +3300,51 @@ async function saveRestaurantRating(event) {
     return;
   }
   const notes = els.restaurantRatingNotesInput.value.trim();
+  const isOrderIn = restaurantIsOrderIn(restaurant);
   try {
     await withSubmission("restaurant-rating", els.restaurantRatingForm, async () => {
+      const { email, name } = currentRaterIdentity();
+      let updatedOrderedBy = null;
+      if (isOrderIn) {
+        const currentOrdered = restaurantOrderedBy(restaurant);
+        const alreadyOrdered = currentOrdered.some((entry) => entry.toLowerCase() === String(name).toLowerCase());
+        if (!alreadyOrdered) {
+          updatedOrderedBy = [...currentOrdered, name || "Ordered"];
+        }
+      }
       if (state.remoteReady) {
         await saveMyRatingRemote(restaurant.id, ratingValue, notes);
+        if (updatedOrderedBy && state.orderInReady !== false) {
+          try {
+            const { data, error } = await client.rpc("record_restaurant_order", {
+              p_restaurant_id: restaurant.id,
+              p_actor_name: name || ""
+            });
+            if (!error && Array.isArray(data)) {
+              updatedOrderedBy = data;
+            } else if (error && ["PGRST202", "42883"].includes(error.code) && canManageRestaurant(restaurant)) {
+              await client.from("restaurants").update({ ordered_by: updatedOrderedBy }).eq("id", restaurant.id).is("deleted_at", null);
+            }
+          } catch {
+            // Rating already saved; order attribution will retry on next action if restricted.
+          }
+        }
         await loadRemoteData();
         const cachedRestaurant = restaurantById(restaurant.id) ?? restaurant;
+        if (updatedOrderedBy) cachedRestaurant.orderedBy = updatedOrderedBy;
         applyMyRatingLocal(cachedRestaurant, ratingValue, notes);
         saveLocalData();
         render();
       } else {
+        if (updatedOrderedBy) restaurant.orderedBy = updatedOrderedBy;
         applyMyRatingLocal(restaurant, ratingValue, notes);
-        const { email } = currentRaterIdentity();
         recordLocalActivity(existing ? "edit" : "create", "restaurant_rating", `${restaurant.id}:${email}`);
         saveLocalData();
         render();
       }
       clearRestaurantReviewDraft();
       closeRestaurantRatingModal();
-      showToast(existing ? "Your review was updated" : "Your review was added");
+      showToast(existing ? "Your review was updated" : isOrderIn ? "Order and review saved" : "Your review was added");
     });
   } catch (error) {
     console.error("Restaurant rating save failed", error);
@@ -3995,7 +4147,8 @@ function restaurantCollectionSelect(includeThumbs) {
   const dishThumb = includeThumbs ? ",thumb_path" : "";
   const dishVerdict = state.dishVerdictReady !== false ? ",verdict" : "";
   const branches = state.additionalLocationsReady !== false ? ",additional_locations" : "";
-  return `id,user_id,name,location,cuisine,${state.lookupRegistryReady ? "location_id,cuisine_id," : ""}playlist,playlists,price,rating,maps${branches},notes,visited,cover_photo_id,updated_at,updated_by,deleted_at,restaurant_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at),${restaurantPhotos},dishes(id,user_id,name${dishVerdict},rating,liked_by,notes,photo_path${dishThumb},cover_photo_id,updated_at,updated_by,deleted_at,${dishPhotos},dish_photo_removals(dish_id,photo_path,user_id,deleted_at,deleted_by),dish_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at))`;
+  const orderInFields = state.orderInReady !== false ? ",journal_section,is_fast_food,order_channels,ordered_by" : "";
+  return `id,user_id,name,location,cuisine,${state.lookupRegistryReady ? "location_id,cuisine_id," : ""}playlist,playlists,price,rating,maps${branches}${orderInFields},notes,visited,cover_photo_id,updated_at,updated_by,deleted_at,restaurant_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at),${restaurantPhotos},dishes(id,user_id,name${dishVerdict},rating,liked_by,notes,photo_path${dishThumb},cover_photo_id,updated_at,updated_by,deleted_at,${dishPhotos},dish_photo_removals(dish_id,photo_path,user_id,deleted_at,deleted_by),dish_ratings(rater_email,rater_name,rating,notes,updated_at,deleted_at))`;
 }
 
 function publicPhotoUrl(path) {
@@ -4048,6 +4201,10 @@ function parseRemoteRestaurants(data, myWantIds, wantTotals) {
         .sort((a, b) => b.rating - a.rating),
       maps: restaurant.maps ?? "",
       additionalLocations: canonicalAdditionalLocations(restaurant.additional_locations, locations),
+      journalSection: normalizeJournalSection(restaurant.journal_section),
+      isFastFood: Boolean(restaurant.is_fast_food),
+      orderChannels: normalizeOrderChannels(restaurant.order_channels),
+      orderedBy: restaurantOrderedBy(restaurant),
       notes: restaurant.notes ?? "",
       visited: restaurant.visited ?? [],
       updatedBy: restaurant.updated_by ?? "",
@@ -4130,8 +4287,17 @@ async function fetchRestaurantCollection(restaurantIds = null, signal = null) {
   let result = await fetchCollection(includeThumbs);
   const missingLocations = () => isMissingColumnError(result.error, "additional_locations");
   const missingVerdict = () => isMissingColumnError(result.error, "verdict");
+  const missingOrderIn = () =>
+    isMissingColumnError(result.error, "journal_section")
+    || isMissingColumnError(result.error, "is_fast_food")
+    || isMissingColumnError(result.error, "order_channels")
+    || isMissingColumnError(result.error, "ordered_by");
   if (missingLocations()) {
     state.additionalLocationsReady = false;
+    result = await fetchCollection(includeThumbs);
+  }
+  if (missingOrderIn()) {
+    state.orderInReady = false;
     result = await fetchCollection(includeThumbs);
   }
   if (missingVerdict()) {
@@ -4145,12 +4311,17 @@ async function fetchRestaurantCollection(restaurantIds = null, signal = null) {
       state.additionalLocationsReady = false;
       result = await fetchCollection(false);
     }
+    if (missingOrderIn()) {
+      state.orderInReady = false;
+      result = await fetchCollection(false);
+    }
     if (missingVerdict()) {
       state.dishVerdictReady = false;
       result = await fetchCollection(false);
     }
   }
   if (!result.error && state.additionalLocationsReady !== false) state.additionalLocationsReady = true;
+  if (!result.error && state.orderInReady !== false) state.orderInReady = true;
   if (!result.error && state.dishVerdictReady !== false) state.dishVerdictReady = true;
   // Keep known reactions while optional fresh Likes load after the collection paints.
   for (const place of result.data ?? []) for (const dish of place.dishes ?? []) {
@@ -4265,9 +4436,19 @@ async function loadRemoteData(options = {}) {
 
       const urlPlace = readPlaceFromUrl();
       if (urlPlace && state.data.some((item) => item.id === urlPlace)) {
+        const linkedPlace = restaurantById(urlPlace);
         state.selectedId = urlPlace;
+        if (linkedPlace) {
+          state.section = restaurantSection(linkedPlace);
+          if (state.section === "order_in") {
+            state.activeSurface = "places";
+            state.panelView = "list";
+          }
+          syncPrimaryNavUI();
+        }
       } else if (!state.mobileDetailOpen) {
-        state.selectedId = activeRecords(state.data).some((item) => item.id === state.selectedId) ? state.selectedId : activeRecords(state.data)[0]?.id ?? null;
+        const sectionPlaces = activeSectionRestaurants();
+        state.selectedId = sectionPlaces.some((item) => item.id === state.selectedId) ? state.selectedId : sectionPlaces[0]?.id ?? null;
       }
       state.loading = false;
       initialPlacePending = false;
@@ -4435,6 +4616,16 @@ async function executeReliableSave(operation) {
   if (operation.kind === "restaurant" && operation.payload.additional_locations !== undefined) {
     await requireAdditionalLocationsStorage();
   }
+  if (
+    operation.kind === "restaurant" && (
+      operation.payload.journal_section === "order_in"
+      || operation.payload.is_fast_food === true
+      || (Array.isArray(operation.payload.order_channels) && operation.payload.order_channels.length > 0)
+      || (Array.isArray(operation.payload.ordered_by) && operation.payload.ordered_by.length > 0)
+    )
+  ) {
+    await requireOrderInStorage();
+  }
   const functionName = operation.kind === "restaurant"
     ? "save_restaurant_reliably"
     : "save_dish_reliably";
@@ -4480,6 +4671,22 @@ async function requireAdditionalLocationsStorage() {
     throw error;
   }
   state.additionalLocationsReady = true;
+}
+
+async function requireOrderInStorage() {
+  if (state.orderInReady === true) return;
+  const { error } = await client.from("restaurants").select("journal_section,order_channels").limit(1);
+  if (error) {
+    if (
+      isMissingColumnError(error, "journal_section")
+      || isMissingColumnError(error, "order_channels")
+    ) {
+      state.orderInReady = false;
+      throw new Error("Order in storage needs the latest database update before saving online. Your changes are still on this device.");
+    }
+    throw error;
+  }
+  state.orderInReady = true;
 }
 
 function acknowledgeReliableSave(operation) {
@@ -4547,41 +4754,64 @@ async function saveRestaurantPhotosRemote(restaurant, files) {
   return queueSavedPhotosInBackground(queue, restaurant);
 }
 
+function restaurantMatchesSearch(restaurant, query) {
+  if (!query) return true;
+  const dishes = activeRecords(Array.isArray(restaurant.dishes) ? restaurant.dishes : []);
+  const dishText = dishes
+    .map(
+      (dish) =>
+        `${dish.name} ${(dish.likedBy ?? []).join(" ")} ${dishRatings(dish)
+          .map((entry) => `${entry.name} ${entry.notes}`)
+          .join(" ")}`
+    )
+    .join(" ");
+  const visitedText = (restaurant.visited ?? []).join(" ");
+  const orderedText = restaurantOrderedBy(restaurant).join(" ");
+  const channelText = restaurantOrderChannels(restaurant)
+    .map((channel) => `${channel.label} ${channel.kind} ${channel.value}`)
+    .join(" ");
+  const fastFoodText = restaurantIsFastFood(restaurant) ? "fast food fastfood" : "";
+  const playlistsValue = (restaurant.playlists ?? []).filter(Boolean);
+  const locations = restaurantLocations(restaurant);
+  const searchText =
+    `${restaurant.name} ${locations.map(entry => entry.location).join(" ")} ${restaurant.cuisine} ${playlistsValue.join(" ")} ${restaurant.notes} ${visitedText} ${orderedText} ${channelText} ${fastFoodText} ${dishText}`.toLowerCase();
+  return searchText.includes(query);
+}
+
+function crossSectionSearchMatches() {
+  const query = els.searchInput.value.trim().toLowerCase();
+  if (!query) return { otherSection: state.section === "order_in" ? "dine_in" : "order_in", count: 0 };
+  const otherSection = state.section === "order_in" ? "dine_in" : "order_in";
+  const count = activeSectionRestaurants(otherSection).filter((restaurant) => restaurantMatchesSearch(restaurant, query)).length;
+  return { otherSection, count };
+}
+
 function filteredRestaurants() {
   const query = els.searchInput.value.trim().toLowerCase();
-  const location = els.locationFilter.value;
+  const isOrderInSection = state.section === "order_in";
+  const location = isOrderInSection ? "all" : els.locationFilter.value;
   const cuisine = els.cuisineFilter.value;
   const price = els.priceFilter.value;
   const minRating = Number(els.ratingFilter.value);
   const playlist = state.playlistFilter ?? "all";
 
   const catalogs = { location: lookupCatalog("location"), cuisine: lookupCatalog("cuisine") };
-  const filtered = activeRecords(state.data).filter((restaurant) => {
-    const dishes = activeRecords(Array.isArray(restaurant.dishes) ? restaurant.dishes : []);
-    const dishText = dishes
-      .map(
-        (dish) =>
-          `${dish.name} ${(dish.likedBy ?? []).join(" ")} ${dishRatings(dish)
-            .map((entry) => `${entry.name} ${entry.notes}`)
-            .join(" ")}`
-      )
-      .join(" ");
-    const visitedText = (restaurant.visited ?? []).join(" ");
+  const filtered = activeSectionRestaurants(state.section).filter((restaurant) => {
     const playlistsValue = (restaurant.playlists ?? []).filter(Boolean);
     const locations = restaurantLocations(restaurant);
-    const searchText =
-      `${restaurant.name} ${locations.map(entry => entry.location).join(" ")} ${restaurant.cuisine} ${playlistsValue.join(" ")} ${restaurant.notes} ${visitedText} ${dishText}`.toLowerCase();
     const playlistMatch =
       playlist === "all" ||
       (playlist === "__none__" ? playlistsValue.length === 0 : playlistsValue.includes(playlist));
     const visitMatch = state.visitFilter === "all" || restaurantVisitStatus(restaurant) === state.visitFilter;
     const wantToGoMatch = !state.wantToGoFilter || !isWantToGoVisible() || isWantToGo(restaurant);
+    const fastFoodMatch = !isOrderInSection || !state.fastFoodFilter || restaurantIsFastFood(restaurant);
     const needsDetailsMatch = !state.needsDetailsFilter || restaurantNeedsDetails(restaurant) || !restaurantPrimaryMedia(restaurant);
     return (
-      (!query || searchText.includes(query)) &&
+      restaurantMatchesSearch(restaurant, query) &&
       playlistMatch &&
       visitMatch &&
       wantToGoMatch &&
+      fastFoodMatch &&
       needsDetailsMatch &&
       (location === "all" || locations.some(entry => sameLookupValue(entry.location, location, catalogs.location))) &&
       (cuisine === "all" || sameLookupValue(restaurant.cuisine, cuisine, catalogs.cuisine)) &&
@@ -4722,8 +4952,8 @@ async function renderMapView() {
   setTimeout(() => mapInstance?.invalidateSize(), 100);
 }
 
-function playlistCounts() {
-  const active = activeRecords(state.data);
+function playlistCounts(section = state.section) {
+  const active = activeSectionRestaurants(section);
   const counts = { all: active.length, __none__: 0 };
   for (const restaurant of active) {
     const names = (restaurant.playlists ?? []).filter(Boolean);
@@ -4750,8 +4980,8 @@ function isEditablePlaylist(value) {
   return Boolean(value && value !== "all" && value !== "__none__");
 }
 
-function playlistPlaceCount(name) {
-  return activeRecords(state.data).filter((restaurant) => (restaurant.playlists ?? []).includes(name)).length;
+function playlistPlaceCount(name, section = state.section) {
+  return activeSectionRestaurants(section).filter((restaurant) => (restaurant.playlists ?? []).includes(name)).length;
 }
 
 function clearPendingSearchDebounce() {
@@ -4774,6 +5004,8 @@ function clearNarrowingBrowseFilters() {
   els.ratingFilter.value = "0";
   state.visitFilter = "all";
   state.wantToGoFilter = false;
+  state.fastFoodFilter = false;
+  if (els.fastFoodFilter) els.fastFoodFilter.checked = false;
   state.needsDetailsFilter = false;
   if (els.needsDetailsFilter) els.needsDetailsFilter.checked = false;
 }
@@ -5040,8 +5272,8 @@ function setWantToGoFilter(on) {
   render();
 }
 
-function wantToGoCount() {
-  return activeRecords(state.data).filter((restaurant) => isWantToGo(restaurant)).length;
+function wantToGoCount(section = state.section) {
+  return activeSectionRestaurants(section).filter((restaurant) => isWantToGo(restaurant)).length;
 }
 
 let playlistScrollBound = false;
@@ -5067,10 +5299,22 @@ function renderPlaylistFilter(matchingCount) {
   const options = mergedLookupOptions("playlist");
   const counts = playlistCounts();
   const hasUncategorized = counts.__none__ > 0;
+  const totalPlaylistUsage = new Map();
+  for (const restaurant of activeRecords(state.data)) {
+    for (const name of (restaurant.playlists ?? []).filter(Boolean)) {
+      totalPlaylistUsage.set(name, (totalPlaylistUsage.get(name) ?? 0) + 1);
+    }
+  }
+  const visiblePlaylists = options.filter((value) => {
+    const inSection = counts[value] ?? 0;
+    const total = totalPlaylistUsage.get(value) ?? 0;
+    // Show playlists that have places in this section, brand-new empty catalogs, or the active selection.
+    return inSection > 0 || total === 0 || value === selected;
+  });
 
   const chips = [
     { value: "all", label: "All places", count: counts.all },
-    ...options.map((value) => ({ value, label: value, count: counts[value] ?? 0 })),
+    ...visiblePlaylists.map((value) => ({ value, label: value, count: counts[value] ?? 0 })),
     ...(hasUncategorized ? [{ value: "__none__", label: "Unsorted", count: counts.__none__ }] : [])
   ];
 
@@ -5158,8 +5402,8 @@ function renderPlaylistFilter(matchingCount) {
   updatePlaylistManageControls();
 }
 
-function visitCounts() {
-  const active = activeRecords(state.data);
+function visitCounts(section = state.section) {
+  const active = activeSectionRestaurants(section);
   return {
     all: active.length,
     want: active.filter((restaurant) => restaurantVisitStatus(restaurant) === "want").length,
@@ -5169,13 +5413,15 @@ function visitCounts() {
 
 function renderVisitFilter() {
   if (!els.visitFilter) return;
+  const isOrderInSection = state.section === "order_in";
   const counts = visitCounts();
   const selected = state.visitFilter || "all";
   const options = [
     { value: "all", label: "All", count: counts.all },
-    { value: "want", label: "Not visited", count: counts.want },
-    { value: "been", label: "Visited", count: counts.been }
+    { value: "want", label: isOrderInSection ? "Not ordered" : "Not visited", count: counts.want },
+    { value: "been", label: isOrderInSection ? "Ordered" : "Visited", count: counts.been }
   ];
+  els.visitFilter.setAttribute("aria-label", isOrderInSection ? "Order status" : "Visit status");
   els.visitFilter.querySelectorAll("[data-visit]").forEach((button) => {
     const option = options.find((item) => item.value === button.dataset.visit);
     const isActive = selected === button.dataset.visit;
@@ -5229,15 +5475,23 @@ function renderWantToGoFilter() {
 
 function appliedFilterChips() {
   const chips = [];
+  const isOrderInSection = state.section === "order_in";
   const search = els.searchInput?.value.trim() ?? "";
   if (search) {
     chips.push({ key: "q", label: `Search: ${search}`, clearLabel: `Remove search ${search}` });
   }
-  if (els.locationFilter?.value && els.locationFilter.value !== "all") {
+  if (!isOrderInSection && els.locationFilter?.value && els.locationFilter.value !== "all") {
     chips.push({
       key: "location",
       label: `Location: ${els.locationFilter.value}`,
       clearLabel: `Remove location filter ${els.locationFilter.value}`
+    });
+  }
+  if (isOrderInSection && state.fastFoodFilter) {
+    chips.push({
+      key: "fastFood",
+      label: "Fast food",
+      clearLabel: "Remove Fast food filter"
     });
   }
   if (els.cuisineFilter?.value && els.cuisineFilter.value !== "all") {
@@ -5264,10 +5518,12 @@ function appliedFilterChips() {
   const isPhone = window.innerWidth <= 980;
   if (!isPhone) {
     if (state.visitFilter === "want") {
-      chips.push({ key: "visit", label: "Not visited", clearLabel: "Remove Not visited filter" });
+      const label = isOrderInSection ? "Not ordered" : "Not visited";
+      chips.push({ key: "visit", label, clearLabel: `Remove ${label} filter` });
     }
     if (state.visitFilter === "been") {
-      chips.push({ key: "visit", label: "Visited", clearLabel: "Remove Visited filter" });
+      const label = isOrderInSection ? "Ordered" : "Visited";
+      chips.push({ key: "visit", label, clearLabel: `Remove ${label} filter` });
     }
     if (state.wantToGoFilter && isWantToGoVisible()) {
       chips.push({ key: "wantgo", label: "Bookmarks", clearLabel: "Remove Bookmarks filter" });
@@ -5286,6 +5542,10 @@ function clearAppliedFilter(key) {
     syncSearchClearButton();
   }
   if (key === "location") els.locationFilter.value = "all";
+  if (key === "fastFood") {
+    state.fastFoodFilter = false;
+    if (els.fastFoodFilter) els.fastFoodFilter.checked = false;
+  }
   if (key === "cuisine") els.cuisineFilter.value = "all";
   if (key === "price") els.priceFilter.value = "all";
   if (key === "rating") els.ratingFilter.value = "0";
@@ -6054,18 +6314,26 @@ function renderAuth() {
   document.documentElement.classList.toggle("can-edit-journal", canAddPlace);
   if (els.refreshLogButton) els.refreshLogButton.disabled = state.refreshing;
   if (els.refreshLogStatus) els.refreshLogStatus.textContent = state.refreshing ? "Checking…" : "";
+  const isOrderInSection = state.section === "order_in";
+  const addPlaceBaseLabel = isOrderInSection ? "Add order-in place" : "Add restaurant";
   if (els.quickAddButton) {
     els.quickAddButton.disabled = accessPending;
     els.quickAddButton.setAttribute('aria-busy', String(accessPending));
-    const accessibleLabel = canAddPlace ? "Add restaurant" : "Add restaurant — sign in to edit";
+    const accessibleLabel = canAddPlace ? addPlaceBaseLabel : `${addPlaceBaseLabel} — sign in to edit`;
     els.quickAddButton.setAttribute("aria-label", accessibleLabel);
     els.quickAddButton.title = accessibleLabel;
+    const labelEl = els.quickAddButton.querySelector(".quick-add-label");
+    if (labelEl) labelEl.textContent = addPlaceBaseLabel;
     els.quickAddButton.dataset.requiresSignIn = String(!canAddPlace);
   }
   if (els.dockAddButton) {
     els.dockAddButton.hidden = !canAddPlace && !accessPending;
     els.dockAddButton.disabled = accessPending;
     els.dockAddButton.setAttribute('aria-busy', String(accessPending));
+    els.dockAddButton.setAttribute("aria-label", addPlaceBaseLabel);
+    els.dockAddButton.title = addPlaceBaseLabel;
+    const mobileLabel = els.dockAddButton.querySelector(".mobile-create-label");
+    if (mobileLabel) mobileLabel.textContent = addPlaceBaseLabel;
     els.dockAddButton.dataset.requiresSignIn = String(!canAddPlace);
   }
   updatePlaylistManageControls();
@@ -6166,36 +6434,68 @@ function renderList(restaurants, rowFingerprints) {
 
   if (isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) {
     const canAdd = state.canEdit || !canUseSupabase;
-    els.restaurantList.innerHTML = `<div class="empty-state playlist-empty-state"><h3>${escapeHtml(state.playlistFilter)}</h3><p>No places in this playlist yet.</p>${canAdd ? '<p class="muted">Add a restaurant here, or choose this playlist in an existing restaurant’s details.</p><div class="empty-recovery-actions"><button type="button" class="secondary-action" data-create-playlist-place>Add restaurant</button></div>' : ''}</div>`;
+    const addLabel = state.section === "order_in" ? "Add order-in place" : "Add restaurant";
+    els.restaurantList.innerHTML = `<div class="empty-state playlist-empty-state"><h3>${escapeHtml(state.playlistFilter)}</h3><p>No places in this playlist yet.</p>${canAdd ? `<p class="muted">Add a place here, or choose this playlist in an existing place’s details.</p><div class="empty-recovery-actions"><button type="button" class="secondary-action" data-create-playlist-place>${addLabel}</button></div>` : ''}</div>`;
     return;
   }
 
+  const sectionPlaces = activeSectionRestaurants(state.section);
   if (!state.data.length) {
     const hint = canUseSupabase && !state.session
       ? "Sign in with an approved account to add the first place."
       : canUseSupabase && state.session && !state.canEdit
         ? "Waiting for edit approval before you can add places."
-        : "Add your first restaurant to start the shared log.";
+        : state.section === "order_in"
+          ? "Add your first order-in place to start the delivery list."
+          : "Add your first restaurant to start the shared log.";
     els.restaurantList.innerHTML = `<div class="empty-state">${hint}</div>`;
     return;
   }
 
+  if (!sectionPlaces.length && !els.searchInput.value.trim() && !state.wantToGoFilter) {
+    const canAdd = state.canEdit || !canUseSupabase;
+    const isOrderInSection = state.section === "order_in";
+    els.restaurantList.innerHTML = isOrderInSection
+      ? `<div class="empty-state empty-state--section">
+          <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></div>
+          <h3>No order-in spots yet</h3>
+          <p>Keep delivery spots, cloud kitchens, and fast food separate from dine-in places — with your go-to dishes and 1-tap ordering links.</p>
+          ${canAdd ? `<div class="empty-recovery-actions"><button type="button" class="primary-action compact" data-create-playlist-place>+ Add order-in place</button></div>` : ""}
+        </div>`
+      : `<div class="empty-state empty-state--section">
+          <h3>No dine-in places yet</h3>
+          <p>Add a dine-in restaurant or switch to Order in to browse delivery spots.</p>
+          ${canAdd ? `<div class="empty-recovery-actions"><button type="button" class="primary-action compact" data-create-playlist-place>+ Add restaurant</button></div>` : ""}
+        </div>`;
+    return;
+  }
+
   if (!restaurants.length) {
+    const isOrderInSection = state.section === "order_in";
     const onlyEmptySaved = state.wantToGoFilter
       && !wantToGoCount()
       && !els.searchInput.value.trim()
-      && (!els.locationFilter?.value || els.locationFilter.value === "all")
+      && (isOrderInSection || !els.locationFilter?.value || els.locationFilter.value === "all")
       && (!els.cuisineFilter?.value || els.cuisineFilter.value === "all")
       && (!els.priceFilter?.value || els.priceFilter.value === "all")
       && (!els.ratingFilter?.value || els.ratingFilter.value === "0")
+      && (!isOrderInSection || !state.fastFoodFilter)
       && !els.needsDetailsFilter?.checked
       && state.visitFilter === "all"
       && state.playlistFilter === "all";
     if (onlyEmptySaved) {
-      els.restaurantList.innerHTML = `<div class="empty-state empty-state--saved"><div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></div><h3>No saved places yet</h3><p>Tap the bookmark icon on any restaurant to save it for later.</p><div class="empty-recovery-actions"><button type="button" class="secondary-action" data-browse-recovery="saved">Browse feed</button></div></div>`;
+      const savedHeading = isOrderInSection ? "No saved places in Order in" : "No saved places yet";
+      const savedCopy = isOrderInSection
+        ? "Tap the bookmark icon on any order-in spot to keep it handy for next time."
+        : "Tap the bookmark icon on any restaurant to save it for later.";
+      els.restaurantList.innerHTML = `<div class="empty-state empty-state--saved"><div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></div><h3>${savedHeading}</h3><p>${savedCopy}</p><div class="empty-recovery-actions"><button type="button" class="secondary-action" data-browse-recovery="saved">View feed</button></div></div>`;
       return;
     }
-    els.restaurantList.innerHTML = `<div class="empty-state"><p>No places match those filters.</p><div class="empty-recovery-actions">${els.searchInput.value.trim() ? '<button type="button" class="secondary-action" data-browse-recovery="search">Clear search</button>' : ''}<button type="button" class="secondary-action" data-browse-recovery="filters">Reset filters</button></div></div>`;
+    const crossMatch = crossSectionSearchMatches();
+    const crossMatchButton = crossMatch.count > 0
+      ? `<button type="button" class="primary-action compact" data-switch-section-search="${crossMatch.otherSection}">See ${crossMatch.count} ${crossMatch.count === 1 ? "match" : "matches"} in ${journalSectionLabel(crossMatch.otherSection)}</button>`
+      : "";
+    els.restaurantList.innerHTML = `<div class="empty-state"><p>No places match those filters${isOrderInSection ? " in Order in" : ""}.</p><div class="empty-recovery-actions">${crossMatchButton}${els.searchInput.value.trim() ? '<button type="button" class="secondary-action" data-browse-recovery="search">Clear search</button>' : ''}<button type="button" class="secondary-action" data-browse-recovery="filters">Reset filters</button></div></div>`;
     return;
   }
 
@@ -6216,7 +6516,11 @@ function htmlToElement(html) {
 }
 
 function restaurantRowLabel(restaurant) {
-  return `${restaurant.name}, ${restaurantVisitStatus(restaurant) === "been" ? "Visited" : "Not visited"}${isWantToGo(restaurant) ? ", bookmarked" : ""}`;
+  const isOrderIn = restaurantIsOrderIn(restaurant);
+  const statusText = restaurantVisitStatus(restaurant) === "been"
+    ? (isOrderIn ? "Ordered" : "Visited")
+    : (isOrderIn ? "Not ordered" : "Not visited");
+  return `${restaurant.name}, ${statusText}${isWantToGo(restaurant) ? ", bookmarked" : ""}`;
 }
 
 function restaurantRowHtml(restaurant, fingerprint) {
@@ -6237,16 +6541,30 @@ function matchedDishHint(restaurant) {
 }
 
 function restaurantRowInnerHtml(restaurant) {
+  const isOrderIn = restaurantIsOrderIn(restaurant);
   const locations = restaurantLocations(restaurant);
   const primaryArea = locations[0]?.location || String(restaurant.location ?? "").trim();
-  const branchExtra = locations.length > 1 ? locations.length - 1 : 0;
+  const branchExtra = !isOrderIn && locations.length > 1 ? locations.length - 1 : 0;
+  const orderChannels = isOrderIn ? restaurantOrderChannels(restaurant) : [];
+  const primaryChannel = orderChannels[0] ?? null;
+  const extraChannels = orderChannels.length > 1 ? orderChannels.length - 1 : 0;
+  const isFastFood = isOrderIn && restaurantIsFastFood(restaurant);
+  const highlightDish = isOrderIn ? highlightedOrderDish(restaurant) : null;
   const cuisineTags = String(restaurant.cuisine ?? "").split(",").map((item) => item.trim()).filter(Boolean);
   const priceLabel = restaurantPriceLabel(restaurant.price);
-  const primaryMetaSegments = [
-    primaryArea ? escapeHtml(primaryArea) : "",
-    cuisineTags[0] ? escapeHtml(cuisineTags[0]) : ""
-  ].filter(Boolean);
+  const primaryMetaSegments = isOrderIn
+    ? [
+        primaryChannel ? `${escapeHtml(orderChannelShortLabel(primaryChannel))}${extraChannels ? ` +${extraChannels}` : ""}` : "",
+        cuisineTags[0] ? escapeHtml(cuisineTags[0]) : ""
+      ].filter(Boolean)
+    : [
+        primaryArea ? escapeHtml(primaryArea) : "",
+        cuisineTags[0] ? escapeHtml(cuisineTags[0]) : ""
+      ].filter(Boolean);
   const priceMarkup = priceLabel ? `<span class="pill price"><span class="pill-label">${escapeHtml(priceLabel)}</span></span>` : "";
+  const highlightMarkup = highlightDish
+    ? `<p class="card-must-order-line"><span class="card-must-order-tag">Must order</span><span aria-hidden="true">·</span><span class="card-must-order-name">${escapeHtml(highlightDish.name)}</span></p>`
+    : "";
   const avg = averageRating(restaurant);
   const count = restaurantRatings(restaurant).length;
   return `
@@ -6257,6 +6575,7 @@ function restaurantRowInnerHtml(restaurant) {
               <div class="restaurant-name-line">
                 ${isWantToGo(restaurant) ? wantToGoMarkHtml() : ""}
                 <h3>${escapeHtml(restaurant.name)}</h3>
+                ${isFastFood ? '<span class="fast-food-badge">Fast food</span>' : ""}
                 ${branchExtra ? `<span class="restaurant-branch-pill" aria-label="${locations.length} locations">+${branchExtra}</span>` : ""}
                 ${restaurantNeedsDetails(restaurant) ? '<span class="needs-details-badge">Needs details</span>' : ""}
                 ${restaurant.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
@@ -6268,6 +6587,7 @@ function restaurantRowInnerHtml(restaurant) {
               </div>
             </div>
             ${matchedDishHint(restaurant)}
+            ${highlightMarkup}
             <div class="restaurant-card-meta-line">
               ${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}
             </div>
@@ -6276,6 +6596,7 @@ function restaurantRowInnerHtml(restaurant) {
 
 function rowFingerprint(restaurant) {
   const media = restaurantPrimaryMedia(restaurant);
+  const highlight = restaurantIsOrderIn(restaurant) ? highlightedOrderDish(restaurant) : null;
   return paintFingerprint([
     JSON.stringify(matchingDishes(restaurant).map(dish => dish.name)),
     state.canEdit || !canUseSupabase,
@@ -6285,7 +6606,8 @@ function rowFingerprint(restaurant) {
       wantToGo: isWantToGo(restaurant),
       rating: averageRating(restaurant),
       ratingCount: restaurantRatings(restaurant).length,
-      mediaSrc: media ? [displayPhotoSrc(media, "thumb"), photoSrcSet(media)].join(" ") : ""
+      mediaSrc: media ? [displayPhotoSrc(media, "thumb"), photoSrcSet(media)].join(" ") : "",
+      highlightDish: highlight ? `${highlight.id}:${highlight.name}:${highlight.verdict}` : ""
     })
   ]);
 }
@@ -6314,8 +6636,11 @@ function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), co
   const canQuickPhoto = state.canEdit || !canUseSupabase;
   const bookmarked = isWantToGo(restaurant);
   const showBookmark = isWantToGoVisible();
+  const isOrderIn = restaurantIsOrderIn(restaurant);
   const isVisited = restaurantVisitStatus(restaurant) === "been";
-  const visitOverlay = `<span class="card-media-pill card-media-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? '<span class="card-visit-check" aria-hidden="true">✓</span> Visited' : "Not visited"}</span>`;
+  const beenText = isOrderIn ? "Ordered" : "Visited";
+  const wantText = isOrderIn ? "Not ordered" : "Not visited";
+  const visitOverlay = `<span class="card-media-pill card-media-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? `<span class="card-visit-check" aria-hidden="true">✓</span> ${beenText}` : wantText}</span>`;
   const bookmarkOverlay = showBookmark
     ? `<button type="button" class="card-media-bookmark${bookmarked ? " is-active" : ""}" data-action="card-toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? `Remove ${escapeHtml(restaurant.name)} from Bookmarks` : `Bookmark ${escapeHtml(restaurant.name)}`}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="${bookmarked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
@@ -6568,6 +6893,44 @@ function restaurantLocationSummary(restaurant) {
   return firstNamed ? `${firstNamed} +${locations.length - 1}` : `${locations.length} locations`;
 }
 
+function orderChannelIcon(kind) {
+  switch (kind) {
+    case "phone":
+      return '<svg class="detail-maps-pin" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+    case "whatsapp":
+      return '<svg class="detail-maps-pin" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+    case "instagram":
+      return '<svg class="detail-maps-pin" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
+    default:
+      return '<svg class="detail-maps-pin" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+  }
+}
+
+function restaurantOrderChannelsChooser(channels, { compact = false } = {}) {
+  const buttonClass = compact
+    ? "secondary-action map-action detail-maps-btn detail-order-btn"
+    : "detail-maps-btn detail-maps-btn--full map-action detail-order-btn";
+  return `<details class="restaurant-location-chooser restaurant-order-chooser${compact ? "" : " restaurant-location-chooser--full"}">
+    <summary class="${buttonClass}">
+      ${orderChannelIcon("other")}
+      <span>${compact ? "How to order" : `How to order · ${channels.length} options`}</span>
+      <svg class="location-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <ul class="restaurant-location-list">
+      ${channels.map((channel, index) => {
+        const href = orderChannelHref(channel);
+        const display = orderChannelDisplayName(channel);
+        const actionText = orderChannelActionLabel(channel);
+        const isTel = channel.kind === "phone";
+        return `<li>
+          <span>${escapeHtml(display)}</span>
+          ${href ? `<a href="${escapeHtml(href)}"${isTel ? "" : ' target="_blank" rel="noreferrer"'} data-location-index="${index}" aria-label="${escapeHtml(actionText)}">${escapeHtml(isTel ? "Call" : "Open")}</a>` : ""}
+        </li>`;
+      }).join("")}
+    </ul>
+  </details>`;
+}
+
 function restaurantLocationChooser(locations, { compact = false } = {}) {
   const linksOnly = locations.every(entry => !entry.location);
   const buttonClass = compact
@@ -6710,29 +7073,56 @@ function renderDetail({ preserveScroll = false } = {}) {
 
   const canManagePlace = canManageRestaurant(restaurant);
   const canContribute = state.canEdit || !canUseSupabase;
+  const isOrderIn = restaurantIsOrderIn(restaurant);
+  const isFastFood = isOrderIn && restaurantIsFastFood(restaurant);
   const isVisited = restaurantVisitStatus(restaurant) === "been";
   const locations = restaurantLocations(restaurant);
+  const orderChannels = isOrderIn ? restaurantOrderChannels(restaurant) : [];
   const primaryAreaText = String(locations[0]?.location || restaurant.location || "").trim();
   const hasPrimaryCta = canContribute && !isVisited;
-  const mapsControl = locations.length > 1
-    ? restaurantLocationChooser(locations, { compact: hasPrimaryCta })
-    : locations[0]?.maps
-      ? hasPrimaryCta
-        ? `<a class="secondary-action map-action detail-maps-btn" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">${mapPinIcon}<span>Maps</span></a>`
-        : `<a class="detail-maps-btn detail-maps-btn--full map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">
-            ${mapPinIcon}
-            <span class="detail-maps-btn-label">Open in Maps</span>
-            ${primaryAreaText ? `<span class="detail-maps-btn-area">· ${escapeHtml(primaryAreaText)}</span>` : ""}
-          </a>`
-      : canManagePlace && !hasPrimaryCta
-        ? `<button class="detail-maps-btn detail-maps-btn--full detail-maps-btn--empty" type="button" data-action="edit-restaurant" aria-label="Add Google Maps link">
-            ${mapPinIcon}
-            <span class="detail-maps-btn-label">Add Maps link</span>
-          </button>`
-        : "";
+
+  let mapsControl = "";
+  if (isOrderIn) {
+    if (orderChannels.length > 1) {
+      mapsControl = restaurantOrderChannelsChooser(orderChannels, { compact: hasPrimaryCta });
+    } else if (orderChannels.length === 1) {
+      const channel = orderChannels[0];
+      const href = orderChannelHref(channel);
+      const actionLabel = orderChannelActionLabel(channel);
+      const isTel = channel.kind === "phone";
+      const icon = orderChannelIcon(channel.kind);
+      if (href) {
+        mapsControl = hasPrimaryCta
+          ? `<a class="secondary-action map-action detail-maps-btn detail-order-btn" href="${escapeHtml(href)}"${isTel ? "" : ' target="_blank" rel="noreferrer"'} aria-label="${escapeHtml(actionLabel)}">${icon}<span>${escapeHtml(isTel ? "Call" : orderChannelShortLabel(channel))}</span></a>`
+          : `<a class="detail-maps-btn detail-maps-btn--full map-action detail-order-btn" href="${escapeHtml(href)}"${isTel ? "" : ' target="_blank" rel="noreferrer"'} aria-label="${escapeHtml(actionLabel)}">${icon}<span class="detail-maps-btn-label">${escapeHtml(actionLabel)}</span></a>`;
+      }
+    } else if (canManagePlace && !hasPrimaryCta) {
+      mapsControl = `<button class="detail-maps-btn detail-maps-btn--full detail-maps-btn--empty detail-order-btn" type="button" data-action="add-ordering-method" aria-label="Add ordering method">
+        ${orderChannelIcon("other")}
+        <span class="detail-maps-btn-label">Add ordering method</span>
+      </button>`;
+    }
+  } else {
+    mapsControl = locations.length > 1
+      ? restaurantLocationChooser(locations, { compact: hasPrimaryCta })
+      : locations[0]?.maps
+        ? hasPrimaryCta
+          ? `<a class="secondary-action map-action detail-maps-btn" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">${mapPinIcon}<span>Maps</span></a>`
+          : `<a class="detail-maps-btn detail-maps-btn--full map-action" href="${escapeHtml(locations[0].maps)}" target="_blank" rel="noreferrer" aria-label="Open in Maps">
+              ${mapPinIcon}
+              <span class="detail-maps-btn-label">Open in Maps</span>
+              ${primaryAreaText ? `<span class="detail-maps-btn-area">· ${escapeHtml(primaryAreaText)}</span>` : ""}
+            </a>`
+        : canManagePlace && !hasPrimaryCta
+          ? `<button class="detail-maps-btn detail-maps-btn--full detail-maps-btn--empty" type="button" data-action="edit-restaurant" aria-label="Add Google Maps link">
+              ${mapPinIcon}
+              <span class="detail-maps-btn-label">Add Maps link</span>
+            </button>`
+          : "";
+  }
 
   const primaryActionControl = hasPrimaryCta
-    ? `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>Log visit &amp; rate</span></button>`
+    ? `<button class="primary-action detail-primary-cta" type="button" data-action="write-restaurant-rating">${starActionIcon}<span>${isOrderIn ? "Log order &amp; rate" : "Log visit &amp; rate"}</span></button>`
     : "";
 
   const pendingSyncNotice = restaurant.pendingSync
@@ -6777,35 +7167,50 @@ function renderDetail({ preserveScroll = false } = {}) {
   const primaryCuisine = cuisineTags[0] ?? "";
   const extraCuisines = cuisineTags.slice(1);
 
-  // Unified scannable metadata (location · primary cuisine · price)
+  // Unified scannable metadata (location or ordering channel · primary cuisine · price)
   const metaParts = [];
-  const locationLabel = locations.length > 1 ? restaurantLocationSummary(restaurant) : String(restaurant.location ?? "").trim();
-  if (locationLabel) metaParts.push(locationLabel);
+  if (isOrderIn) {
+    if (orderChannels.length) {
+      const channelSummary = orderChannels.length === 1
+        ? orderChannelDisplayName(orderChannels[0])
+        : `${orderChannelShortLabel(orderChannels[0])} +${orderChannels.length - 1}`;
+      metaParts.push(channelSummary);
+    }
+  } else {
+    const locationLabel = locations.length > 1 ? restaurantLocationSummary(restaurant) : String(restaurant.location ?? "").trim();
+    if (locationLabel) metaParts.push(locationLabel);
+  }
   if (primaryCuisine) metaParts.push(primaryCuisine);
   const priceLabel = restaurantPriceLabel(restaurant.price);
   if (priceLabel) metaParts.push(priceLabel);
 
-  // Disambiguated visited-by facepile (distinct from playlists & extra cuisine tags)
-  const visitedPeople = (restaurant.visited ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
-  const peopleLabel = visitedPeople.length === 1
-    ? visitedPeople[0]
-    : visitedPeople.length === 2
-      ? `${visitedPeople[0]} & ${visitedPeople[1]}`
-      : visitedPeople.length === 3
-        ? `${visitedPeople[0]}, ${visitedPeople[1]} & ${visitedPeople[2]}`
-        : visitedPeople.length > 3
-          ? `${visitedPeople[0]}, ${visitedPeople[1]} & ${visitedPeople.length - 2} others`
+  // Disambiguated visited-by / ordered-by facepile (distinct from playlists & extra cuisine tags)
+  const activityPeople = isOrderIn
+    ? restaurantOrderedBy(restaurant)
+    : (restaurant.visited ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
+  const activityVerb = isOrderIn ? "Ordered by" : "Visited by";
+  const peopleLabel = activityPeople.length === 1
+    ? activityPeople[0]
+    : activityPeople.length === 2
+      ? `${activityPeople[0]} & ${activityPeople[1]}`
+      : activityPeople.length === 3
+        ? `${activityPeople[0]}, ${activityPeople[1]} & ${activityPeople[2]}`
+        : activityPeople.length > 3
+          ? `${activityPeople[0]}, ${activityPeople[1]} & ${activityPeople.length - 2} others`
           : "";
-  const peopleFacepileMarkup = visitedPeople.length
-    ? `<div class="detail-people-facepile" aria-label="Visited by ${escapeHtml(visitedPeople.join(", "))}">
-        <span class="detail-people-avatars" aria-hidden="true">${visitedPeople.slice(0, 3).map((person, idx) => `<span class="detail-people-avatar detail-people-avatar--${idx % 3}">${escapeHtml(likeInitials(person))}</span>`).join("")}</span>
-        <span class="detail-people-text">Visited by ${escapeHtml(peopleLabel)}</span>
+  const peopleFacepileMarkup = activityPeople.length
+    ? `<div class="detail-people-facepile" aria-label="${activityVerb} ${escapeHtml(activityPeople.join(", "))}">
+        <span class="detail-people-avatars" aria-hidden="true">${activityPeople.slice(0, 3).map((person, idx) => `<span class="detail-people-avatar detail-people-avatar--${idx % 3}">${escapeHtml(likeInitials(person))}</span>`).join("")}</span>
+        <span class="detail-people-text">${activityVerb} ${escapeHtml(peopleLabel)}</span>
       </div>`
     : "";
 
   const quickAdds = [
-    locations.length <= 1 && !restaurant.location && canManagePlace
+    !isOrderIn && locations.length <= 1 && !restaurant.location && canManagePlace
       ? '<button class="inline-detail-action" type="button" data-action="quick-add-location" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add location</button>'
+      : "",
+    isOrderIn && !orderChannels.length && canManagePlace && hasPrimaryCta
+      ? '<button class="inline-detail-action" type="button" data-action="add-ordering-method">+ Add ordering method</button>'
       : "",
     !restaurant.cuisine && canManagePlace
       ? '<button class="inline-detail-action" type="button" data-action="quick-add-cuisine" aria-haspopup="dialog" aria-controls="quickMetadataModal">+ Add cuisine</button>'
@@ -6830,11 +7235,15 @@ function renderDetail({ preserveScroll = false } = {}) {
       </div>`
     : "";
 
+  const beenLabel = isOrderIn ? "Ordered" : "Visited";
+  const wantLabel = isOrderIn ? "Not ordered" : "Not visited";
+  const markActionLabel = isOrderIn ? "Mark as ordered" : "Mark as visited";
+  const canMarkBeen = isOrderIn ? canContribute : canManagePlace;
   const visitPillMarkup = isVisited
-    ? `<span class="visit-pill visit-pill--visited visit-status visit-status--been"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Visited</span></span>`
-    : canManagePlace
-      ? `<button class="visit-pill visit-pill--want visit-status visit-status--want" type="button" data-action="mark-been" data-restaurant-id="${restaurant.id}" aria-label="Mark as visited"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>Not visited</span></button>`
-      : `<span class="visit-pill visit-pill--want visit-status visit-status--want"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>Not visited</span></span>`;
+    ? `<span class="visit-pill visit-pill--visited visit-status visit-status--been"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>${beenLabel}</span></span>`
+    : canMarkBeen
+      ? `<button class="visit-pill visit-pill--want visit-status visit-status--want" type="button" data-action="mark-been" data-restaurant-id="${restaurant.id}" aria-label="${markActionLabel}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>${wantLabel}</span></button>`
+      : `<span class="visit-pill visit-pill--want visit-status visit-status--want"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg><span>${wantLabel}</span></span>`;
 
   const ratingSummaryPill = avg !== null
     ? `<button class="restaurant-score-link rating-summary-pill" type="button" data-action="open-restaurant-reviews" aria-controls="detail-reviews-panel" aria-label="Read restaurant ratings and reviews: ${formatRating(avg)} out of 5 from ${ratings.length} ${ratings.length === 1 ? "rating" : "ratings"}">
@@ -6856,7 +7265,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
   const visibleDishes = filterDetailDishes(activeDishes, currentDishFilter);
 
-  const hasSecondaryTags = extraCuisines.length || (restaurant.playlists ?? []).length || quickAdds.length;
+  const hasSecondaryTags = isFastFood || extraCuisines.length || (restaurant.playlists ?? []).length || quickAdds.length;
 
   const detailMarkup = `
       <div class="detail-mobile-nav">
@@ -6884,6 +7293,7 @@ function renderDetail({ preserveScroll = false } = {}) {
         ${peopleFacepileMarkup || hasSecondaryTags ? `<div class="detail-context-row">
           ${peopleFacepileMarkup}
           ${hasSecondaryTags ? `<div class="detail-chips-row">
+            ${isFastFood ? '<span class="detail-chip detail-chip--fast-food">Fast food</span>' : ""}
             ${extraCuisines.map((tag) => `<span class="detail-chip detail-chip--cuisine">${escapeHtml(tag)}</span>`).join("")}
             ${(restaurant.playlists ?? []).map((name) => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("")}
             ${quickAdds.join("")}
@@ -7332,19 +7742,71 @@ function renderDishRatingsFullList(dish) {
   });
 }
 
-function setActiveSurface(surface) {
-  detailNavigation.begin();
-  const next = surface === "map" ? "map" : "places";
-  const changed = state.activeSurface !== next;
-  state.activeSurface = next;
-  state.panelView = state.activeSurface === "map" ? "map" : "list";
-  state.mobileDetailOpen = false;
+function syncPrimaryNavUI() {
+  const isOrderInSection = state.section === "order_in";
+  document.documentElement.dataset.journalSection = state.section;
+  els.journalSectionSwitch?.querySelectorAll("[data-section]").forEach((button) => {
+    const active = button.dataset.section === state.section;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   document.querySelectorAll("[data-nav]").forEach((button) => {
-    const active = button.dataset.nav === state.activeSurface;
+    const isMapButton = button.dataset.nav === "map";
+    const active = !isOrderInSection && button.dataset.nav === state.activeSurface
+      || (isOrderInSection && button.dataset.nav === "places");
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
+    if (isMapButton) {
+      button.classList.toggle("is-section-dimmed", isOrderInSection);
+      button.title = isOrderInSection ? "Map shows Dine in places" : "Map";
+    }
   });
+}
+
+function setJournalSection(section, { preserveSearch = false } = {}) {
+  const next = normalizeJournalSection(section);
+  if (state.section === next) return;
+  detailNavigation.begin();
+  closePlaceViewOverlays();
+  if (state.section === "dine_in") {
+    state.dineInSurface = state.activeSurface === "map" ? "map" : "places";
+  }
+  state.section = next;
+  if (next === "order_in") {
+    state.activeSurface = "places";
+    state.panelView = "list";
+  } else {
+    state.activeSurface = state.dineInSurface === "map" ? "map" : "places";
+    state.panelView = state.activeSurface === "map" ? "map" : "list";
+  }
+  state.mobileDetailOpen = false;
+  browseSelectionChanged = true;
+  if (!preserveSearch && els.searchInput) {
+    // Keep search intact when explicitly switching via cross-section match; otherwise keep user's query too unless cleared.
+  }
+  syncPrimaryNavUI();
+  writeBrowseHistory({ push: true });
+  saveFilterPrefs();
+  void paintWithTransition(() => {
+    render();
+  }, { transition: false });
+}
+
+function setActiveSurface(surface) {
+  detailNavigation.begin();
+  const next = surface === "map" ? "map" : "places";
+  const leavingOrderInForMap = next === "map" && state.section === "order_in";
+  if (leavingOrderInForMap) {
+    state.section = "dine_in";
+    browseSelectionChanged = true;
+  }
+  const changed = state.activeSurface !== next || leavingOrderInForMap;
+  state.activeSurface = next;
+  if (state.section === "dine_in") state.dineInSurface = next;
+  state.panelView = state.activeSurface === "map" ? "map" : "list";
+  state.mobileDetailOpen = false;
+  syncPrimaryNavUI();
   writeBrowseHistory({ push: changed });
   saveFilterPrefs();
   void paintWithTransition(() => {
@@ -7371,6 +7833,7 @@ function render() {
   orderAction.disabled = !presentation.pending;
   orderAction.setAttribute('aria-hidden', String(!presentation.pending));
   const allRestaurants = activeRecords(state.data);
+  const sectionRestaurants = activeSectionRestaurants(state.section);
   const waitingForPlace = waitingForLinkedPlace();
   if (!state.loading && !waitingForPlace && state.mobileDetailOpen && !allRestaurants.some(item => item.id === state.selectedId)) {
     detailNavigation.begin();
@@ -7381,7 +7844,7 @@ function render() {
   }
   if (!waitingForPlace) {
     state.selectedId = resolveBrowseSelection({
-      selectedId: state.selectedId, visible: restaurants, all: allRestaurants,
+      selectedId: state.selectedId, visible: restaurants, all: sectionRestaurants,
       preserveSelected: isDetailSelectionPinned(),
       emptyPlaylist: isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0
     });
@@ -7391,6 +7854,7 @@ function render() {
   const fingerprints = {
     browseQuery,
     filters: paintFingerprint([
+      state.section,
       els.searchInput?.value,
       els.locationFilter?.value,
       els.cuisineFilter?.value,
@@ -7399,6 +7863,7 @@ function render() {
       state.playlistFilter,
       state.visitFilter,
       state.wantToGoFilter,
+      state.fastFoodFilter,
       state.needsDetailsFilter,
       state.canEdit,
       isAccessPending(),
@@ -7411,6 +7876,7 @@ function render() {
       restaurantFilterFingerprint(state.data)
     ]),
     auth: paintFingerprint([
+      state.section,
       state.authResolved,
       state.accessResolved,
       state.session?.user?.email,
@@ -7425,14 +7891,16 @@ function render() {
       state.lastSyncedAt,
       state.refreshing
     ]),
-    surface: paintFingerprint([state.activeSurface, state.panelView, window.innerWidth]),
+    surface: paintFingerprint([state.section, state.activeSurface, state.panelView, window.innerWidth]),
     list: paintFingerprint([
+      state.section,
       els.searchInput.value,
       state.loading,
       state.data.length,
       state.playlistFilter,
       state.visitFilter,
       state.wantToGoFilter,
+      state.fastFoodFilter,
       state.needsDetailsFilter,
       state.canEdit,
       isWantToGoVisible(),
@@ -7461,8 +7929,8 @@ function render() {
   if (fingerprints.auth !== lastPaintFingerprint.auth) renderAuth();
   // Map is a desktop workspace. Keep its saved preference, but always provide
   // the usable restaurant list on phones where the List/Map switch is absent.
-  const showPlaces = window.innerWidth <= 980 || state.activeSurface === "places";
-  const showMap = window.innerWidth > 980 && state.activeSurface === "map";
+  const showPlaces = window.innerWidth <= 980 || state.section === "order_in" || state.activeSurface === "places";
+  const showMap = window.innerWidth > 980 && state.section === "dine_in" && state.activeSurface === "map";
   const focusedMobileDetail = showPlaces && state.mobileDetailOpen && window.innerWidth <= 980;
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
@@ -7520,8 +7988,10 @@ function restaurantFormIdentity() {
 }
 
 function duplicateMatchDescription(match) {
+  const sectionTag = journalSectionLabel(restaurantSection(match.restaurant));
   const parts = [
-    match.restaurant.location,
+    sectionTag,
+    restaurantIsOrderIn(match.restaurant) ? "" : match.restaurant.location,
     match.restaurant.cuisine,
     match.exactName ? "Same name" : "Similar name"
   ].filter(Boolean);
@@ -7579,10 +8049,20 @@ function scheduleRestaurantDuplicateCheck() {
 async function authoritativeRestaurantDuplicateMatches(candidate, excludeId) {
   let restaurants = state.data;
   if (canUseSupabase && client && navigator.onLine) {
-    const { data, error } = await client
+    const columns = state.orderInReady !== false
+      ? "id,name,location,cuisine,journal_section,deleted_at"
+      : "id,name,location,cuisine,deleted_at";
+    let { data, error } = await client
       .from("restaurants")
-      .select("id,name,location,cuisine,deleted_at")
+      .select(columns)
       .is("deleted_at", null);
+    if (error && isMissingColumnError(error, "journal_section")) {
+      state.orderInReady = false;
+      ({ data, error } = await client
+        .from("restaurants")
+        .select("id,name,location,cuisine,deleted_at")
+        .is("deleted_at", null));
+    }
     if (error) {
       throw new Error(`Could not check the shared log for duplicates. ${error.message} Your draft is still here.`);
     }
@@ -7628,9 +8108,177 @@ function setRestaurantIntent(intent, { resetWantToGo = false } = {}) {
   els.restaurantReviewDisclosure.open = !state.editingRestaurantId && value === "visited";
 }
 
+function restaurantSectionValue() {
+  const checked = els.restaurantForm?.querySelector('input[name="restaurantSection"]:checked');
+  return normalizeJournalSection(checked?.value ?? state.section);
+}
+
+function setRestaurantFormSection(section) {
+  const normalized = normalizeJournalSection(section);
+  const radio = els.restaurantForm?.querySelector(`input[name="restaurantSection"][value="${normalized}"]`);
+  if (radio) radio.checked = true;
+  syncRestaurantFormSectionUI();
+}
+
+function syncRestaurantFormSectionUI() {
+  const isOrderIn = restaurantSectionValue() === "order_in";
+  const isEdit = Boolean(state.editingRestaurantId);
+  if (els.restaurantLocationsSection) els.restaurantLocationsSection.hidden = isOrderIn;
+  if (els.restaurantOrderChannelsSection) els.restaurantOrderChannelsSection.hidden = !isOrderIn;
+  if (els.restaurantFastFoodRow) els.restaurantFastFoodRow.hidden = !isOrderIn;
+  if (els.modalTitle) {
+    els.modalTitle.textContent = isEdit
+      ? (isOrderIn ? "Edit order-in place" : "Edit restaurant")
+      : (isOrderIn ? "Add order-in place" : "Add restaurant");
+  }
+  if (els.nameInputLabel) els.nameInputLabel.textContent = isOrderIn ? "Place name" : "Restaurant name";
+  if (els.restaurantIntentLegend) els.restaurantIntentLegend.textContent = isOrderIn ? "Order status" : "Visit status";
+  if (els.restaurantIntentWantLabel) els.restaurantIntentWantLabel.textContent = isOrderIn ? "Not ordered" : "Not visited";
+  if (els.restaurantIntentBeenLabel) els.restaurantIntentBeenLabel.textContent = isOrderIn ? "Ordered" : "Visited";
+  if (els.notesInput) {
+    els.notesInput.placeholder = isOrderIn
+      ? "Ordering tips for everyone: packaging, delivery speed, sauce on the side, or combos…"
+      : "Useful details for everyone: seating, reservations, or what this place offers…";
+  }
+  if (els.saveRestaurantButton && !state.submitting.has("restaurant")) {
+    els.saveRestaurantButton.textContent = isOrderIn ? "Save place" : "Save restaurant";
+  }
+  const heldNotice = document.querySelector("#restaurantHeldReview");
+  if (heldNotice) {
+    heldNotice.textContent = isOrderIn
+      ? "Your rating and review are kept in this draft. Select Ordered to include them."
+      : "Your rating and review are kept in this draft. Select Visited to include them.";
+  }
+}
+
+const orderChannelRows = new Map();
+let orderChannelSequence = 0;
+
+function updateOrderChannelRowsUI() {
+  const entries = [...orderChannelRows.values()];
+  const hasMultiple = entries.length > 1;
+  const firstHasValue = Boolean(entries[0]?.valueInput.value.trim());
+  if (els.addOrderChannelButton) {
+    els.addOrderChannelButton.hidden = !(firstHasValue || hasMultiple) || entries.length >= 10;
+  }
+  entries.forEach((entry, index) => {
+    entry.removeButton.hidden = entries.length <= 1 && !entry.valueInput.value.trim();
+    entry.removeButton.setAttribute("aria-label", `Remove ordering method ${index + 1}`);
+    const showLabel = entry.kindSelect.value === "other" || Boolean(entry.labelInput.value.trim());
+    entry.labelWrap.hidden = !showLabel;
+  });
+}
+
+function resetOrderChannels() {
+  orderChannelRows.clear();
+  if (els.orderChannelsList) els.orderChannelsList.replaceChildren();
+}
+
+function addOrderChannelRow(entry = {}, { focus = false } = {}) {
+  if (!els.orderChannelsList) return null;
+  const seq = ++orderChannelSequence;
+  const row = document.createElement("div");
+  row.className = "order-channel-row";
+  const initialKind = entry.kind ? String(entry.kind) : (entry.value ? detectOrderChannelKind(entry.value) : "auto");
+  const defaultMeta = ORDER_CHANNEL_KINDS.find((item) => item.kind === initialKind);
+  const initialCustomLabel = entry.label && defaultMeta && entry.label !== defaultMeta.defaultLabel
+    ? entry.label
+    : (initialKind === "other" ? (entry.label ?? "") : "");
+
+  row.innerHTML = `
+    <div class="order-channel-row-main">
+      <label class="sr-only" for="orderChannelKind-${seq}">Ordering platform</label>
+      <select class="order-channel-kind" id="orderChannelKind-${seq}" aria-label="Ordering platform">
+        <option value="auto">Auto-detect</option>
+        ${ORDER_CHANNEL_KINDS.map((item) => `<option value="${item.kind}">${escapeHtml(item.defaultLabel)}</option>`).join("")}
+      </select>
+      <label class="sr-only" for="orderChannelValue-${seq}">Ordering link or phone number</label>
+      <input class="order-channel-value" id="orderChannelValue-${seq}" type="text" inputmode="url" maxlength="2048" placeholder="Paste link, @handle, or hotline" autocomplete="off" spellcheck="false" />
+      <button type="button" class="icon-button ghost order-channel-remove" aria-label="Remove ordering method" hidden>
+        <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>
+      </button>
+    </div>
+    <div class="order-channel-label-wrap" hidden>
+      <label class="sr-only" for="orderChannelLabel-${seq}">Method label (optional)</label>
+      <input class="order-channel-label" id="orderChannelLabel-${seq}" type="text" maxlength="60" placeholder="Custom label (optional, e.g. Maadi hotline)" autocomplete="off" />
+    </div>
+  `;
+
+  const kindSelect = row.querySelector(".order-channel-kind");
+  const valueInput = row.querySelector(".order-channel-value");
+  const labelWrap = row.querySelector(".order-channel-label-wrap");
+  const labelInput = row.querySelector(".order-channel-label");
+  const removeButton = row.querySelector(".order-channel-remove");
+
+  kindSelect.value = initialKind;
+  valueInput.value = entry.value ?? "";
+  labelInput.value = initialCustomLabel;
+  let userPickedKind = Boolean(entry.kind && entry.kind !== "auto");
+
+  const record = { row, kindSelect, valueInput, labelWrap, labelInput, removeButton };
+  orderChannelRows.set(row, record);
+  els.orderChannelsList.append(row);
+
+  valueInput.addEventListener("input", () => {
+    valueInput.setCustomValidity("");
+    const raw = valueInput.value.trim();
+    if (!userPickedKind) {
+      kindSelect.value = raw ? detectOrderChannelKind(raw) : "auto";
+    }
+    updateOrderChannelRowsUI();
+    saveRestaurantDraft();
+  });
+  kindSelect.addEventListener("change", () => {
+    userPickedKind = kindSelect.value !== "auto";
+    valueInput.setCustomValidity("");
+    updateOrderChannelRowsUI();
+    saveRestaurantDraft();
+  });
+  labelInput.addEventListener("input", () => {
+    updateOrderChannelRowsUI();
+    saveRestaurantDraft();
+  });
+  removeButton.addEventListener("click", () => {
+    if (orderChannelRows.size <= 1) {
+      kindSelect.value = "auto";
+      valueInput.value = "";
+      labelInput.value = "";
+      userPickedKind = false;
+      valueInput.setCustomValidity("");
+      updateOrderChannelRowsUI();
+      saveRestaurantDraft();
+      valueInput.focus();
+      return;
+    }
+    orderChannelRows.delete(row);
+    row.remove();
+    updateOrderChannelRowsUI();
+    saveRestaurantDraft();
+    els.addOrderChannelButton?.focus();
+  });
+
+  updateOrderChannelRowsUI();
+  if (focus) valueInput.focus();
+  return record;
+}
+
+function readOrderChannelRowsDraft() {
+  return [...orderChannelRows.values()]
+    .map(({ kindSelect, valueInput, labelInput }) => ({
+      kind: kindSelect.value,
+      label: labelInput.value.trim(),
+      value: valueInput.value.trim()
+    }))
+    .filter((entry) => entry.value || entry.label);
+}
+
 function restaurantDraftPayload() {
   return {
     name: els.nameInput.value,
+    journalSection: restaurantSectionValue(),
+    isFastFood: Boolean(els.restaurantFastFood?.checked),
+    orderChannels: readOrderChannelRowsDraft(),
+    orderedBy: [...state.restaurantFormOrderedBy],
     location: getRestaurantOption(els.locationSelect, els.locationInput),
     cuisine: getRestaurantOption(els.cuisineSelect, els.cuisineInput),
     confirmedLookups: { location: lookupComboboxes.get(els.locationSelect)?.confirmedNewValue ?? "", cuisine: lookupComboboxes.get(els.cuisineSelect)?.confirmedNewValue ?? "" },
@@ -7655,6 +8303,8 @@ function saveRestaurantDraft() {
   const draft = restaurantDraftPayload();
   const hasContent = Boolean(
     draft.name.trim() ||
+    draft.isFastFood ||
+    draft.orderChannels.some((entry) => entry.value || entry.label) ||
     draft.location ||
     draft.cuisine ||
     draft.maps.trim() ||
@@ -7663,6 +8313,7 @@ function saveRestaurantDraft() {
     draft.ratingNotes?.trim() ||
     (draft.rating && draft.rating !== "none") ||
     draft.visited.length ||
+    draft.orderedBy.length ||
     draft.playlists.length ||
     draft.price
   );
@@ -8069,6 +8720,7 @@ async function resolveParsedMapsLink(parsed, value, signal) {
 function showRestaurantSuccess(savedOnlyOnDevice) {
   resetMapsResolution();
   resetAdditionalRestaurantLocations();
+  resetOrderChannels();
   els.restaurantEditorBody.hidden = true;
   els.restaurantModalActions.hidden = true;
   els.restaurantSuccess.hidden = false;
@@ -8111,11 +8763,29 @@ function openRestaurantModal(id = null, options = {}) {
 
   const draft = !restaurant ? readRestaurantDraft() : null;
   const initial = draft ?? {};
+  const initialSection = restaurant
+    ? restaurantSection(restaurant)
+    : normalizeJournalSection(options.section ?? initial.journalSection ?? state.section);
   els.modalEyebrow.textContent = restaurant ? "Edit place" : "New place";
-  els.modalTitle.textContent = restaurant ? "Edit restaurant" : "Add restaurant";
+  els.modalTitle.textContent = restaurant
+    ? (initialSection === "order_in" ? "Edit order-in place" : "Edit restaurant")
+    : (initialSection === "order_in" ? "Add order-in place" : "Add restaurant");
   els.nameInput.value = restaurant
     ? restaurant.name ?? ""
     : initial.name || options.name || "";
+  if (els.restaurantFastFood) {
+    els.restaurantFastFood.checked = restaurant ? restaurantIsFastFood(restaurant) : Boolean(initial.isFastFood);
+  }
+  resetOrderChannels();
+  const existingChannels = restaurant
+    ? restaurantOrderChannels(restaurant)
+    : Array.isArray(initial.orderChannels) ? initial.orderChannels : [];
+  if (existingChannels.length) {
+    existingChannels.forEach((channel) => addOrderChannelRow(channel));
+  } else {
+    addOrderChannelRow();
+  }
+  setRestaurantFormSection(initialSection);
   setRestaurantOption(
     els.locationSelect,
     els.locationInput,
@@ -8162,6 +8832,8 @@ function openRestaurantModal(id = null, options = {}) {
   // Earlier typed names are retained verbatim, never parsed or linked to accounts.
   const visited = restaurant?.visited ?? initial.visited ?? [];
   state.restaurantFormVisited = Array.isArray(visited) ? [...visited] : [];
+  const orderedBy = restaurant ? restaurantOrderedBy(restaurant) : (Array.isArray(initial.orderedBy) ? initial.orderedBy : []);
+  state.restaurantFormOrderedBy = [...orderedBy];
 
   state.restaurantBookmarkTouched = Boolean(draft) || Boolean(restaurant);
   els.restaurantIntentFieldset.hidden = Boolean(restaurant);
@@ -8188,11 +8860,18 @@ function openRestaurantModal(id = null, options = {}) {
   duplicateWarningSignature = "";
   els.restaurantDuplicateOverride.checked = false;
   setFormPending(els.restaurantForm, false, "");
-  els.saveRestaurantButton.textContent = "Save restaurant";
+  syncRestaurantFormSectionUI();
   renderRestaurantDuplicateWarning();
   els.restaurantModal.showModal();
   els.restaurantEditorBody.scrollTop = 0;
-  if (!restaurant && els.mapsInput.value) scheduleMapsResolution();
+  if (!restaurant && initialSection === "dine_in" && els.mapsInput.value) scheduleMapsResolution();
+  if (options.focusOrderChannels) {
+    requestAnimationFrame(() => {
+      const firstChannel = els.orderChannelsList?.querySelector(".order-channel-value");
+      firstChannel?.scrollIntoView({ block: "center" });
+      firstChannel?.focus({ preventScroll: true });
+    });
+  }
   void hydrateQueuedPhotos(
     restaurantPhotoQueue,
     document.querySelector('#restaurantCapturePreview'),
@@ -8241,6 +8920,7 @@ function closeRestaurantModal({ clearDraft = false } = {}) {
     clearFormValidation(els.restaurantForm, els.restaurantErrorSummary);
     resetMapsResolution();
     resetAdditionalRestaurantLocations();
+    resetOrderChannels();
     setFormPending(els.restaurantForm, false, "");
   });
 }
@@ -8253,10 +8933,26 @@ async function saveRestaurant(event) {
     showRestaurantFieldError(els.nameInput, "Enter the restaurant name.");
     return;
   }
+  const selectedSection = restaurantSectionValue();
+  const isOrderIn = selectedSection === "order_in";
   for (const { maps } of restaurantLocationRows.values()) {
-    maps.setCustomValidity(maps.value.trim() && !safeMapsLink(maps.value) ? "Enter a link starting with https://." : "");
+    maps.setCustomValidity(!isOrderIn && maps.value.trim() && !safeMapsLink(maps.value) ? "Enter a link starting with https://." : "");
   }
-  if (!showFormValidation(els.restaurantForm, els.restaurantErrorSummary, "Restaurant name is required.")) return;
+  const validatedChannels = [];
+  for (const { kindSelect, valueInput, labelInput } of orderChannelRows.values()) {
+    const check = validateOrderChannelInput({
+      kind: kindSelect.value,
+      label: labelInput.value,
+      value: valueInput.value
+    });
+    if (isOrderIn && !check.empty && !check.valid) {
+      valueInput.setCustomValidity(check.error);
+    } else {
+      valueInput.setCustomValidity("");
+      if (check.channel) validatedChannels.push(check.channel);
+    }
+  }
+  if (!showFormValidation(els.restaurantForm, els.restaurantErrorSummary, isOrderIn ? "Place name is required." : "Restaurant name is required.")) return;
   const existing = state.data.find((item) => item.id === (state.editingRestaurantId || state.lastSavedRestaurantId));
   if (existing && !canManageRestaurant(existing)) {
     showToast("You can edit only restaurants you added.");
@@ -8264,9 +8960,9 @@ async function saveRestaurant(event) {
     return;
   }
   const lookupChoices = [
-    resolveLookupValue(els.locationSelect, { requireDecision: true }),
+    isOrderIn ? { valid: true, value: getRestaurantOption(els.locationSelect, els.locationInput), entry: null } : resolveLookupValue(els.locationSelect, { requireDecision: true }),
     resolveLookupValue(els.cuisineSelect, { requireDecision: true }),
-    ...[...restaurantLocationRows.values()].map(({ input }) => resolveLookupValue(input, { requireDecision: true }))
+    ...(isOrderIn ? [] : [...restaurantLocationRows.values()].map(({ input }) => resolveLookupValue(input, { requireDecision: true })))
   ];
   const unresolvedLookup = lookupChoices.find((choice) => !choice.valid);
   if (unresolvedLookup) {
@@ -8287,7 +8983,9 @@ async function saveRestaurant(event) {
   const ratingValue = els.ratingInput.value === "none" ? null : Number(els.ratingInput.value);
   const ratingNotes = els.restaurantReviewInput.value.trim();
   if (!existing && restaurantIntentValue() !== 'visited' && (ratingValue !== null || ratingNotes)) {
-    els.restaurantErrorSummary.textContent = 'Your rating and review are still in this draft. Select Visited to save them, or clear them before saving as Not visited.';
+    els.restaurantErrorSummary.textContent = isOrderIn
+      ? 'Your rating and review are still in this draft. Select Ordered to save them, or clear them before saving as Not ordered.'
+      : 'Your rating and review are still in this draft. Select Visited to save them, or clear them before saving as Not visited.';
     els.restaurantErrorSummary.hidden = false;
     updateRestaurantVisitFields();
     els.restaurantForm.querySelector('input[name="restaurantIntent"][value="visited"]').focus();
@@ -8299,12 +8997,24 @@ async function saveRestaurant(event) {
   }
   const wantToGo = !existing && els.restaurantWantToGo.checked;
   const visited = [...(existing?.visited ?? state.restaurantFormVisited)];
+  const orderedBy = [...(existing ? restaurantOrderedBy(existing) : state.restaurantFormOrderedBy)];
   if (!existing && restaurantIntentValue() === "visited") {
-    const name = currentRaterIdentity().name || "Visited";
-    if (!visited.some((entry) => String(entry).toLowerCase() === name.toLowerCase())) visited.push(name);
+    const actor = currentRaterIdentity().name || (isOrderIn ? "Ordered" : "Visited");
+    if (isOrderIn) {
+      if (!orderedBy.some((entry) => String(entry).toLowerCase() === actor.toLowerCase())) orderedBy.push(actor);
+    } else if (!visited.some((entry) => String(entry).toLowerCase() === actor.toLowerCase())) {
+      visited.push(actor);
+    }
   }
+  const orderChannels = normalizeOrderChannels(validatedChannels);
+  const previousSection = existing ? restaurantSection(existing) : selectedSection;
+  const movedSection = Boolean(existing && previousSection !== selectedSection);
   const payload = {
     name,
+    journalSection: selectedSection,
+    isFastFood: isOrderIn ? Boolean(els.restaurantFastFood?.checked) : Boolean(existing?.isFastFood ?? false),
+    orderChannels: isOrderIn ? orderChannels : restaurantOrderChannels(existing),
+    orderedBy,
     location: lookupChoices[0].value,
     cuisine: lookupChoices[1].value,
     locationId: lookupChoices[0].entry?.id ?? (lookupChoices[0].value ? `local:location:${lookupKey(lookupChoices[0].value)}` : null),
@@ -8316,11 +9026,13 @@ async function saveRestaurant(event) {
     visited,
     updatedAt: Date.now()
   };
-  const branches = additionalLocations([...restaurantLocationRows.values()].map(({ maps }, index) => ({
-    location: lookupChoices[index + 2].value,
-    maps: safeMapsLink(normalizeUrl(maps.value))
-  })));
-  if (!payload.location && !payload.maps && branches.length) {
+  const branches = isOrderIn
+    ? (existing?.additionalLocations ?? [])
+    : additionalLocations([...restaurantLocationRows.values()].map(({ maps }, index) => ({
+        location: lookupChoices[index + 2].value,
+        maps: safeMapsLink(normalizeUrl(maps.value))
+      })));
+  if (!isOrderIn && !payload.location && !payload.maps && branches.length) {
     const first = branches.shift();
     Object.assign(payload, first, { locationId: exactLookupEntry(first.location, lookupCatalog("location"))?.id ?? null });
   }
@@ -8444,10 +9156,20 @@ async function saveRestaurant(event) {
       const queuedPhotos = await queueSavedPhotosInBackground(restaurantPhotoQueue, savedRestaurant);
       renderQueuedPhotos(restaurantPhotoQueue, document.querySelector('#restaurantCapturePreview'));
       clearRestaurantDraft();
+      if (state.section !== selectedSection) {
+        state.section = selectedSection;
+        if (selectedSection === "order_in") {
+          state.activeSurface = "places";
+          state.panelView = "list";
+        }
+        syncPrimaryNavUI();
+        saveFilterPrefs();
+      }
       render();
       if (existing) {
         closeRestaurantModal({ clearDraft: true });
-        showToast(queuedPhotos ? `Place updated. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…` : "Place updated");
+        const movedLabel = movedSection ? `Moved to ${journalSectionLabel(selectedSection)}` : "Place updated";
+        showToast(queuedPhotos ? `${movedLabel}. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…` : movedLabel);
       } else {
         dirtyForms.delete(els.restaurantForm);
         showRestaurantSuccess(savedOnlyOnDevice);
@@ -8505,7 +9227,7 @@ async function deleteRestaurant() {
 
     Object.assign(restaurant, trashRecord(restaurant, currentRaterIdentity().email));
     recordLocalActivity("trash", "restaurant", restaurant.id);
-    state.selectedId = activeRecords(state.data)[0]?.id ?? null;
+    state.selectedId = activeSectionRestaurants()[0]?.id ?? null;
     saveLocalData();
     closeRestaurantModal();
     render();
@@ -9641,9 +10363,26 @@ async function importToSupabase(restaurants) {
       if (restaurant.additionalLocations) {
         restaurant.additionalLocations = additionalLocations(restaurant.additionalLocations);
       }
+      if (restaurant.journalSection !== undefined || restaurant.journal_section !== undefined) {
+        restaurant.journalSection = normalizeJournalSection(restaurant.journalSection ?? restaurant.journal_section);
+      }
+      if (restaurant.orderChannels !== undefined || restaurant.order_channels !== undefined) {
+        restaurant.orderChannels = normalizeOrderChannels(restaurant.orderChannels ?? restaurant.order_channels);
+      }
+      if (restaurant.orderedBy !== undefined || restaurant.ordered_by !== undefined) {
+        restaurant.orderedBy = restaurantOrderedBy(restaurant);
+      }
     }
     if (prepared.some(restaurant => restaurant.additionalLocations?.length)) {
       await requireAdditionalLocationsStorage();
+    }
+    if (prepared.some(restaurant =>
+      restaurantIsOrderIn(restaurant)
+      || restaurantIsFastFood(restaurant)
+      || restaurantOrderChannels(restaurant).length > 0
+      || restaurantOrderedBy(restaurant).length > 0
+    )) {
+      await requireOrderInStorage();
     }
     for (const restaurant of prepared) {
       restaurant.location ??= '';
@@ -10694,6 +11433,13 @@ els.restaurantDuplicateList.addEventListener("click", (event) => {
   }
   closeRestaurantModal();
   mobileListScrollY = window.scrollY;
+  const targetSection = restaurantSection(restaurant);
+  if (state.section !== targetSection) {
+    state.section = targetSection;
+    state.activeSurface = "places";
+    state.panelView = "list";
+    syncPrimaryNavUI();
+  }
   state.selectedId = restaurantId;
   state.mobileDetailOpen = window.innerWidth <= 980;
   updatePlaceUrl(restaurantId);
@@ -11224,6 +11970,9 @@ function updateFilterResultAction(count) {
 // Filter bottom sheet.
 function openFilterSheet() {
   if (els.sortFilter) els.sortFilter.value = state.sort;
+  if (els.fastFoodFilter) els.fastFoodFilter.checked = Boolean(state.fastFoodFilter);
+  if (els.fastFoodFilterRow) els.fastFoodFilterRow.hidden = state.section !== "order_in";
+  if (els.locationFilterField) els.locationFilterField.hidden = state.section === "order_in";
   if (els.needsDetailsFilter) els.needsDetailsFilter.checked = Boolean(state.needsDetailsFilter);
   // Active advanced choices stay visible when returning from saved/deep-linked filters.
   document.querySelector('#filterRefinements').open = els.ratingFilter.value !== '0' || state.sort !== 'recent';
@@ -11468,6 +12217,41 @@ bindVerdictPicker(els.dishVerdictPicker, els.dishVerdictInput, () => {
   saveDishDraft();
 });
 bindVerdictPicker(els.dishDetailsVerdictPicker, els.dishDetailsVerdictInput);
+
+els.journalSectionSwitch?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-section]");
+  if (!button) return;
+  setJournalSection(button.dataset.section);
+});
+
+els.fastFoodChipButton?.addEventListener("click", () => {
+  state.fastFoodFilter = !state.fastFoodFilter;
+  if (els.fastFoodFilter) els.fastFoodFilter.checked = state.fastFoodFilter;
+  saveFilterPrefs();
+  render();
+});
+
+els.fastFoodFilter?.addEventListener("change", () => {
+  state.fastFoodFilter = Boolean(els.fastFoodFilter.checked);
+  saveFilterPrefs();
+  render();
+});
+
+els.restaurantForm?.querySelectorAll('input[name="restaurantSection"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    syncRestaurantFormSectionUI();
+    saveRestaurantDraft();
+  });
+});
+
+els.restaurantFastFood?.addEventListener("change", () => {
+  saveRestaurantDraft();
+});
+
+els.addOrderChannelButton?.addEventListener("click", () => {
+  addOrderChannelRow({}, { focus: true });
+  saveRestaurantDraft();
+});
 
 els.needsDetailsFilter?.addEventListener("change", () => {
   state.needsDetailsFilter = Boolean(els.needsDetailsFilter.checked);
@@ -11814,6 +12598,11 @@ els.restaurantList.addEventListener("click", (event) => {
     openRestaurantModal();
     return;
   }
+  const crossSectionButton = event.target.closest('[data-switch-section-search]');
+  if (crossSectionButton) {
+    setJournalSection(crossSectionButton.dataset.switchSectionSearch, { preserveSearch: true });
+    return;
+  }
   const recovery = event.target.closest('[data-browse-recovery]');
   if (recovery) {
     clearPendingSearchDebounce();
@@ -12069,6 +12858,7 @@ els.detailPanel.addEventListener("click", (event) => {
   }
   if (action === "open-place-actions") openPlaceActionMenu(currentRestaurant()?.id, target);
   if (action === "edit-restaurant") openRestaurantModal(currentRestaurant()?.id);
+  if (action === "add-ordering-method") openRestaurantModal(currentRestaurant()?.id, { focusOrderChannels: true });
   if (action === "toggle-good-to-know") {
     const id = target.dataset.restaurantId || currentRestaurant()?.id;
     if (id) {

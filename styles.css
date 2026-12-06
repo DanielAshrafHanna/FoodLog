@@ -17557,3 +17557,365 @@ html.dark-theme #sharedGallery .gallery-reviews-edit-cta {
     animation: none;
   }
 }
+
+/* ============================================================================
+   Order in section (Online delivery & fast food) — 2026-12-06
+   ============================================================================ */
+
+html .list-header .journal-section-bar {
+  order: 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.journal-section-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 4px rgb(11 35 40 / 4%);
+}
+
+html.dark-theme .journal-section-switch {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
+}
+
+.journal-section-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.journal-section-tab svg {
+  flex: none;
+  opacity: 0.82;
+}
+
+.journal-section-tab:hover:not(.active) {
+  color: var(--ink);
+  background: var(--panel-soft);
+}
+
+.journal-section-tab:active {
+  transform: scale(0.97);
+}
+
+.journal-section-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.journal-section-tab.active {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  box-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+}
+
+.journal-section-tab.active svg {
+  opacity: 1;
+}
+
+html.dark-theme .journal-section-tab.active {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.primary-nav-item.is-section-dimmed {
+  opacity: 0.62;
+}
+
+.primary-nav-item.is-section-dimmed:hover {
+  opacity: 1;
+}
+
+@media (min-width: 981px) {
+  html .list-header .journal-section-bar {
+    grid-column: 1;
+    grid-row: 1;
+    order: initial;
+  }
+  html .list-header .list-header-chips {
+    grid-column: 2;
+    grid-row: 1;
+    order: initial;
+  }
+  html .list-header .playlist-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    order: initial;
+  }
+  html .list-header .browse-heading {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    order: initial;
+  }
+  html .list-header .filter-summary {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    order: initial;
+  }
+}
+
+@media (max-width: 980px) {
+  html .list-header .journal-section-bar {
+    width: 100%;
+  }
+  .journal-section-switch {
+    width: 100%;
+  }
+  .journal-section-tab {
+    padding: 0 12px;
+  }
+}
+
+.filter-chip--toggle {
+  gap: 6px;
+}
+
+html .filter-bar .filter-chip[hidden],
+.filter-fast-food-row[hidden],
+.restaurant-fast-food-row[hidden],
+.restaurant-order-channels[hidden],
+.restaurant-location-fields[hidden],
+#locationFilterField[hidden],
+.order-channel-label-wrap[hidden],
+.order-channel-remove[hidden] {
+  display: none;
+}
+
+.filter-fast-food-row {
+  margin-top: 12px;
+}
+
+/* Order-in card highlights & fast-food pill */
+.fast-food-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warm-surface, #f4eee9);
+  color: var(--warm-text, #765c48);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex: none;
+}
+
+html.dark-theme .fast-food-badge {
+  background: rgb(245 185 89 / 14%);
+  color: #f5c678;
+}
+
+.detail-chip--fast-food {
+  background: var(--warm-surface, #f4eee9);
+  color: var(--warm-text, #765c48);
+  border-color: color-mix(in srgb, var(--warm-text, #765c48) 18%, transparent);
+}
+
+html.dark-theme .detail-chip--fast-food {
+  background: rgb(245 185 89 / 14%);
+  color: #f5c678;
+  border-color: rgb(245 185 89 / 28%);
+}
+
+.card-must-order-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.card-must-order-tag {
+  flex: none;
+  color: var(--rating-amber-ink, #9a4e04);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+html.dark-theme .card-must-order-tag {
+  color: var(--dark-rating, #f5b959);
+}
+
+.card-must-order-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Capture form: section selector & How to order editor */
+.capture-section-picker {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.section-choice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-soft);
+}
+
+.section-choice-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.section-choice-card > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.section-choice-card input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.section-choice-card:has(input:checked) {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  box-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+}
+
+html.dark-theme .section-choice-card:has(input:checked) {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.section-choice-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.order-channels-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.restaurant-order-channels {
+  display: grid;
+  gap: 10px;
+}
+
+.order-channels-editor-list {
+  display: grid;
+  gap: 10px;
+}
+
+.order-channel-row {
+  display: grid;
+  gap: 8px;
+}
+
+.order-channel-row-main {
+  display: grid;
+  grid-template-columns: minmax(118px, auto) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.order-channel-row-main:not(:has(.order-channel-remove:not([hidden]))) {
+  grid-template-columns: minmax(118px, auto) minmax(0, 1fr);
+}
+
+.order-channel-kind,
+.order-channel-value,
+.order-channel-label {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--input-border, var(--line-strong));
+  border-radius: 12px;
+  background-color: var(--input-bg, var(--panel));
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+
+.order-channel-kind {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 36px 0 12px;
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+.order-channel-remove {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.order-channel-label-wrap {
+  display: grid;
+}
+
+.restaurant-fast-food-row {
+  margin-top: 4px;
+}
+
+@media (max-width: 520px) {
+  .order-channel-row-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .order-channel-row-main:not(:has(.order-channel-remove:not([hidden]))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-channel-kind {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-section-tab,
+  .section-choice-card {
+    transition: none;
+  }
+}

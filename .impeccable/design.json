@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-03T10:07:55.045637+00:00",
-  "title": "FoodLog — White & Teal / Deep Teal & Turquoise",
+  "generatedAt": "2026-12-06T18:36:00.000Z",
+  "title": "FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal",
   "extensions": {
     "colorMeta": {
       "canvas": {
@@ -187,121 +187,196 @@
       "dark-canvas": {
         "role": "neutral",
         "displayName": "Dark Canvas",
-        "canonical": "#071e25",
+        "canonical": "#090909",
         "tonalRamp": [
-          "#000e14",
-          "#0e252c",
-          "#273f46",
-          "#425a62",
-          "#5d767f",
-          "#7b949d",
-          "#a8c3cc",
-          "#d8f4fe"
+          "#090909",
+          "#191817",
+          "#282624",
+          "#3c3a37",
+          "#54514e",
+          "#716d69",
+          "#9c9791",
+          "#dedad4"
         ]
       },
       "dark-surface": {
         "role": "neutral",
         "displayName": "Dark Surface",
-        "canonical": "#0d2c35",
+        "canonical": "#282624",
         "tonalRamp": [
-          "#000e17",
-          "#06262f",
-          "#213f49",
-          "#3c5b65",
-          "#587782",
-          "#7595a0",
-          "#a2c4d0",
-          "#d2f5ff"
+          "#0c0b0a",
+          "#1d1b19",
+          "#282624",
+          "#413e3b",
+          "#5b5753",
+          "#78736e",
+          "#a49e97",
+          "#e2ddd6"
         ]
       },
       "dark-surface-soft": {
         "role": "neutral",
         "displayName": "Dark Surface Soft",
-        "canonical": "#143943",
+        "canonical": "#33312f",
         "tonalRamp": [
-          "#000f18",
-          "#002730",
-          "#1c404a",
-          "#375c66",
-          "#537883",
-          "#7096a2",
-          "#9ec5d1",
-          "#cef7ff"
+          "#0e0d0c",
+          "#211f1d",
+          "#33312f",
+          "#4a4744",
+          "#65615d",
+          "#827d78",
+          "#aea9a3",
+          "#e6e2dc"
+        ]
+      },
+      "dark-menu": {
+        "role": "neutral",
+        "displayName": "Dark Menu",
+        "canonical": "#30302f",
+        "tonalRamp": [
+          "#0d0d0d",
+          "#1f1f1e",
+          "#30302f",
+          "#474746",
+          "#61615f",
+          "#7d7d7b",
+          "#aaaa9e",
+          "#e4e4e2"
         ]
       },
       "dark-selection": {
         "role": "neutral",
         "displayName": "Dark Selection",
-        "canonical": "#18424d",
+        "canonical": "#403c38",
         "tonalRamp": [
-          "#000f19",
-          "#002731",
-          "#17414c",
-          "#335c68",
-          "#4f7985",
-          "#6d97a3",
-          "#9ac6d3",
-          "#caf7ff"
+          "#100e0d",
+          "#25221f",
+          "#403c38",
+          "#58534e",
+          "#736d67",
+          "#908982",
+          "#bbb4ac",
+          "#ece7e0"
         ]
       },
       "dark-text": {
         "role": "neutral",
         "displayName": "Dark Text",
-        "canonical": "#f2f7f8",
+        "canonical": "#f8f5f0",
         "tonalRamp": [
-          "#090c0c",
-          "#1f2223",
-          "#373b3c",
-          "#525657",
-          "#6e7273",
-          "#8c9091",
-          "#babfc0",
-          "#eaeff0"
+          "#12110f",
+          "#272522",
+          "#3f3d39",
+          "#595651",
+          "#76726c",
+          "#94908a",
+          "#c3beb7",
+          "#f8f5f0"
         ]
       },
       "dark-muted": {
         "role": "neutral",
         "displayName": "Dark Muted",
-        "canonical": "#a8c0c7",
+        "canonical": "#cbc5bd",
         "tonalRamp": [
-          "#000e13",
-          "#11252a",
-          "#2a3e44",
-          "#445960",
-          "#60767c",
-          "#7d949a",
-          "#abc3ca",
-          "#dbf4fb"
+          "#110f0d",
+          "#262420",
+          "#3e3b36",
+          "#58544e",
+          "#746f68",
+          "#928d85",
+          "#cbc5bd",
+          "#f2ede6"
         ]
       },
       "dark-accent": {
         "role": "primary",
         "displayName": "Dark Accent",
-        "canonical": "#1ea1c2",
+        "canonical": "#7cc4d2",
         "tonalRamp": [
-          "#000f2c",
-          "#002a47",
-          "#004563",
-          "#006281",
-          "#0080a0",
-          "#199ebf",
-          "#5bcff1",
-          "#8fffff"
+          "#001319",
+          "#072d37",
+          "#1e4954",
+          "#376773",
+          "#518694",
+          "#7cc4d2",
+          "#a8dce7",
+          "#dcf6fb"
         ]
       },
       "dark-accent-text": {
         "role": "neutral",
         "displayName": "Dark Accent Text",
-        "canonical": "#73d4e8",
+        "canonical": "#8fd0dc",
         "tonalRamp": [
-          "#001122",
-          "#002b3c",
-          "#004658",
-          "#006274",
-          "#038092",
-          "#399eb2",
-          "#6dcee2",
-          "#9fffff"
+          "#00141a",
+          "#0a2f39",
+          "#234c57",
+          "#3e6b77",
+          "#5b8c99",
+          "#8fd0dc",
+          "#b8e5ed",
+          "#e4f9fc"
+        ]
+      },
+      "rating-amber": {
+        "role": "secondary",
+        "displayName": "Rating Amber",
+        "canonical": "#d97706",
+        "tonalRamp": [
+          "#291100",
+          "#4d2300",
+          "#753800",
+          "#a15100",
+          "#d97706",
+          "#f09a2e",
+          "#fbc574",
+          "#fef6e7"
+        ]
+      },
+      "rating-amber-ink": {
+        "role": "secondary",
+        "displayName": "Rating Amber Ink",
+        "canonical": "#9a4e04",
+        "tonalRamp": [
+          "#261000",
+          "#4a2100",
+          "#723500",
+          "#9a4e04",
+          "#c76d16",
+          "#ea933c",
+          "#f8c380",
+          "#fef6e7"
+        ]
+      },
+      "dark-rating": {
+        "role": "secondary",
+        "displayName": "Dark Rating Gold",
+        "canonical": "#f5b959",
+        "tonalRamp": [
+          "#291600",
+          "#4b2b00",
+          "#714500",
+          "#9a6209",
+          "#c68421",
+          "#f5b959",
+          "#fbd592",
+          "#fff2d6"
+        ]
+      },
+      "dark-viewer": {
+        "role": "neutral",
+        "displayName": "Dark Photo Viewer",
+        "canonical": "#0b0a09",
+        "tonalRamp": [
+          "#0b0a09",
+          "#1c1a18",
+          "#302d2a",
+          "#484440",
+          "#625d58",
+          "#7e7872",
+          "#aba49d",
+          "#e5dfd8"
         ]
       },
       "danger": {
@@ -318,12 +393,27 @@
           "#ff9b8c",
           "#ffcbbb"
         ]
+      },
+      "dark-danger": {
+        "role": "tertiary",
+        "displayName": "Dark Danger",
+        "canonical": "#f0a496",
+        "tonalRamp": [
+          "#300805",
+          "#521812",
+          "#752c23",
+          "#9a4439",
+          "#c06255",
+          "#f0a496",
+          "#f7c6bc",
+          "#fdeae6"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Restaurant names and main page headings; incumbent Helvetica display face."
+        "purpose": "Restaurant names, display headings, and tabular price numerals in self-hosted Schibsted Grotesk."
       },
       "headline": {
         "displayName": "Headline",
