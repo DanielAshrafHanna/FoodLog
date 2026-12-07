@@ -662,7 +662,7 @@ function recordLocalActivity(action, entityType, entityId, details = {}) {
   localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(state.localActivity.slice(0, 1000)));
 }
 
-function setFormPending(form, pending, message = "") {
+function setFormPending(form, pending, message = "", { error = Boolean(message) && !pending } = {}) {
   if (!form) return;
   form.setAttribute("aria-busy", String(pending));
   form.querySelectorAll('button[type="submit"], button[data-request-action]').forEach((button) => {
@@ -677,7 +677,8 @@ function setFormPending(form, pending, message = "") {
     form.append(status);
   }
   status.textContent = message;
-  status.classList.toggle("form-status--error", Boolean(message) && !pending);
+  status.classList.toggle("form-status--error", Boolean(message) && !pending && error);
+  status.hidden = !message;
 }
 
 async function withSubmission(key, form, task) {
@@ -687,15 +688,17 @@ async function withSubmission(key, form, task) {
     ? [...form.querySelectorAll('input,button,select,textarea')].map(control => [control, control.disabled]) : [];
   lockedControls.forEach(([control]) => { control.disabled = true; });
   setFormPending(form, true, "Saving…");
-  let completionMessage = "Saved.";
+  let completionMessage = "";
+  let completionError = false;
   try {
     return await task();
   } catch (error) {
     completionMessage = error?.message || "Could not save. Your draft is still here.";
+    completionError = true;
     throw error;
   } finally {
     state.submitting.delete(key);
-    setFormPending(form, false, completionMessage);
+    setFormPending(form, false, completionMessage, { error: completionError });
     lockedControls.forEach(([control, disabled]) => { control.disabled = disabled; });
   }
 }
@@ -770,16 +773,10 @@ const els = {
   visitDetails: document.querySelector("#visitDetails"),
   restaurantDangerDetails: document.querySelector("#restaurantDangerDetails"),
   restaurantWantToGo: document.querySelector("#restaurantWantToGo"),
-  restaurantSuccess: document.querySelector("#restaurantSuccess"),
-  restaurantSuccessTitle: document.querySelector("#restaurantSuccessTitle"),
-  restaurantSuccessMessage: document.querySelector("#restaurantSuccessMessage"),
   restaurantEditorBody: document.querySelector("#restaurantEditorBody"),
   restaurantModalActions: document.querySelector("#restaurantModalActions"),
   discardRestaurantDraft: document.querySelector("#discardRestaurantDraft"),
   saveRestaurantButton: document.querySelector("#saveRestaurantButton"),
-  successAddDish: document.querySelector("#successAddDish"),
-  successAddPhotos: document.querySelector("#successAddPhotos"),
-  successDone: document.querySelector("#successDone"),
   locationSelect: document.querySelector("#locationSelect"),
   locationInput: document.querySelector("#locationInput"),
   cuisineSelect: document.querySelector("#cuisineSelect"),
@@ -8831,22 +8828,6 @@ async function resolveParsedMapsLink(parsed, value, signal) {
   return body;
 }
 
-function showRestaurantSuccess(savedOnlyOnDevice) {
-  resetMapsResolution();
-  resetAdditionalRestaurantLocations();
-  resetOrderChannels();
-  els.restaurantEditorBody.hidden = true;
-  els.restaurantModalActions.hidden = true;
-  els.restaurantSuccess.hidden = false;
-  els.restaurantSuccessTitle.textContent = savedOnlyOnDevice
-    ? "Saved on this device"
-    : "What would you like to do next?";
-  els.restaurantSuccessMessage.textContent = savedOnlyOnDevice
-    ? "It will stay clearly marked until you review and sync it when Cloud reconnects."
-    : "Keep building the journal while this place is fresh in your mind.";
-  els.successAddDish.focus();
-}
-
 function openRestaurantModal(id = null, options = {}) {
   if (!requireEditor()) return;
   if (!id) {
@@ -8871,7 +8852,6 @@ function openRestaurantModal(id = null, options = {}) {
   state.lastSavedRestaurantId = null;
   els.restaurantEditorBody.hidden = false;
   els.restaurantModalActions.hidden = false;
-  els.restaurantSuccess.hidden = true;
   clearFormValidation(els.restaurantForm, els.restaurantErrorSummary);
   resetMapsResolution();
 
@@ -9009,14 +8989,14 @@ function openRestaurantModal(id = null, options = {}) {
     }
   });
   if (window.innerWidth > 680) requestAnimationFrame(() => {
-    if (els.restaurantModal.open && els.restaurantSuccess.hidden) els.nameInput.focus({ preventScroll: true });
+    if (els.restaurantModal.open) els.nameInput.focus({ preventScroll: true });
   });
 }
 
 function closeRestaurantModal({ clearDraft = false } = {}) {
   if (!els.restaurantModal.open) return;
   captureChoiceSheet.close();
-  if (!clearDraft && !state.editingRestaurantId && els.restaurantSuccess.hidden) {
+  if (!clearDraft && !state.editingRestaurantId) {
     saveRestaurantDraft();
   }
   if (clearDraft) clearRestaurantDraft();
@@ -9280,15 +9260,45 @@ async function saveRestaurant(event) {
         syncPrimaryNavUI();
         saveFilterPrefs();
       }
-      render();
       if (existing) {
+        render();
         closeRestaurantModal({ clearDraft: true });
         const movedLabel = movedSection ? `Moved to ${journalSectionLabel(selectedSection)}` : "Place updated";
         showToast(queuedPhotos ? `${movedLabel}. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…` : movedLabel);
       } else {
-        dirtyForms.delete(els.restaurantForm);
-        showRestaurantSuccess(savedOnlyOnDevice);
-        if (queuedPhotos) showToast(`Place saved. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…`);
+        closeRestaurantModal({ clearDraft: true });
+        const createdId = savedRestaurant?.id ?? state.lastSavedRestaurantId;
+        if (createdId) {
+          mobileListScrollY = window.scrollY;
+          state.selectedId = createdId;
+          state.activeSurface = "places";
+          state.panelView = "list";
+          if (window.innerWidth <= 980) {
+            state.mobileDetailOpen = true;
+            updatePlaceUrl(createdId);
+            queueDetailOpenAnimation();
+          } else {
+            updatePlaceUrl(createdId);
+          }
+        }
+        render();
+        if (createdId && window.innerWidth <= 980) {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
+            playDetailOpenAnimation();
+            els.detailPanel.focus({ preventScroll: true });
+          });
+        }
+        const placeLabel = savedRestaurant?.name ? `Added ${savedRestaurant.name}` : "Place added";
+        if (savedOnlyOnDevice) {
+          showToast(queuedPhotos
+            ? `Saved on this device. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…`
+            : "Saved on this device — will sync when online");
+        } else if (queuedPhotos) {
+          showToast(`${placeLabel}. Uploading ${queuedPhotos} photo${queuedPhotos === 1 ? '' : 's'}…`);
+        } else {
+          showToast(placeLabel);
+        }
       }
       if (savedToCloud) void loadRemoteData({ reason: "restaurant-save" });
     });
@@ -11652,31 +11662,6 @@ els.discardDishReviewDraft?.addEventListener("click", () => {
   dirtyForms.delete(els.dishReviewForm);
   els.dishReviewStarsRow.focus();
 });
-els.successAddDish?.addEventListener("click", () => {
-  const id = state.lastSavedRestaurantId;
-  closeRestaurantModal({ clearDraft: true });
-  if (!id) return;
-  state.selectedId = id;
-  render();
-  openDishModal();
-});
-els.successAddPhotos?.addEventListener("click", () => {
-  const id = state.lastSavedRestaurantId;
-  closeRestaurantModal({ clearDraft: true });
-  if (!id) return;
-  state.selectedId = id;
-  if (window.innerWidth <= 980) {
-    state.mobileDetailOpen = true;
-    updatePlaceUrl(id);
-  }
-  render();
-  openPhotoLibrary(null, "all", false);
-  document.querySelector("#photoLibraryInput")?.click();
-});
-els.successDone?.addEventListener("click", () => {
-  closeRestaurantModal({ clearDraft: true });
-  render();
-});
 els.createPlaylistButton.addEventListener('click', openPlaylistCreateModal);
 document.querySelector('#closePlaylistCreateModal').addEventListener('click', closePlaylistCreateModal);
 bindBackdropDismiss(els.playlistCreateModal, closePlaylistCreateModal);
@@ -12161,6 +12146,55 @@ bindSheetSwipe(document.querySelector("#photoContributionModal"), {
   surfaceSelector: ".modal-card",
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-photos"),
   onDismiss: () => document.querySelector("#photoContributionModal")?.close()
+});
+bindSheetSwipe(els.settingsModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680,
+  onDismiss: () => els.settingsModal?.close()
+});
+bindSheetSwipe(els.trashModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680,
+  onDismiss: () => els.trashModal?.close()
+});
+bindSheetSwipe(els.importPreviewModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680,
+  onDismiss: () => { state.pendingImport = null; els.importPreviewModal?.close(); }
+});
+bindBackdropDismiss(els.importPreviewModal, () => { state.pendingImport = null; els.importPreviewModal?.close(); });
+bindSheetSwipe(els.authModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !authBusy,
+  onDismiss: () => closeAuthModal()
+});
+bindSheetSwipe(document.querySelector("#quickMetadataModal"), {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("quick-metadata"),
+  onDismiss: () => document.querySelector("#quickMetadataModal")?.close()
+});
+bindSheetSwipe(els.playlistCreateModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("playlist-create"),
+  onDismiss: () => closePlaylistCreateModal()
+});
+bindSheetSwipe(els.playlistManageModal, {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("playlist"),
+  onDismiss: () => closePlaylistManageModal()
+});
+bindSheetSwipe(document.querySelector("#dishDetailsModal"), {
+  handleSelector: ".sheet-handle, .modal-header",
+  surfaceSelector: ".modal-card",
+  enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-details"),
+  onDismiss: () => closeDishDetails()
 });
 bindToastSwipe(els.toast, { onDismiss: dismissToastNow });
 

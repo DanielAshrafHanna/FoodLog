@@ -241,9 +241,11 @@ test("warns about similar restaurants and requires an explicit separate-place co
 
   await dialog.getByLabel("I checked — add this as a separate restaurant anyway.").check();
   await saveRestaurantPlace(dialog);
-  await expect(dialog.getByText("What would you like to do next?")).toBeVisible();
-  await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.locator("#detailPanel")).toContainText("Silk Road Restaurant");
+  if (await page.locator("body.mobile-detail-view").count()) {
+    await page.getByRole("button", { name: "Back to places" }).click();
+  }
   await expect(page.locator(".restaurant-row")).toHaveCount(4);
 });
 
@@ -303,7 +305,8 @@ test("separates existing lookup choices from new values and resolves likely dupl
   await expect(dialog.locator("#cuisineMatchStatus")).toBeVisible();
   await expect(dialog.getByRole("button", {name:"Save restaurant", exact:true})).toBeVisible();
   await saveRestaurantPlace(dialog);
-  await expect(dialog.getByText("What would you like to do next?")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#detailPanel")).toContainText("Lookup Safety Table");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("plate-log-data-v1"))
     .find((restaurant) => restaurant.name === "Lookup Safety Table"));
   expect(saved).toMatchObject({ location: "Maadi", cuisine: "Levantine" });
@@ -381,8 +384,11 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
   await expect(dialog.getByText("Not visited")).toBeVisible();
   await dialog.getByLabel("Restaurant name", {exact:true}).fill("Quick Capture Cafe");
   await saveRestaurantPlace(dialog);
-  await expect(dialog.getByText("What would you like to do next?")).toBeVisible();
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#toast")).toContainText("Added Quick Capture Cafe");
+  await expect(page.locator("#detailPanel")).toContainText("Quick Capture Cafe");
+  const back = page.getByRole("button", { name: "Back to places" });
+  if (await back.isVisible()) await back.click();
 
   const row = page.locator(".restaurant-row").filter({ hasText: "Quick Capture Cafe" });
   await expect(row.getByText("Needs details")).toBeVisible();
@@ -638,14 +644,13 @@ test("keeps each restaurant review separate from the shared description", async 
   await form.getByRole("slider", { name: "Your rating" }).press("End");
   await form.locator("#notesInput").fill("Shared details about the restaurant.");
   await saveRestaurantPlace(form);
-  await expect(form.getByText("What would you like to do next?")).toBeVisible();
-  await form.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(page.locator("#detailPanel")).toContainText("Separate Review Table");
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("plate-log-data-v1")).find((item) => item.name === "Separate Review Table"));
   expect(saved.notes).toBe("Shared details about the restaurant.");
   expect(saved.ratings.find((entry) => entry.email === "you").notes).toBe("A personal review from this account.");
 
-  await page.locator(".restaurant-row").filter({ hasText: "Separate Review Table" }).click();
   await expect(page.locator("#detailPanel .restaurant-description")).toContainText("Shared details about the restaurant.");
   await page.locator(".restaurant-score-link").click();
   await expect(page.locator("#restaurantReviewsBody .rating-row--mine .editorial-review-prose")).toContainText("A personal review from this account.");
@@ -1157,7 +1162,11 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
   await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveAttribute("placeholder", "Enter a name");
   await dialog.getByLabel("Restaurant name", {exact:true}).fill("Untried Noodle Bar");
   await saveRestaurantPlace(dialog);
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#detailPanel")).toContainText("Untried Noodle Bar");
+  if (await page.locator("body.mobile-detail-view").count()) {
+    await page.getByRole("button", { name: "Back to places" }).click();
+  }
 
   const untried = page.locator(".restaurant-row").filter({ hasText: "Untried Noodle Bar" });
   await expect(untried.locator(".visit-status--want")).toBeVisible();

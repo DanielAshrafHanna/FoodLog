@@ -114,8 +114,12 @@ test('creating a playlist is explicit, normalizes spaces and reuses equivalent n
   await expect(picker).toContainText('New · saved with restaurant');
   await closePlaylists(page);
   await form.getByRole('button',{name:'Save restaurant',exact:true}).click();
+  await expect(form).toBeHidden();
   expect((await saved(page,'Created Playlist Table')).playlists).toEqual(['Date night','Friday dinner']);
-  await form.getByRole('button',{name:'Done',exact:true}).click();await page.reload();
+  await page.reload();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   await expect(page.locator('#playlistSwitcher')).toContainText('Friday dinner');
 });
 
@@ -289,21 +293,23 @@ test('a scrolled restaurant editor keeps its contents during dismissal', async (
   await expect(form.locator('#additionalRestaurantLocations > *')).toHaveCount(1);
 });
 
-test('post-save Add photos opens the new restaurant Photos tab and file picker',async ({page})=>{
+test('post-save lands on the new restaurant detail where Add cover photo opens the file picker without a stale Saved status',async ({page})=>{
   const form=await open(page,'Post Save Photos Table');
   await form.getByRole('button',{name:'Save restaurant',exact:true}).click();
-  await expect(form.locator('#restaurantSuccess')).toBeVisible();
+  await expect(form).toBeHidden();
+  await expect(form.locator('.form-status')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Added Post Save Photos Table');
+  await expect(page.locator('#detailPanel')).toContainText('Post Save Photos Table');
   const [chooser]=await Promise.all([
     page.waitForEvent('filechooser'),
-    form.locator('#successAddPhotos').click()
+    page.locator('#detailPanel [data-action="add-cover-photo"]').click()
   ]);
   expect(chooser.isMultiple()).toBe(true);
-  await expect(page.locator('#detailPanel')).toContainText('Post Save Photos Table');
-  await expect(page.locator('#detail-tab-photos')).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('#photoLibrary')).toBeVisible();
   await chooser.setFiles('tests/fixtures/photography/salad-anna-pelzer.jpg');
   const confirmation = page.getByRole('dialog', { name: 'Photos for Post Save Photos Table' });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole('button', { name: 'Upload 1 photo', exact: true }).click();
+  await page.locator('#detail-tab-photos').click();
+  await expect(page.locator('#photoLibrary')).toBeVisible();
   await expect(page.locator('#photoLibraryBody .library-tile')).toHaveCount(1);
 });

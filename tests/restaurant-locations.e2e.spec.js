@@ -133,8 +133,11 @@ test('add, recover, and save area-only and Maps-only locations with accessible c
   await expect(second).toHaveCSS('transition-duration', '0s');
   await expect(page.getByRole('region', { name: 'Location 3' }).getByRole('textbox')).toHaveValue(secondaryMaps);
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(page.locator('#restaurantSuccess')).toBeVisible();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Maadi');
   await page.reload();
+  const backAfterReload = page.getByRole('button', { name: 'Back to places' });
+  if (await backAfterReload.isVisible()) await backAfterReload.click();
   await page.getByRole('searchbox', { name: 'Search restaurants' }).fill('Garden City');
   await expect(page.locator('.restaurant-row')).toHaveCount(1);
   await page.locator('.restaurant-row').click();
@@ -153,8 +156,11 @@ test('adding another location saves several Maps links without areas', async ({ 
   const extraLink = page.getByRole('region', { name: 'Location 2', exact: true }).getByRole('textbox', { name: /Google Maps link/ });
   await extraLink.fill(secondaryMaps);
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(page.locator('#restaurantSuccess')).toBeVisible();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('The Olive House');
   await page.reload();
+  const backAfterReload2 = page.getByRole('button', { name: 'Back to places' });
+  if (await backAfterReload2.isVisible()) await backAfterReload2.click();
   await page.locator('.restaurant-row').filter({ hasText: 'The Olive House' }).click();
   await page.getByText('2 Maps links', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open in Maps, Maps link 1' })).toHaveAttribute('href', primaryMaps);
@@ -236,7 +242,8 @@ test('save opens a collapsed branch and explains an invalid link beside its fiel
   await expect(url).not.toHaveAttribute('aria-invalid', 'true');
   await expect(url).not.toHaveAttribute('aria-describedby', /\brestaurantErrorSummary\b/);
   await save.click();
-  await expect(page.locator('#restaurantSuccess')).toBeVisible();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Olive Room');
 });
 
 test('shared branches are read and update the detail, search, and location filter', async ({ page }) => {

@@ -40,7 +40,10 @@ test('creates an empty playlist, selects it, persists it and gives the next rest
   await expect(page.locator('#playlistInput')).toHaveValue('Weekend brunch');
   await page.locator('#restaurantModal').getByLabel('Restaurant name', { exact: true }).fill('Fixture Brunch Table');
   await page.locator('#restaurantModal').getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await page.locator('#restaurantModal').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   await expect(page.locator('.restaurant-row')).toContainText('Fixture Brunch Table');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')));
   expect(saved.find(place => place.id === 'playlist-place')).toEqual(fixture[0]);

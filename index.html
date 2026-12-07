@@ -331,6 +331,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal settings-modal" id="settingsModal" aria-labelledby="settingsTitle">
       <div class="modal-card">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
             <h2 id="settingsTitle">Settings &amp; sync</h2>
@@ -441,10 +442,11 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal trash-modal" id="trashModal" aria-labelledby="trashTitle">
       <div class="modal-card">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
-            <h2 id="trashTitle">Trash</h2>
             <p class="eyebrow">Recoverable history</p>
+            <h2 id="trashTitle">Trash</h2>
           </div>
           <button class="icon-button ghost" type="button" id="closeTrashModal" aria-label="Close Trash"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
         </div>
@@ -455,6 +457,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal import-preview-modal" id="importPreviewModal" aria-labelledby="importPreviewTitle">
       <div class="modal-card">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
             <h2 id="importPreviewTitle">Review before importing</h2>
@@ -462,8 +465,7 @@ __MODULE_PRELOADS__
           <button class="icon-button ghost" type="button" id="closeImportPreviewModal" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
         </div>
         <div id="importPreviewBody"></div>
-        <div class="modal-actions">
-          <span></span><span></span>
+        <div class="modal-actions import-preview-actions">
           <button class="primary-action compact" id="confirmImportButton" type="button">Import checked data</button>
         </div>
       </div>
@@ -618,7 +620,8 @@ __MODULE_PRELOADS__
     </dialog>
     <dialog class="modal t-modal auth-modal modal--compact" id="authModal" aria-labelledby="authTitle">
       <div class="modal-card">
-        <div class="modal-header"><h2 id="authTitle">Sign in to FoodLog</h2><button class="icon-button ghost" id="closeAuthModal" type="button" aria-label="Close sign in"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2"/></svg></button></div>
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header"><h2 id="authTitle">Sign in to FoodLog</h2><button class="icon-button ghost" id="closeAuthModal" type="button" aria-label="Close sign in"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <p class="muted">Browse freely. New accounts need the owner's approval before adding or editing anything.</p>
         <button class="google-action" id="googleSignInButton" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.61 4.61 0 0 1-2 3.03v2.52h3.24c1.89-1.74 2.98-4.3 2.98-7.38Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.39l-3.24-2.52c-.9.6-2.04.96-3.38.96-2.6 0-4.81-1.76-5.6-4.13H3.06v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.92a6 6 0 0 1 0-3.84v-2.6H3.06a10 10 0 0 0 0 9.04l3.34-2.6Z"/><path fill="#EA4335" d="M12 5.95c1.47 0 2.79.51 3.83 1.51l2.88-2.88A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.48l3.34 2.6A5.99 5.99 0 0 1 12 5.95Z"/></svg>Continue with Google</button>
         <div class="auth-divider" id="authDivider">or use email</div>
@@ -971,18 +974,6 @@ __MODULE_PRELOADS__
           </section>
         </div>
 
-        <section class="capture-success" id="restaurantSuccess" role="status" aria-live="polite" hidden>
-          <span class="capture-success-mark" aria-hidden="true">✓</span>
-          <h3 id="restaurantSuccessTitle">What would you like to do next?</h3>
-          <p class="eyebrow">Place saved</p>
-          <p id="restaurantSuccessMessage">Keep building the journal while this place is fresh in your mind.</p>
-          <div class="capture-success-actions">
-            <button class="primary-action" id="successAddDish" type="button">Add a dish</button>
-            <button class="secondary-action" id="successAddPhotos" type="button">Add photos</button>
-            <button class="secondary-action" id="successDone" type="button">Done</button>
-          </div>
-        </section>
-
         <div class="modal-actions capture-actions" id="restaurantModalActions">
           <button class="primary-action" id="saveRestaurantButton" type="submit">Save restaurant</button>
         </div>
@@ -1166,6 +1157,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal quick-metadata-modal modal--compact" id="quickMetadataModal" aria-labelledby="quickMetadataTitle">
       <form class="modal-card" id="quickMetadataForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header"><div class="quick-metadata-heading">
           <h2 id="quickMetadataTitle">Add location</h2>
           <p class="muted" id="quickMetadataRestaurant"></p>
@@ -1192,8 +1184,8 @@ __MODULE_PRELOADS__
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
-            <h2 id="restaurantRatingTitle">Add your review</h2>
             <p class="eyebrow" id="restaurantRatingEyebrow">Restaurant rating</p>
+            <h2 id="restaurantRatingTitle">Add your review</h2>
           </div>
           <button class="icon-button ghost" type="button" id="closeRestaurantRatingModal" aria-label="Close restaurant review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
         </div>
@@ -1233,7 +1225,6 @@ __MODULE_PRELOADS__
 
         <div class="modal-actions dish-review-actions">
           <button class="text-action dish-review-trash" id="trashMyRestaurantRating" type="button" hidden>Move my review to Trash</button>
-          <span></span>
           <button class="primary-action compact" id="saveRestaurantRatingButton" type="submit">Save my review</button>
         </div>
       </form>
@@ -1244,8 +1235,8 @@ __MODULE_PRELOADS__
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
-            <h2 id="dishReviewTitle">Add your review</h2>
             <p class="eyebrow" id="dishReviewEyebrow">Dish review</p>
+            <h2 id="dishReviewTitle">Add your review</h2>
           </div>
           <button class="icon-button ghost" type="button" id="closeDishReviewModal" aria-label="Close review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
         </div>
@@ -1294,6 +1285,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal playlist-create-modal modal--compact" id="playlistCreateModal" aria-labelledby="playlistCreateTitle">
       <form class="modal-card" id="playlistCreateForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <h2 id="playlistCreateTitle">New playlist</h2>
           <button class="icon-button ghost" type="button" id="closePlaylistCreateModal" aria-label="Close new playlist"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
@@ -1308,8 +1300,9 @@ __MODULE_PRELOADS__
       </form>
     </dialog>
 
-    <dialog class="modal t-modal modal--compact" id="playlistManageModal" aria-labelledby="playlistManageTitle" aria-describedby="playlistManageNote">
+    <dialog class="modal t-modal playlist-manage-modal modal--compact" id="playlistManageModal" aria-labelledby="playlistManageTitle" aria-describedby="playlistManageNote">
       <form method="dialog" class="modal-card" id="playlistManageForm">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header">
           <div>
             <h2 id="playlistManageTitle">Edit playlist</h2>
@@ -1375,6 +1368,7 @@ __MODULE_PRELOADS__
 
     <dialog class="modal t-modal dish-details-modal modal--compact" id="dishDetailsModal" aria-labelledby="dishDetailsTitle">
       <form class="modal-card" id="dishDetailsForm" novalidate>
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-header"><h2 id="dishDetailsTitle">Edit dish details</h2><button type="button" class="icon-button ghost" id="closeDishDetails" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <p class="muted" id="dishDetailsContext"></p>
         <div class="form-error-summary" id="dishDetailsError" role="alert" tabindex="-1" hidden></div>

@@ -17,6 +17,11 @@ async function settleMotion(page) {
   });
 }
 async function openAccountAction(page, name) {
+  await settleMotion(page);
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+    await settleMotion(page);
+  }
   await page.getByRole('button',{name:'Open account menu',exact:true}).click();
   const action=page.getByRole('menuitem',{name,exact:true});
   await expect(action).toBeVisible();
@@ -44,8 +49,8 @@ test('guided restaurant preserves answers and saves photos without marking a vis
   await expect(modal.locator('#locationSelect')).toHaveValue('Zamalek');
   if (await modal.getByRole('button',{name:/More details/}).getAttribute('aria-expanded') === 'false') await modal.getByRole('button',{name:/More details/}).click();
   await modal.getByRole('button',{name:'Save restaurant',exact:true}).click();
-  await expect(modal.getByText('What would you like to do next?')).toBeVisible();
-  await modal.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Synthetic Future Table');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(p => p.name === 'Synthetic Future Table')?.photos?.length ?? 0)).toBe(2);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1')).find(p=>p.name==='Synthetic Future Table'));
   expect(saved.visited).toEqual([]);
@@ -72,11 +77,13 @@ test('a saved place is usable while its photo finishes in the background', async
   });
   const started = Date.now();
   await modal.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(modal.getByText('What would you like to do next?')).toBeVisible();
-  await modal.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Background Photo Table');
   const usableMs = Date.now() - started;
   const photoCountBeforeUpload = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(p => p.name === 'Background Photo Table')?.photos?.length ?? 0);
   expect(photoCountBeforeUpload).toBe(0);
+  const back = page.getByRole('button', { name: 'Back to places' });
+  if (await back.isVisible()) { await back.click(); await settleMotion(page); }
   await expect(page.locator('.restaurant-row').getByText('Background Photo Table')).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(p => p.name === 'Background Photo Table')?.photos?.length ?? 0)).toBe(1);
   test.info().annotations.push({ type: 'time-to-usable', description: `${usableMs}ms with a 1000ms delayed image-read fixture` });
@@ -90,8 +97,7 @@ test('a corrupt image stays recoverable and never becomes a broken gallery photo
   await modal.locator('#restaurantCapturePhotos').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
   await expect(modal.locator('#restaurantCapturePreview img')).toHaveCount(1);
   await modal.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(modal.getByText('What would you like to do next?')).toBeVisible();
-  await modal.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(modal).toBeHidden();
   await openAccountAction(page, 'Open settings');
   await expect(page.locator('#photoRecoveryList')).toContainText('Needs retry');
   await expect(page.locator('#photoRecoveryList')).toContainText('could not be opened');
@@ -112,8 +118,7 @@ test('saves the place and preserves the photo when photo persistence fails', asy
   });
 
   await modal.getByRole('button',{name:'Save restaurant',exact:true}).click();
-  await expect(modal.getByText('What would you like to do next?')).toBeVisible();
-  await modal.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(modal).toBeHidden();
   await openAccountAction(page,'Open settings');
   await expect(page.locator('#photoRecoveryList')).toContainText('Needs retry');
   await expect(page.locator('#retryQueuedPhotosButton')).toBeVisible();
@@ -166,8 +171,7 @@ test('continues after one photo fails and retries only the remaining photo', asy
     };
   });
   await modal.getByRole('button',{name:'Save restaurant',exact:true}).click();
-  await expect(modal.getByText('What would you like to do next?')).toBeVisible();
-  await modal.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(modal).toBeHidden();
   await expect.poll(() => page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-data-v1')).find(p=>p.name==='Partial Photo Table')?.photos?.length ?? 0)).toBe(1);
   await openAccountAction(page,'Open settings');
   await expect(page.locator('#photoRecoveryList')).toContainText('Needs retry');

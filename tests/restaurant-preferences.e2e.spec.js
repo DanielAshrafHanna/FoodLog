@@ -39,7 +39,10 @@ for (const band of bands) {
     await form.locator('.price-segments').getByText(band.name, { exact: true }).click();
     await expect(form.getByRole('radio', { name: `${band.name} ${band.range}`, exact: true })).toBeChecked();
     await form.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-    await form.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(form).toBeHidden();
+    if (await page.locator('body.mobile-detail-view').count()) {
+      await page.getByRole('button', { name: 'Back to places' }).click();
+    }
     const saved = await page.evaluate(name => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(place => place.name === name), `New ${band.name} Table`);
     expect(saved.price).toBe(band.value);
     expect(saved.visited).toEqual([]);
@@ -82,7 +85,10 @@ test('Visited records the current person without requiring a rating, dish or typ
   const form = await openNew(page, 'Visited Without Review');
   await form.getByRole('radio', { name: 'Visited', exact: true }).check();
   await form.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await form.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(form).toBeHidden();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   await expect(page.getByRole('button', { name: 'Visited Without Review, Visited', exact: true })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(place => place.name === 'Visited Without Review'));
   expect(saved.visited).toEqual(['You']);

@@ -18,7 +18,10 @@ test('a name-only save keeps price unknown and refreshes all counts before reloa
   await page.getByLabel('Restaurant name', { exact: true }).fill('Unknown Price Table');
   await expect(page.locator('#priceInput')).toHaveValue('');
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')));
   expect(saved.find(r => r.name === 'Unknown Price Table').price).toBe('');
   expect(saved.find(r => r.id === 'capture-seed')).toEqual(fixture[0]);
@@ -88,7 +91,10 @@ test('a visited save updates playlist and visit counts immediately', async ({ pa
   await picker.getByRole('checkbox', { name: 'Date night', exact: true }).check();
   await closePlaylists(page);
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   await expect(page.locator('#visitFilter [data-visit="been"]')).toHaveText('Visited2');
   await expect(page.locator('[data-playlist="Date night"] .playlist-chip-count')).toHaveText('2');
   await expect(page.locator('[data-playlist="all"] .playlist-chip-count')).toHaveText('2');
@@ -136,7 +142,10 @@ test('mocked cloud save sends branches and unknown price, and refreshes counts b
   await page.getByRole('button', { name: 'Add another location', exact: true }).click();
   await page.getByRole('region', { name: 'Location 2', exact: true }).getByRole('textbox').fill(branchLink);
   await page.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#restaurantModal')).toBeHidden();
+  if (await page.locator('body.mobile-detail-view').count()) {
+    await page.getByRole('button', { name: 'Back to places' }).click();
+  }
   expect(await page.evaluate(() => window.__captureCalls[0].p_restaurant.price)).toBe('');
   expect(await page.evaluate(() => window.__captureCalls[0].p_restaurant)).toMatchObject({
     maps: firstLink,

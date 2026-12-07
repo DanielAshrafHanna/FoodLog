@@ -219,4 +219,54 @@ test.describe("App-wide tactile micro-motion", () => {
     await dishReviewFilter.locator('[data-review-filter="written"]').click();
     await expect(dishReviewFilter.locator('[data-review-filter="written"]')).toHaveAttribute("aria-pressed", "true");
   });
+
+  test("secondary phone modals (Settings, Trash, New playlist) dock as rounded bottom sheets and swipe down to dismiss", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+
+    const swipeSheetDown = async (dialogSel) => {
+      const handleBox = await page.locator(`${dialogSel} .sheet-handle`).boundingBox();
+      expect(handleBox).toBeTruthy();
+      await page.evaluate(({ sel, x, y0, y1 }) => {
+        const handle = document.querySelector(`${sel} .sheet-handle`);
+        const mk = (type, y) => new PointerEvent(type, {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+          pointerId: 77, pointerType: "touch", button: 0, isPrimary: true
+        });
+        handle.dispatchEvent(mk("pointerdown", y0));
+        handle.dispatchEvent(mk("pointermove", y0 + 20));
+        handle.dispatchEvent(mk("pointermove", y1));
+        handle.dispatchEvent(mk("pointerup", y1));
+      }, { sel: dialogSel, x: handleBox.x + handleBox.width / 2, y0: handleBox.y + handleBox.height / 2, y1: handleBox.y + 180 });
+    };
+
+    // 1. Settings bottom sheet
+    await page.locator("#accountMenuButton").click();
+    await page.locator("#settingsButton").click();
+    await expect(page.locator("#settingsModal")).toBeVisible();
+    await expect(page.locator("#settingsModal .sheet-handle")).toBeVisible();
+    const settingsBox = await page.locator("#settingsModal").boundingBox();
+    expect(settingsBox.y + settingsBox.height).toBeGreaterThanOrEqual(840);
+    await swipeSheetDown("#settingsModal");
+    await expect(page.locator("#settingsModal")).toBeHidden();
+
+    // 2. Trash bottom sheet (eyebrow above title + swipe dismiss)
+    await page.locator("#accountMenuButton").click();
+    await page.locator("#trashButton").click();
+    await expect(page.locator("#trashModal")).toBeVisible();
+    const eyebrowAboveTitle = await page.evaluate(() => {
+      const eyebrow = document.querySelector("#trashModal .modal-header .eyebrow").getBoundingClientRect();
+      const title = document.querySelector("#trashTitle").getBoundingClientRect();
+      return eyebrow.bottom <= title.top + 2;
+    });
+    expect(eyebrowAboveTitle).toBe(true);
+    await swipeSheetDown("#trashModal");
+    await expect(page.locator("#trashModal")).toBeHidden();
+
+    // 3. New playlist bottom sheet
+    await page.locator("#createPlaylistButton").click();
+    await expect(page.locator("#playlistCreateModal")).toBeVisible();
+    await swipeSheetDown("#playlistCreateModal");
+    await expect(page.locator("#playlistCreateModal")).toBeHidden();
+  });
 });

@@ -184,8 +184,10 @@ test.describe("Order in section — desktop & mobile UX", () => {
     await expect(page.locator("#orderChannelsList .order-channel-kind").nth(1)).toHaveValue("phone");
     await page.locator("#restaurantFastFood").check();
     await page.locator("#saveRestaurantButton").click();
-    await expect(page.locator("#restaurantSuccess")).toBeVisible();
-    await page.locator("#closeRestaurantModal").click();
+    await expect(page.locator("#restaurantModal")).toBeHidden();
+    await expect(page.locator("#detailPanel h2")).toHaveText("Elmenus Chicken");
+    const backBtn = page.getByRole("button", { name: "Back to places" });
+    if (await backBtn.isVisible()) await backBtn.click();
 
     await expect(page.locator(".restaurant-row h3", { hasText: "Elmenus Chicken" })).toBeVisible();
 

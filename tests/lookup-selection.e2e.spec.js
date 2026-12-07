@@ -32,7 +32,8 @@ test('finds alternate names and requires explicit creation even for short unmatc
   await dialog.getByRole('button', { name: 'Create new cuisine', exact: true }).click();
   await expect(dialog.locator('#cuisineMatchStatus')).toContainText('New cuisine confirmed');
   await dialog.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(dialog.getByText('What would you like to do next?')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Lookup Fixture');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(row => row.name === 'Lookup Fixture'));
   expect(saved).toMatchObject({ location: 'Madenet Nasr', cuisine: 'BB' });
   expect(saved.locationId).toBeTruthy();
@@ -46,7 +47,7 @@ test('does not accept creation with Enter and keeps confirmation in a restored d
   await input.fill('Garden Square · Test City');
   await input.press('Enter');
   await expect(dialog.getByRole('button', { name: 'Create new location', exact: true })).toHaveCount(0);
-  await expect(dialog.locator('#restaurantSuccess')).toBeHidden();
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('option', { name: /Add “Garden Square · Test City” New location/ }).click();
   await expect(dialog.getByRole('button', { name: 'Create new location', exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Create new location', exact: true }).click();
@@ -95,7 +96,8 @@ test('cached registry aliases share the preferred name and stable ID in filters 
   await dialog.locator('#locationSelect').press('Enter');
   await expect(dialog.locator('#locationSelect')).toHaveValue('Nasr City');
   await dialog.getByRole('button', { name: 'Save restaurant', exact: true }).click();
-  await expect(dialog.getByText('What would you like to do next?')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#detailPanel')).toContainText('Stable ID Fixture');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).find(row => row.name === 'Stable ID Fixture').locationId)).toBe('stable-nasr-id');
 });
 

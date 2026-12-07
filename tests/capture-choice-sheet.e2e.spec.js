@@ -90,7 +90,8 @@ test("close discards search text, new areas require confirmation, and drafts kee
   await page.getByRole("button", { name: "Add restaurant", exact: true }).click();
   await expect(trigger).toHaveText("Garden Square");
   await form.getByRole("button", { name: "Save restaurant", exact: true }).click();
-  await expect(form.locator("#restaurantSuccess")).toBeVisible();
+  await expect(form).toBeHidden();
+  await expect(page.locator("#detailPanel")).toContainText("New Harbor");
 });
 
 test("phone playlist choices keep their selection through search and return to the same form", async ({ page }) => {
