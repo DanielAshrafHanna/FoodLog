@@ -4264,11 +4264,11 @@ function abortableQuery(query, signal) {
   return signal && typeof query?.abortSignal === 'function' ? query.abortSignal(signal) : query;
 }
 
-async function thumbsAreReady(signal = null) {
+async function thumbsAreReady() {
   if (!client) return false;
   if (state.thumbColumnsReady != null) return state.thumbColumnsReady;
-  const { error } = await abortableQuery(client.from("restaurant_photos").select("thumb_path").limit(1), signal);
-  state.thumbColumnsReady = !error;
+  const { error } = await client.from("restaurant_photos").select("thumb_path").limit(1);
+  state.thumbColumnsReady ??= !error;
   return state.thumbColumnsReady;
 }
 
@@ -4378,55 +4378,41 @@ function restoreListAnchor(anchor) {
 }
 
 async function fetchRestaurantCollection(restaurantIds = null, signal = null) {
-  const includeThumbs = await thumbsAreReady(signal);
-  const fetchCollection = (thumbs) => {
+  // The collection read can confirm thumbnail support without a separate round trip.
+  let includeThumbs = state.thumbColumnsReady !== false;
+  const fetchCollection = () => {
     let query = client
       .from("restaurants")
-      .select(restaurantCollectionSelect(thumbs))
+      .select(restaurantCollectionSelect(includeThumbs))
       .is("deleted_at", null)
       .order("updated_at", { ascending: false });
     if (restaurantIds?.length) query = query.in("id", restaurantIds);
     return abortableQuery(query, signal);
   };
-  let result = await fetchCollection(includeThumbs);
-  const missingLocations = () => isMissingColumnError(result.error, "additional_locations");
-  const missingVerdict = () => isMissingColumnError(result.error, "verdict");
-  const missingOrderIn = () =>
-    isMissingColumnError(result.error, "journal_section")
-    || isMissingColumnError(result.error, "is_fast_food")
-    || isMissingColumnError(result.error, "order_channels")
-    || isMissingColumnError(result.error, "ordered_by");
-  if (missingLocations()) {
-    state.additionalLocationsReady = false;
-    result = await fetchCollection(includeThumbs);
-  }
-  if (missingOrderIn()) {
-    state.orderInReady = false;
-    result = await fetchCollection(includeThumbs);
-  }
-  if (missingVerdict()) {
-    state.dishVerdictReady = false;
-    result = await fetchCollection(includeThumbs);
-  }
-  if (includeThumbs && isMissingColumnError(result.error)) {
-    state.thumbColumnsReady = false;
-    result = await fetchCollection(false);
-    if (missingLocations()) {
+  let result = await fetchCollection();
+  while (result.error && !signal?.aborted) {
+    const { error } = result;
+    if (includeThumbs && isMissingColumnError(error)) {
+      includeThumbs = false;
+      state.thumbColumnsReady = false;
+    } else if (state.additionalLocationsReady !== false && isMissingColumnError(error, "additional_locations")) {
       state.additionalLocationsReady = false;
-      result = await fetchCollection(false);
-    }
-    if (missingOrderIn()) {
+    } else if (state.orderInReady !== false && ["journal_section", "is_fast_food", "order_channels", "ordered_by"]
+      .some(column => isMissingColumnError(error, column))) {
       state.orderInReady = false;
-      result = await fetchCollection(false);
-    }
-    if (missingVerdict()) {
+    } else if (state.dishVerdictReady !== false && isMissingColumnError(error, "verdict")) {
       state.dishVerdictReady = false;
-      result = await fetchCollection(false);
+    } else {
+      break;
     }
+    result = await fetchCollection();
   }
-  if (!result.error && state.additionalLocationsReady !== false) state.additionalLocationsReady = true;
-  if (!result.error && state.orderInReady !== false) state.orderInReady = true;
-  if (!result.error && state.dishVerdictReady !== false) state.dishVerdictReady = true;
+  if (!result.error && !signal?.aborted) {
+    state.thumbColumnsReady = includeThumbs;
+    if (state.additionalLocationsReady !== false) state.additionalLocationsReady = true;
+    if (state.orderInReady !== false) state.orderInReady = true;
+    if (state.dishVerdictReady !== false) state.dishVerdictReady = true;
+  }
   // Keep known reactions while optional fresh Likes load after the collection paints.
   for (const place of result.data ?? []) for (const dish of place.dishes ?? []) {
     dish.accountLikes = activeDishLikes(dishById(dish.id));

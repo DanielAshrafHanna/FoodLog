@@ -172,6 +172,8 @@ Compared to tag `stable-1.0`, stable 2.0 includes:
 
 **Display:** restaurant previews and dish carousels offer the existing small/full image candidates with responsive sizes; the browser can select the larger source for the new photo regions. Gallery grids prefer the small copy and fall back to the original. The compact restaurant identity image also uses the small copy; the lightbox uses the full file. Production now has `thumb_path` on `restaurant_photos`, `dish_photos`, and `dishes` (empty string until a small copy is written). Existing originals stay in Storage; empty `thumb_path` keeps serving the full file.
 
+The collection read requests thumbnail paths directly. If the schema lacks those columns, it retries with original photo paths and remembers the omission for the session.
+
 **Offline photos:** `sw.js` cache-first caches public `plate-photos` object GETs in a 300-entry LRU cache. Auth and REST calls to `supabase.co` are still skipped.
 
 **Interrupted uploads:** copy picker Files into independent Blobs before resetting the input, then store image bytes in IndexedDB (`foodlog-photo-queue-v1`) with a reserved storage path so a reload can resume. Register the complete selection synchronously and serialize writes/removal per photo ID to prevent stale recovery records. If device persistence fails, try uploading the live copy immediately. If that also fails, keep the form open for Retry; recovery after reload is unavailable for unpersisted photos.
