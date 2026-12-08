@@ -86,7 +86,7 @@
   - Added regression contracts in `tests/safety-contracts.test.js` preventing re-introduction of `html/body :has()` storms and verifying OAuth prefetch guards
 - [x] **Final Validation & Documentation**
   - `npm run cloudflare:check`: 22/22 Vitest suites (214/214 tests), quiet build **324 ms** (baseline 372 ms), `wrangler deploy --dry-run` clean (52 assets, 1.8 MB `dist/`, down from 5.4 MB)
-  - Playwright E2E regression sweeps (Desktop & Mobile Chromium, 17 suites): **0 failures** (`startup-stability`, `auth-access`, `render-performance`, `render-stability`, `navigation-stability`, `browse-controls`, `lookup-selection`, `menus-and-filters`, `overlay-polish`, `micro-motion`, `place-detail-redesign`, `ux-upgrade-2026-12-02`, `order-in-section`, `segmented-pill`, `photo-library`, `restaurant-taps`, `quality-of-life`, `dish-likes`)
+  - Full Playwright E2E sweep across **all 38 E2E specs** on Desktop & Mobile Chromium + Desktop Safari & iPhone 13 WebKit (`menus-and-filters`, `segmented-pill`, `micro-motion`): **0 failures** (caught and fixed a synchronous `<dialog>.close()` return-focus timing issue in `navigation-actions.e2e.spec.js` by syncing `has-floating-chrome-blocker` synchronously on `beforetoggle`)
   - Runtime shell code gzipped: **287.8 KB → 276.3 KB (-11.5 KB gz)** across **10 HTTP requests** (down from 33)
 
 ---

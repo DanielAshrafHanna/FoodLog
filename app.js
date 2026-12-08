@@ -12625,32 +12625,47 @@ const trackedDialogs = [...document.querySelectorAll("dialog")];
 let floatingChromeBlocked = false;
 let floatingChromeFocusCheckQueued = false;
 
-function hasFloatingChromeBlocker() {
+function hasFloatingChromeBlocker(overrideTarget = null, overrideOpen = null) {
   const active = document.activeElement;
-  if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+  const activeInsideClosing = Boolean(overrideTarget && overrideOpen === false && active && overrideTarget.contains(active));
+  if (active && !activeInsideClosing && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
   for (let i = 0; i < trackedDialogs.length; i += 1) {
-    if (trackedDialogs[i].open) return true;
+    const dialog = trackedDialogs[i];
+    const isOpen = dialog === overrideTarget ? Boolean(overrideOpen) : dialog.open;
+    if (isOpen) return true;
   }
   try {
-    if (document.querySelector("[popover]:popover-open")) return true;
+    if (overrideTarget && overrideOpen === true && overrideTarget.hasAttribute("popover")) return true;
+    const openPopovers = document.querySelectorAll("[popover]:popover-open");
+    for (let i = 0; i < openPopovers.length; i += 1) {
+      if (openPopovers[i] === overrideTarget && overrideOpen === false) continue;
+      return true;
+    }
   } catch {
     // Ignore browsers without :popover-open selector support.
   }
   return false;
 }
 
-function syncFloatingChromeBlocker() {
-  const blocked = hasFloatingChromeBlocker();
+function syncFloatingChromeBlocker(overrideTarget = null, overrideOpen = null) {
+  const blocked = hasFloatingChromeBlocker(overrideTarget, overrideOpen);
   if (blocked === floatingChromeBlocked) return;
   floatingChromeBlocked = blocked;
   document.body.classList.toggle("has-floating-chrome-blocker", blocked);
 }
 
-const dialogOpenObserver = new MutationObserver(syncFloatingChromeBlocker);
+const dialogOpenObserver = new MutationObserver(() => syncFloatingChromeBlocker());
+const onOverlayBeforeToggle = (event) => {
+  if (event?.target instanceof Element) {
+    syncFloatingChromeBlocker(event.target, event.newState === "open");
+  }
+};
 for (const dialog of trackedDialogs) {
   dialogOpenObserver.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  dialog.addEventListener("beforetoggle", onOverlayBeforeToggle);
 }
-document.addEventListener("focusin", syncFloatingChromeBlocker);
+document.addEventListener("beforetoggle", onOverlayBeforeToggle, true);
+document.addEventListener("focusin", () => syncFloatingChromeBlocker());
 document.addEventListener("focusout", () => {
   if (floatingChromeFocusCheckQueued) return;
   floatingChromeFocusCheckQueued = true;
@@ -12659,7 +12674,7 @@ document.addEventListener("focusout", () => {
     syncFloatingChromeBlocker();
   });
 });
-document.addEventListener("toggle", syncFloatingChromeBlocker, true);
+document.addEventListener("toggle", () => syncFloatingChromeBlocker(), true);
 
 function updateDetailFab(isPhone = window.innerWidth <= 980) {
   const fab = els.detailFab;
