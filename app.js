@@ -8945,17 +8945,9 @@ function openRestaurantModal(id = null, options = {}) {
   }
   prepareOverlayOpen(els.restaurantModal);
   const addButtonBounds = options.addButton?.getBoundingClientRect();
-  if (addButtonBounds?.width && addButtonBounds.height) {
-    els.restaurantModal.dataset.addMotion = "from-button";
-    const right = window.innerWidth - addButtonBounds.right;
-    const bottom = window.innerHeight - addButtonBounds.bottom;
-    const { width, height } = addButtonBounds;
-    els.restaurantModal.style.setProperty("--add-button-clip",
-      `inset(calc(100% - ${bottom + height}px) ${right}px ${bottom}px calc(100% - ${right + width}px) round ${height / 2}px)`);
-  } else {
-    delete els.restaurantModal.dataset.addMotion;
-    els.restaurantModal.style.removeProperty("--add-button-clip");
-  }
+  delete els.restaurantModal.dataset.addMotion;
+  els.restaurantModal.style.removeProperty("--add-button-transform");
+  els.restaurantModal.style.removeProperty("--add-button-inset");
   restaurantGuide.reset();
   const photoOwner = id || 'new';
   if (restaurantQueueOwner !== photoOwner) releasePhotoQueue(restaurantPhotoQueue);
@@ -9073,6 +9065,17 @@ function openRestaurantModal(id = null, options = {}) {
   syncRestaurantFormSectionUI();
   renderRestaurantDuplicateWarning();
   els.restaurantModal.showModal();
+  if (addButtonBounds?.width && addButtonBounds.height) {
+    // Measure the settled layout once. The entry transform never moves the form's hit targets.
+    const { offsetWidth, offsetHeight } = els.restaurantModal;
+    const x = addButtonBounds.right - window.innerWidth;
+    const y = addButtonBounds.bottom - window.innerHeight;
+    const scaleX = addButtonBounds.width / offsetWidth;
+    const scaleY = addButtonBounds.height / offsetHeight;
+    els.restaurantModal.style.setProperty("--add-button-transform", `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`);
+    els.restaurantModal.style.setProperty("--add-button-inset", `auto ${-x}px ${-y}px ${addButtonBounds.left}px`);
+    els.restaurantModal.dataset.addMotion = "from-button";
+  }
   els.restaurantEditorBody.scrollTop = 0;
   syncSegmentedPills(["captureSection", "captureIntent"], { immediate: true });
   if (!restaurant && initialSection === "dine_in" && els.mapsInput.value) scheduleMapsResolution();
@@ -9130,7 +9133,8 @@ function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } 
   els.restaurantModal.close();
   afterOverlayExit(els.restaurantModal, () => {
     delete els.restaurantModal.dataset.addMotion;
-    els.restaurantModal.style.removeProperty("--add-button-clip");
+    els.restaurantModal.style.removeProperty("--add-button-transform");
+    els.restaurantModal.style.removeProperty("--add-button-inset");
     els.restaurantForm.reset();
     els.restaurantDuplicateWarning.hidden = true;
     els.restaurantDuplicateList.replaceChildren();

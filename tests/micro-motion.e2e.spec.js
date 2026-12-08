@@ -63,7 +63,7 @@ async function seed(page) {
 }
 
 test.describe("App-wide tactile micro-motion", () => {
-  test("phone Add reveals the sheet from the button and releases taps and drafts on close", async ({ page }) => {
+  test("phone Add springs from the button and releases taps and drafts on close", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page);
     const add = page.locator("#dockAddButton");
@@ -73,15 +73,18 @@ test.describe("App-wide tactile micro-motion", () => {
     const addCenter = { x: addBox.x + addBox.width / 2, y: addBox.y + addBox.height / 2 };
     await dialog.evaluate((sheet, { x, y }) => {
       window.addSheetTransitions = [];
-      sheet.addEventListener("transitionrun", event => {
-        if (event.target !== sheet || event.propertyName !== "clip-path") return;
+      sheet.addEventListener("animationstart", event => {
+        if (event.target !== sheet || !["restaurant-add-grow", "restaurant-add-return"].includes(event.animationName)) return;
         const close = sheet.querySelector("#closeRestaurantModal");
-        const animation = sheet.getAnimations().find(entry => entry.transitionProperty === "clip-path");
+        const animations = sheet.getAnimations({ subtree: true });
+        const animation = animations.find(entry => entry.animationName === event.animationName);
+        const stretch = animations.find(entry => entry.animationName === "restaurant-add-stretch");
         window.addSheetTransitions.push({
           open: sheet.open,
           addIsTappable: Boolean(document.elementFromPoint(x, y)?.closest("#dockAddButton")),
           closeHeight: close.getBoundingClientRect().height,
-          shapes: animation?.effect.getKeyframes().map(frame => frame.clipPath)
+          transforms: animation?.effect.getKeyframes().map(frame => frame.transform),
+          stretchEasing: stretch?.effect.getKeyframes()[0]?.easing
         });
       });
     }, addCenter);
@@ -94,8 +97,9 @@ test.describe("App-wide tactile micro-motion", () => {
     const [opening] = await transitions();
     expect(opening.open).toBe(true);
     expect(opening.closeHeight).toBeGreaterThanOrEqual(44);
-    expect(opening.shapes[0]).toMatch(/round [\d.]+px/);
-    expect(opening.shapes.at(-1)).toBe("inset(-48px -24px -24px)");
+    expect(opening.transforms[0]).toMatch(/translate\(-[\d.]+px, -[\d.]+px\) scale\(0\./);
+    expect(opening.stretchEasing).toMatch(/1\.08|1\.56/);
+    expect(opening.transforms.at(-1)).toMatch(/^translate\(0px(?:, 0px)?\) scale\(1\)$/);
 
     await name.fill("Draft from Add motion");
     await dialog.locator("#closeRestaurantModal").click();
@@ -106,7 +110,7 @@ test.describe("App-wide tactile micro-motion", () => {
       const [, closing] = await transitions();
       expect(closing.open).toBe(false);
       expect(closing.addIsTappable).toBe(true);
-      expect(closing.shapes.at(-1)).toBe(opening.shapes[0]);
+      expect(closing.transforms.at(-1)).toBe(opening.transforms[0]);
     }
     await page.mouse.click(addCenter.x, addCenter.y);
     await expect(name).toHaveValue("Draft from Add motion");

@@ -15900,56 +15900,132 @@ dialog.dish-photos-modal .sheet-handle {
   }
 }
 
-/* Reveal the capture sheet from the phone's Add button without scaling its controls. */
+/* The Add button springs into the sheet surface. The native form stays full-size. */
 @media (max-width: 680px) and (prefers-reduced-motion: no-preference) {
-  @supports (clip-path: inset(0 round 1px)) {
-    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] {
-      clip-path: inset(-48px -24px -24px);
-      transition: clip-path var(--modal-open-dur) var(--ease-out), opacity var(--modal-close-dur) var(--ease-out);
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion] {
+    --add-sheet-open-dur: 320ms;
+    --add-sheet-settle-delay: 110ms;
+    --add-sheet-close-dur: 170ms;
+    --add-sheet-surface: var(--bg);
+  }
+
+  html.dark-theme #restaurantModal[data-add-motion] {
+    --add-sheet-surface: var(--panel);
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--add-sheet-surface);
+    box-shadow: 0 -12px 44px -10px rgb(0 0 0 / 28%);
+    transform-origin: bottom right;
+    opacity: 0;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion] > .capture-card {
+    position: relative;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] {
+    transition: none;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open]::before {
+    animation:
+      restaurant-add-grow 160ms var(--ease-out) backwards,
+      restaurant-add-stretch calc(var(--add-sheet-open-dur) - var(--add-sheet-settle-delay)) var(--ease-jelly) var(--add-sheet-settle-delay) backwards,
+      restaurant-add-surface-in var(--add-sheet-open-dur) var(--ease-out) backwards;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open]::after {
+    content: "";
+    position: absolute;
+    inset: var(--add-button-inset);
+    aspect-ratio: 1;
+    pointer-events: none;
+    border-radius: 50%;
+    color: var(--action-ink);
+    background:
+      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat,
+      var(--action-bg);
+    opacity: 0;
+    animation: restaurant-add-button-handoff 60ms var(--ease-out) backwards;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] > .capture-card {
+    animation: restaurant-add-form-in var(--add-sheet-open-dur) backwards,
+      restaurant-add-form-surface var(--add-sheet-open-dur) steps(1, end) backwards;
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] .capture-header {
+    animation: restaurant-add-form-surface var(--add-sheet-open-dur) steps(1, end) backwards;
+  }
+
+  @keyframes restaurant-add-grow {
+    from { transform: var(--add-button-transform); }
+    to { transform: translate(0, 0) scale(1); }
+  }
+
+  @keyframes restaurant-add-stretch {
+    from { scale: .989 .89; }
+    to { scale: 1; }
+  }
+
+  @keyframes restaurant-add-form-in {
+    0%, 48% { opacity: 0; }
+    88%, 100% { opacity: 1; }
+  }
+
+  @keyframes restaurant-add-form-surface {
+    from { background-color: transparent; border-color: transparent; box-shadow: none; }
+  }
+
+  @keyframes restaurant-add-surface-in {
+    from { opacity: 0; }
+    13%, 100% { opacity: 1; }
+  }
+
+  @keyframes restaurant-add-button-handoff {
+    from { opacity: 1; }
+  }
+
+  html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
+    transition: none;
+  }
+
+  @supports (overlay: auto) and (transition-behavior: allow-discrete) {
+    html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
+      transform: translateY(0);
+      opacity: 1;
+      transition: display var(--add-sheet-close-dur), overlay var(--add-sheet-close-dur);
+      transition-behavior: allow-discrete;
     }
 
-    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] > .capture-card > * {
-      transition: opacity var(--modal-close-dur) var(--ease-out) calc(var(--modal-open-dur) - var(--modal-close-dur));
+    html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open])::before {
+      animation: restaurant-add-return var(--add-sheet-close-dur) both;
     }
 
-    @starting-style {
-      html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] {
-        clip-path: var(--add-button-clip);
-        opacity: 1;
-        transform: translateY(0);
-      }
-
-      html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] > .capture-card > * {
-        opacity: 0;
-      }
+    html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) > .capture-card {
+      opacity: 0;
+      transition: opacity calc(var(--add-sheet-close-dur) / 4) var(--ease-out);
     }
 
-    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
-      transition: none;
+    #restaurantModal[data-add-motion="to-button"]:not([open])::backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition-duration: var(--add-sheet-close-dur);
     }
 
-    @supports (overlay: auto) and (transition-behavior: allow-discrete) {
-      html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
-        --add-sheet-exit-fade: calc(var(--modal-close-dur) / 4);
-        clip-path: var(--add-button-clip);
-        transform: translateY(0);
-        transition:
-          clip-path calc(var(--modal-close-dur) - var(--add-sheet-exit-fade)) var(--ease-out) var(--add-sheet-exit-fade),
-          opacity var(--add-sheet-exit-fade) var(--ease-out) calc(var(--modal-close-dur) - var(--add-sheet-exit-fade)),
-          display var(--modal-close-dur), overlay var(--modal-close-dur);
-        transition-behavior: allow-discrete;
-      }
-
-      html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) > .capture-card > * {
-        opacity: 0;
-        transition: opacity var(--add-sheet-exit-fade) var(--ease-out);
-      }
-
-      #restaurantModal[data-add-motion="to-button"]:not([open])::backdrop {
-        opacity: 0;
-        pointer-events: none;
-        transition-duration: var(--modal-close-dur);
-      }
+    @keyframes restaurant-add-return {
+      0% { transform: translate(0, 0) scale(1); }
+      25% { transform: translate(0, 0) scale(1, .985); }
+      90%, 100% { transform: var(--add-button-transform); }
+      0%, 68% { opacity: 1; }
+      94%, 100% { opacity: 0; }
     }
   }
 }
