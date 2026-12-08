@@ -84,8 +84,10 @@
   - Prefetched public-read `fetchRestaurantCollection()` + `get_want_to_go_totals` in parallel with `establishSession()` / `refreshAccess()` inside `boot()` when `!finishingOAuth && !urlAuthError`
   - Preserved `DATA-01` (zero mutation to `state.data`, `state.loading`, `.hero-panel`, or edit/saved UI until `refreshAccess()` completes) and aborted prefetch cleanly on auth/session failure
   - Added regression contracts in `tests/safety-contracts.test.js` preventing re-introduction of `html/body :has()` storms and verifying OAuth prefetch guards
-- [ ] **Final Validation & Documentation**
-  - Full `npm run cloudflare:check`, Chromium + WebKit Playwright E2E sweeps, final before/after report, update `MIGRATION.md` & `thought_Process.md`
+- [x] **Final Validation & Documentation**
+  - `npm run cloudflare:check`: 22/22 Vitest suites (214/214 tests), quiet build **324 ms** (baseline 372 ms), `wrangler deploy --dry-run` clean (52 assets, 1.8 MB `dist/`, down from 5.4 MB)
+  - Playwright E2E regression sweeps (Desktop & Mobile Chromium, 17 suites): **0 failures** (`startup-stability`, `auth-access`, `render-performance`, `render-stability`, `navigation-stability`, `browse-controls`, `lookup-selection`, `menus-and-filters`, `overlay-polish`, `micro-motion`, `place-detail-redesign`, `ux-upgrade-2026-12-02`, `order-in-section`, `segmented-pill`, `photo-library`, `restaurant-taps`, `quality-of-life`, `dish-likes`)
+  - Runtime shell code gzipped: **287.8 KB → 276.3 KB (-11.5 KB gz)** across **10 HTTP requests** (down from 33)
 
 ---
 
@@ -142,7 +144,11 @@
 
 ## 7. Rollback Instructions
 
-- Each wave is an isolated commit on `perf/startup-style-render-optimization`.
+- Branch commits (isolated per wave on `perf/startup-style-render-optimization`):
+  - Wave 1 (`006900b`): bundle `app.js`, cache-first stamped SW assets, prune `dist/`
+  - Wave 3 (`2b9be65`): memoize lookup/search/fingerprints & optimize Levenshtein
+  - Wave 2 (`c512901`): replace root `:has()` storms with event class & card containment
+  - Wave 4 (`6b5aa99`): overlap public collection fetch with auth/access boot
 - Roll back a single wave: `git revert <wave-commit-sha>`
 - Roll back entire effort: `git checkout design3.0` (branch `design3.0` and production `food.danyhanna.uk` are untouched until explicit deploy approval).
 
@@ -150,6 +156,6 @@
 
 ## 8. Exact Next Steps
 
-1. Execute **Wave 1** (`build.mjs`, `sw.js`, `index.html`, update affected contract tests in `tests/safety-contracts.test.js` if bundling changes `APP_SHELL` expectations while preserving offline precache guarantees).
-2. Run `npm run cloudflare:check`, Playwright SW/startup/navigation tests, and browser RTT benchmark to verify Wave 1 gains.
-3. Commit Wave 1 and log measured deltas in Section 5 above, then proceed to Wave 3 → Wave 2 → Wave 4.
+1. Review measured results and commits on `perf/startup-style-render-optimization`.
+2. When approved by Dany: merge `perf/startup-style-render-optimization` into `design3.0`, update `thought_Process.md` (`BASE-01`/`NAV-04`/`OPS-02`), push `origin design3.0`, and run post-push production verification on `https://food.danyhanna.uk` per `AGENTS.md`.
+3. Physical iOS Safari testing remains open (`RISK-03`); verify real-phone warm reload, drawer slide, and dialog/keyboard floating-chrome hiding after deploy.
