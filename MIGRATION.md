@@ -70,12 +70,12 @@
   - Served `BUILD_ID`-stamped CSS/JS (`?v=BUILD_ID`) and semver-pinned `vendor/supabase-2.110.8.js` cache-first from active `CACHE_NAME` in `sw.js` while keeping `navigate`, `/config.js`, and OAuth callbacks strictly network-first / bypassed
   - Added `defer` on `config.js` & `vendor/supabase-2.110.8.js`, stamped `lib/service-worker-update.js?v=__BUILD_ID__`, and added `loading="lazy"` on closed `#photoLightbox` and `#sharedGallery` placeholder images in `index.html`
   - Copied only the 15 referenced `RUNTIME_ASSETS` into `dist/` in `build.mjs` (eliminated 3.58 MB dead source PNGs/legacy icons/unused fonts from Cloudflare uploads)
-- [ ] **Wave 3 — Eliminate Redundant JS Computation & Fingerprinting**
-  - Memoize `lookupCatalog(key)` + add `Map`-indexed `exactLookupEntry`
-  - Cache per-restaurant lowercase search text (`WeakMap`)
-  - Cache `restaurantFilterFingerprint` by `dataVersion`, skip `restaurantDetailFingerprint` when `!detailVisible`, flatten `rowFingerprint` (drop 4× `JSON.stringify`/row)
-  - Deduplicate `JSON.stringify(state.data)` in `loadRemoteData()`
-  - Add length-bound early exit in `levenshteinSimilarity` with exact output parity
+- [x] **Wave 3 — Eliminate Redundant JS Computation & Fingerprinting**
+  - Memoized `lookupCatalog(key)` keyed by `(state.data, state.dataVersion, localDataRevision, list, state.lookupCatalog)` + added O(1) `WeakMap`-indexed `exactLookupEntry` in `lib/lookup-catalog.js`
+  - Cached per-restaurant lowercase search text (`WeakMap`) in `app.js`
+  - Cached `restaurantFilterFingerprint` by revision, skipped `restaurantDetailFingerprint` when `!detailVisible` on phones, flattened `restaurantRowFingerprint` & `rowFingerprint` (removed 4× `JSON.stringify`/row)
+  - Deduplicated `JSON.stringify(state.data)` in `loadRemoteData()` + passed pre-serialized JSON to `saveLocalData()`
+  - Replaced boxed array with reusable `Int32Array` + `.charCodeAt()` + exact length-bound early exit & single-pass normalization in `lib/foodlog-core.js`
 - [ ] **Wave 2 — Rendering, Style Containment & Forced-Layout Elimination**
   - Add safe CSS containment (`contain: layout style`) preserving `NAV-07` mobile WebKit visibility & `NAV-03` parallax
   - Reduce `.mobile-detail-view` style invalidation blast radius and batch forced-layout reads/writes in detail open & tab switches
@@ -99,6 +99,16 @@
 | 80 ms RTT Warm SW FCP | 208 ms | **132 ms** | **-36.5%** (-76 ms) |
 | 80 ms RTT Warm SW Wall | 1,217 ms | **705 ms** | **-42.1%** (-512 ms) |
 | Verification | `cloudflare:check` 212/212 + Playwright (`startup-stability`, `render-performance`, `auth-access`) 35/35 passed (1 platform skip) | | |
+
+### Wave 3 — JS Computation, Lookup Indexing & Fingerprinting
+| Metric | Before Wave 3 | After Wave 3 | Delta |
+|---|---:|---:|---:|
+| Search + lookup scan (50 / 500 / 2,500 places, Node p50) | 0.132 / 1.333 / 6.608 ms | **0.059 / 0.607 / 2.997 ms** | **-55.3% / -54.5% / -54.6% (2.2×)** |
+| `findSimilarRestaurants` (50 / 500 / 2,500 places, Node p50) | 0.280 / 2.939 / 14.434 ms | **0.130 / 1.492 / 7.711 ms** | **-53.6% / -49.2% / -46.6% (2.0×)** |
+| `restaurantRowFingerprint` (50 / 500 / 2,500 rows, Node p50) | 0.040 / 0.367 / 1.785 ms | **0.030 / 0.309 / 1.474 ms** | **-25.0% / -15.8% / -17.4%** |
+| Mobile 4× CPU Narrow search (500 places, Script / Wall) | 38.6 / 322.1 ms | **32.9 / 300.8 ms** | **-14.8% script / -21.3 ms wall** |
+| Mobile 4× CPU Widen search (500 places, Script) | 65.4 ms | **58.2 ms** | **-11.0% script** |
+| Mobile 4× CPU Open Detail (500 places, Script) | 32.8 ms | **28.3 ms** | **-13.7% script** |
 
 ---
 

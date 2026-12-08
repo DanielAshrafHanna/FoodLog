@@ -977,9 +977,16 @@ function loadLocalData() {
   }
 }
 
-function saveLocalData() {
+let localDataRevision = 0;
+const lookupCatalogCache = new Map();
+const searchTextCache = new WeakMap();
+let cachedFilterFingerprint = { data: null, dataVersion: -1, localRev: -1, value: "" };
+
+function saveLocalData(serializedData = null) {
+  localDataRevision += 1;
   const key = canUseSupabase ? CLOUD_CACHE_KEY : STORAGE_KEY;
-  const result = safeStorageWrite(localStorage, key, JSON.stringify(state.data));
+  const payload = typeof serializedData === "string" ? serializedData : JSON.stringify(state.data);
+  const result = safeStorageWrite(localStorage, key, payload);
   if (!result.ok) {
     console.warn("FoodLog could not update its display cache", result.error);
     state.cacheError = "This device could not update its local display cache. Cloud saves are still kept.";
@@ -1130,7 +1137,28 @@ function readLookupCatalogCache() {
 }
 
 function lookupCatalog(key) {
-  return buildLookupCatalog(key, [...lookupListFor(key), ...uniqueValues(key)], state.lookupCatalog);
+  const list = lookupListFor(key);
+  const cached = lookupCatalogCache.get(key);
+  if (
+    cached &&
+    cached.data === state.data &&
+    cached.dataVersion === state.dataVersion &&
+    cached.localRev === localDataRevision &&
+    cached.list === list &&
+    cached.remote === state.lookupCatalog
+  ) {
+    return cached.catalog;
+  }
+  const catalog = buildLookupCatalog(key, [...list, ...uniqueValues(key)], state.lookupCatalog);
+  lookupCatalogCache.set(key, {
+    data: state.data,
+    dataVersion: state.dataVersion,
+    localRev: localDataRevision,
+    list,
+    remote: state.lookupCatalog,
+    catalog
+  });
+  return catalog;
 }
 
 function canonicalizeRestaurantLookups(restaurant) {
@@ -2511,6 +2539,7 @@ async function saveWantToGoRemote(restaurantId, want) {
 }
 
 function applyWantToGoLocal(restaurant, want) {
+  localDataRevision += 1;
   const wasSaved = Boolean(restaurant.wantToGo);
   restaurant.wantToGo = Boolean(want);
   const currentCount = Number(restaurant.wantToGoCount ?? (wasSaved ? 1 : 0));
@@ -4519,9 +4548,11 @@ async function loadRemoteData(options = {}) {
         const merged = mergePendingRestaurants(localSnapshot, parsedData);
         state.data = merged.restaurants;
       }
-      if (JSON.stringify(state.data) !== beforeData) {
+      const afterData = JSON.stringify(state.data);
+      const dataChanged = afterData !== beforeData;
+      if (dataChanged) {
         state.dataVersion += 1;
-        saveLocalData();
+        saveLocalData(afterData);
       }
 
       const urlPlace = readPlaceFromUrl();
@@ -4545,7 +4576,7 @@ async function loadRemoteData(options = {}) {
       state.remoteReady = true;
       state.syncError = null;
       state.lastSyncedAt = Date.now();
-      if (reason === "realtime" && JSON.stringify(state.data) !== beforeData) showToast("Log updated");
+      if (reason === "realtime" && dataChanged) showToast("Log updated");
       render();
       restoreListAnchor(listAnchor);
       void refreshDishLikes(data, loadGeneration, sessionId);
@@ -4844,8 +4875,18 @@ async function saveRestaurantPhotosRemote(restaurant, files) {
   return queueSavedPhotosInBackground(queue, restaurant);
 }
 
-function restaurantMatchesSearch(restaurant, query) {
-  if (!query) return true;
+function restaurantSearchText(restaurant) {
+  const dishesLen = Array.isArray(restaurant.dishes) ? restaurant.dishes.length : 0;
+  const cached = searchTextCache.get(restaurant);
+  if (
+    cached &&
+    cached.dataVersion === state.dataVersion &&
+    cached.localRev === localDataRevision &&
+    cached.updatedAt === restaurant.updatedAt &&
+    cached.dishesLen === dishesLen
+  ) {
+    return cached.text;
+  }
   const dishes = activeRecords(Array.isArray(restaurant.dishes) ? restaurant.dishes : []);
   const dishText = dishes
     .map(
@@ -4863,9 +4904,21 @@ function restaurantMatchesSearch(restaurant, query) {
   const fastFoodText = restaurantIsFastFood(restaurant) ? "fast food fastfood" : "";
   const playlistsValue = (restaurant.playlists ?? []).filter(Boolean);
   const locations = restaurantLocations(restaurant);
-  const searchText =
+  const text =
     `${restaurant.name} ${locations.map(entry => entry.location).join(" ")} ${restaurant.cuisine} ${playlistsValue.join(" ")} ${restaurant.notes} ${visitedText} ${orderedText} ${channelText} ${fastFoodText} ${dishText}`.toLowerCase();
-  return searchText.includes(query);
+  searchTextCache.set(restaurant, {
+    dataVersion: state.dataVersion,
+    localRev: localDataRevision,
+    updatedAt: restaurant.updatedAt,
+    dishesLen,
+    text
+  });
+  return text;
+}
+
+function restaurantMatchesSearch(restaurant, query) {
+  if (!query) return true;
+  return restaurantSearchText(restaurant).includes(query);
 }
 
 function crossSectionSearchMatches() {
@@ -6702,8 +6755,9 @@ function restaurantRowInnerHtml(restaurant) {
 function rowFingerprint(restaurant) {
   const media = restaurantPrimaryMedia(restaurant);
   const highlight = restaurantIsOrderIn(restaurant) ? highlightedOrderDish(restaurant) : null;
+  const matched = matchingDishes(restaurant);
   return paintFingerprint([
-    JSON.stringify(matchingDishes(restaurant).map(dish => dish.name)),
+    matched.length ? matched.map(dish => dish.name).join("\u001e") : "",
     state.canEdit || !canUseSupabase,
     isWantToGoVisible(),
     restaurantRowFingerprint(restaurant, {
@@ -7962,7 +8016,23 @@ function render() {
     });
   }
   const selected = currentRestaurant();
+  const showPlaces = narrowLayout || state.section === "order_in" || state.activeSurface === "places";
+  const showMap = !narrowLayout && state.section === "dine_in" && state.activeSurface === "map";
+  const focusedMobileDetail = showPlaces && state.mobileDetailOpen && narrowLayout;
+  const detailVisible = showPlaces && (!narrowLayout || focusedMobileDetail);
   const rowFingerprints = new Map(restaurants.map(restaurant => [restaurant.id, rowFingerprint(restaurant)]));
+  if (
+    cachedFilterFingerprint.data !== state.data ||
+    cachedFilterFingerprint.dataVersion !== state.dataVersion ||
+    cachedFilterFingerprint.localRev !== localDataRevision
+  ) {
+    cachedFilterFingerprint = {
+      data: state.data,
+      dataVersion: state.dataVersion,
+      localRev: localDataRevision,
+      value: restaurantFilterFingerprint(state.data)
+    };
+  }
   const fingerprints = {
     browseQuery,
     filters: paintFingerprint([
@@ -7985,7 +8055,7 @@ function render() {
       state.lookupCuisines.length,
       state.lookupPlaylists,
       state.dataVersion,
-      restaurantFilterFingerprint(state.data)
+      cachedFilterFingerprint.value
     ]),
     auth: paintFingerprint([
       state.section,
@@ -8019,17 +8089,19 @@ function render() {
       ...rowFingerprints.values()
     ]),
     selection: state.selectedId,
-    detail: paintFingerprint([
-      restaurantDetailFingerprint(selected),
-      narrowLayout,
-      isWantToGo(selected),
-      state.submitting.size,
-      JSON.stringify((selected?.dishes ?? []).map(dish => [dish.id, dishLikeErrors.get(dish.id) ?? ''])),
-      state.canEdit,
-      state.session?.user?.id ?? "",
-      state.loading,
-      waitingForPlace
-    ])
+    detail: detailVisible
+      ? paintFingerprint([
+          restaurantDetailFingerprint(selected),
+          narrowLayout,
+          isWantToGo(selected),
+          state.submitting.size,
+          (selected?.dishes ?? []).map(dish => `${dish.id}\u001e${dishLikeErrors.get(dish.id) ?? ''}`).join("\u001d"),
+          state.canEdit,
+          state.session?.user?.id ?? "",
+          state.loading,
+          waitingForPlace
+        ])
+      : lastPaintFingerprint.detail
   };
 
   const filtersChanged = fingerprints.filters !== lastPaintFingerprint.filters;
@@ -8041,9 +8113,6 @@ function render() {
   if (fingerprints.auth !== lastPaintFingerprint.auth) renderAuth();
   // Map is a desktop workspace. Keep its saved preference, but always provide
   // the usable restaurant list on phones where the List/Map switch is absent.
-  const showPlaces = narrowLayout || state.section === "order_in" || state.activeSurface === "places";
-  const showMap = !narrowLayout && state.section === "dine_in" && state.activeSurface === "map";
-  const focusedMobileDetail = showPlaces && state.mobileDetailOpen && narrowLayout;
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
   const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
@@ -8070,7 +8139,6 @@ function render() {
     } else if (fingerprints.selection !== lastPaintFingerprint.selection) {
       updateListSelection();
     }
-    const detailVisible = !narrowLayout || focusedMobileDetail;
     if (detailVisible && fingerprints.detail !== lastPaintFingerprint.detail) {
       const interacting = detailSwipeGesture || detailCarouselTouchActive || isDetailSwipeSettling();
       if (interacting && els.detailPanel.dataset.restaurantId === selected?.id) pendingDetailRender = true;

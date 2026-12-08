@@ -53,4 +53,11 @@ describe('canonical lookup identity', () => {
     expect(result.changes).toEqual([{ index: 0, kind: 'location', from: ' MAADI ', to: 'Maadi' }]);
     expect(incoming[0].location).toBe(' MAADI ');
   });
+  it('returns identical matches from indexed buildLookupCatalog arrays and plain array catalogs', () => {
+    const built = buildLookupCatalog('location', ['New Cairo', 'Maadi', 'Zamalek']);
+    const plainCopy = built.map(entry => ({ ...entry, aliases: [...entry.aliases] }));
+    for (const probe of ['tagamo3', 'المعادي', 'Zamalek', 'nonexistent', '']) {
+      expect(exactLookupEntry(probe, built)?.name ?? null).toBe(exactLookupEntry(probe, plainCopy)?.name ?? null);
+    }
+  });
 });
