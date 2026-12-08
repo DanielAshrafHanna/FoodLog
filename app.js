@@ -9112,8 +9112,19 @@ function openRestaurantModal(id = null, options = {}) {
   });
 }
 
-function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } = {}) {
-  if (!els.restaurantModal.open) return;
+function finishRestaurantAddEntrance() {
+  if (els.restaurantModal.dataset.addMotion === "from-button") {
+    els.restaurantModal.dataset.addMotion = "ready";
+  }
+}
+
+function closeRestaurantModal({ clearDraft = false, returnToAddButton = false, swipeOffset = 0 } = {}) {
+  if (!els.restaurantModal.open) return false;
+  const visibleViewport = window.visualViewport;
+  const viewportIsReduced = visibleViewport && Math.ceil(visibleViewport.height) < window.innerHeight;
+  const returningToAddButton = returnToAddButton && els.restaurantModal.dataset.addMotion
+    && phoneChoiceLayout.matches && !viewportIsReduced && !prefersReducedMotion();
+  if (swipeOffset && !returningToAddButton) return false;
   captureChoiceSheet.close();
   if (!clearDraft && !state.editingRestaurantId) {
     saveRestaurantDraft();
@@ -9125,9 +9136,8 @@ function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } 
   cancelMapsResolution();
   dirtyForms.delete(els.restaurantForm);
   state.editingRestaurantId = null;
-  const visibleViewport = window.visualViewport;
-  const viewportIsReduced = visibleViewport && Math.ceil(visibleViewport.height) < window.innerHeight;
-  if (returnToAddButton && !viewportIsReduced && els.restaurantModal.dataset.addMotion === "from-button") {
+  if (returningToAddButton) {
+    if (swipeOffset) els.restaurantModal.style.setProperty("--add-sheet-release-offset", `${swipeOffset}px`);
     els.restaurantModal.dataset.addMotion = "to-button";
   }
   els.restaurantModal.close();
@@ -9135,6 +9145,7 @@ function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } 
     delete els.restaurantModal.dataset.addMotion;
     els.restaurantModal.style.removeProperty("--add-button-transform");
     els.restaurantModal.style.removeProperty("--add-button-inset");
+    els.restaurantModal.style.removeProperty("--add-sheet-release-offset");
     els.restaurantForm.reset();
     els.restaurantDuplicateWarning.hidden = true;
     els.restaurantDuplicateList.replaceChildren();
@@ -9145,6 +9156,7 @@ function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } 
     resetOrderChannels();
     setFormPending(els.restaurantForm, false, "");
   });
+  return true;
 }
 
 async function saveRestaurant(event) {
@@ -11540,6 +11552,10 @@ document.querySelector("#createPhotoThumbsButton")?.addEventListener("click", ()
 document.querySelector("#closeRestaurantModal").addEventListener("click", (event) => {
   closeRestaurantModal({ returnToAddButton: event.detail > 0 });
 });
+els.restaurantModal.addEventListener("pointerdown", finishRestaurantAddEntrance);
+els.restaurantModal.addEventListener("animationend", (event) => {
+  if (event.target === els.restaurantModal && event.animationName === "restaurant-add-surface-in") finishRestaurantAddEntrance();
+});
 document.querySelector("#deleteRestaurantButton").addEventListener("click", deleteRestaurant);
 // Theme choices stay open so the change is visible, like a segmented control.
 els.accountMenu?.addEventListener("click", (event) => {
@@ -12285,6 +12301,10 @@ bindSheetSwipe(els.restaurantModal, {
   surfaceSelector: ".capture-card",
   scrollSelector: "#restaurantEditorBody",
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("restaurant"),
+  onDismissRelease: (offset, height) => offset < height
+    && document.documentElement.dataset.overlayLifecycle === "true"
+    && CSS.supports("overlay", "auto") && CSS.supports("transition-behavior", "allow-discrete")
+    && closeRestaurantModal({ returnToAddButton: true, swipeOffset: offset }),
   onDismiss: () => closeRestaurantModal()
 });
 bindSheetSwipe(els.dishModal, {

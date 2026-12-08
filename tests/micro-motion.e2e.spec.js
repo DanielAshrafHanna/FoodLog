@@ -63,7 +63,7 @@ async function seed(page) {
 }
 
 test.describe("App-wide tactile micro-motion", () => {
-  test("phone Add springs from the button and releases taps and drafts on close", async ({ page }) => {
+  test("phone Add springs from the button and releases taps and drafts on close", async ({ page, context, browserName, isMobile }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page);
     const add = page.locator("#dockAddButton");
@@ -71,6 +71,9 @@ test.describe("App-wide tactile micro-motion", () => {
     const name = page.locator("#nameInput");
     const addBox = await add.boundingBox();
     const addCenter = { x: addBox.x + addBox.width / 2, y: addBox.y + addBox.height / 2 };
+    const tapAdd = () => isMobile
+      ? page.touchscreen.tap(addCenter.x, addCenter.y)
+      : page.mouse.click(addCenter.x, addCenter.y);
     await dialog.evaluate((sheet, { x, y }) => {
       window.addSheetTransitions = [];
       sheet.addEventListener("animationstart", event => {
@@ -82,6 +85,7 @@ test.describe("App-wide tactile micro-motion", () => {
         window.addSheetTransitions.push({
           open: sheet.open,
           addIsTappable: Boolean(document.elementFromPoint(x, y)?.closest("#dockAddButton")),
+          backdropOpacity: Number(getComputedStyle(sheet, "::backdrop").opacity),
           closeHeight: close.getBoundingClientRect().height,
           duration: animation?.effect.getTiming().duration,
           transforms: animation?.effect.getKeyframes().map(frame => frame.transform),
@@ -90,7 +94,7 @@ test.describe("App-wide tactile micro-motion", () => {
       });
     }, addCenter);
 
-    await add.click();
+    await tapAdd();
     await expect(dialog).toHaveAttribute("open", "");
     await expect(name).not.toBeFocused();
     const transitions = () => page.evaluate(() => window.addSheetTransitions);
@@ -114,21 +118,52 @@ test.describe("App-wide tactile micro-motion", () => {
       expect(closing.duration).toBe(220);
       expect(closing.transforms.at(-1)).toBe(opening.transforms[0]);
     }
-    await page.mouse.click(addCenter.x, addCenter.y);
+    await tapAdd();
     await expect(name).toHaveValue("Draft from Add motion");
 
     await dialog.evaluate(sheet => Promise.allSettled(sheet.getAnimations({ subtree: true }).map(animation => animation.finished)));
-    await dialog.locator(".sheet-handle").evaluate(handle => {
-      const rect = handle.getBoundingClientRect();
-      for (const [type, distance] of [["pointerdown", 0], ["pointermove", 160], ["pointerup", 160]]) {
-        handle.dispatchEvent(new PointerEvent(type, {
-          bubbles: true, button: 0, pointerId: 21, pointerType: "touch", isPrimary: true,
-          clientX: rect.left + rect.width / 2, clientY: rect.top + distance
-        }));
+    const handle = dialog.locator(".sheet-handle");
+    const releaseDistance = 160;
+    if (browserName === "chromium" && isMobile) {
+      const { x, y, width, height } = await handle.boundingBox();
+      const touch = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+      const session = await context.newCDPSession(page);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
+      for (let distance = 20; distance <= releaseDistance; distance += 20) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove", touchPoints: [{ ...touch, y: touch.y + distance }]
+        });
       }
-    });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await session.detach();
+    } else {
+      await handle.evaluate((handle, releaseDistance) => {
+        const rect = handle.getBoundingClientRect();
+        for (const [type, distance] of [["pointerdown", 0], ["pointermove", releaseDistance], ["pointerup", releaseDistance]]) {
+          handle.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, button: 0, pointerId: 21, pointerType: "touch", isPrimary: true,
+            clientX: rect.left + rect.width / 2, clientY: rect.top + distance
+          }));
+        }
+      }, releaseDistance);
+    }
     await expect(dialog).not.toHaveAttribute("open");
-    expect((await transitions()).filter(entry => !entry.open)).toHaveLength(supportsReturn ? 1 : 0);
+    const returns = async () => (await transitions()).filter(entry => !entry.open);
+    await expect.poll(returns).toHaveLength(supportsReturn ? 2 : 0);
+    if (supportsReturn) {
+      const swipeClose = (await returns()).at(-1);
+      const start = await page.evaluate(transform => {
+        const matrix = new DOMMatrixReadOnly(transform);
+        return [matrix.a, matrix.d, matrix.e, matrix.f];
+      }, swipeClose.transforms[0]);
+      expect(start).toEqual([1, 1, 0, releaseDistance]);
+      expect(swipeClose.transforms.at(-1)).toBe(opening.transforms[0]);
+      expect(swipeClose.addIsTappable).toBe(true);
+      if (isMobile) expect(swipeClose.backdropOpacity).toBeGreaterThan(0);
+    }
+    await tapAdd();
+    await expect(name).toHaveValue("Draft from Add motion");
+    await page.keyboard.press("Escape");
 
     await add.focus();
     await page.keyboard.press("Enter");
@@ -140,6 +175,26 @@ test.describe("App-wide tactile micro-motion", () => {
     await add.click();
     await expect(dialog).toHaveAttribute("open", "");
     await expect(dialog).not.toHaveAttribute("data-add-motion");
+  });
+
+  test("switching sections after typing gives pill feedback without a tap highlight or entrance replay", async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+    await page.locator("#dockAddButton").click();
+    const dialog = page.locator("#restaurantModal");
+    await dialog.evaluate(sheet => Promise.allSettled(sheet.getAnimations({ subtree: true }).map(animation => animation.finished)));
+    const name = page.locator("#nameInput");
+    await name.pressSequentially("Fixture draft");
+    const choices = page.locator(".section-choice-options");
+    const orderIn = choices.locator("label").filter({ hasText: "Order in" });
+    if (isMobile) await orderIn.tap();
+    else await orderIn.click();
+    await expect(orderIn.locator("input")).toBeChecked();
+    await expect(name).toHaveValue("Fixture draft");
+    expect(await dialog.evaluate(sheet => new Promise(resolve => requestAnimationFrame(() => {
+      resolve(sheet.getAnimations({ subtree: true }).some(animation => animation.animationName === "restaurant-add-grow"));
+    })))).toBe(false);
+    expect(await orderIn.locator("input").evaluate(input => getComputedStyle(input).webkitTapHighlightColor)).toBe("rgba(0, 0, 0, 0)");
   });
 
   test("mobile bookmark pops card icon + dock count, toast swipes away, and #detailFab morphs cleanly across tabs", async ({ page }) => {
