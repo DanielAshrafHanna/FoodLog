@@ -2,6 +2,29 @@ import { test, expect } from '@playwright/test';
 import { boot, openA } from './fixtures/navigation.js';
 
 // Disposable local/cloud mocks only. No production reads or writes.
+test('search keeps unchanged visit status controls intact', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    window.__visitMutations = 0;
+    const observer = new MutationObserver(records => {
+      window.__visitMutations += records.length;
+    });
+    for (const button of document.querySelectorAll('#visitFilter [data-visit]')) {
+      observer.observe(button, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributeFilter: ['aria-pressed']
+      });
+    }
+  });
+
+  await page.locator('#searchInput').fill('Dish A');
+  await expect(page.locator('#restaurantList .restaurant-row[data-id]')).toHaveCount(1);
+  await expect(page.locator('#visitFilter [data-visit="all"] .visit-chip-count')).toHaveText('2');
+  expect(await page.evaluate(() => window.__visitMutations)).toBe(0);
+});
+
 test('restoring many carousels batches geometry before pagination writes', async ({ page, context }) => {
   await boot(page);
   const cdp = await context.newCDPSession(page);

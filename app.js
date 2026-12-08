@@ -2263,8 +2263,8 @@ function currentRestaurant() {
   return restaurantById(state.selectedId) ?? sectionPlaces[0] ?? null;
 }
 
-function isDetailSelectionPinned() {
-  return state.mobileDetailOpen || (window.innerWidth > 980 && !browseSelectionChanged
+function isDetailSelectionPinned(narrowLayout = window.innerWidth <= 980) {
+  return state.mobileDetailOpen || (!narrowLayout && !browseSelectionChanged
     && (lastPaintFingerprint.browseQuery !== undefined || readPlaceFromUrl() === state.selectedId));
 }
 
@@ -5450,7 +5450,8 @@ function renderPlaylistFilter(matchingCount) {
       button.disabled = false;
       button.removeAttribute('aria-busy');
       button.classList.toggle('active', state.playlistFilter === chip.value);
-      button.setAttribute('aria-pressed', String(state.playlistFilter === chip.value));
+      const pressed = String(state.playlistFilter === chip.value);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
       const label = button.querySelector('.playlist-chip-label');
       const count = button.querySelector('.playlist-chip-count');
       if (label.textContent !== chip.label) label.textContent = chip.label;
@@ -5531,9 +5532,14 @@ function renderVisitFilter() {
     const option = options.find((item) => item.value === button.dataset.visit);
     const isActive = selected === button.dataset.visit;
     button.classList.toggle("active", isActive);
-    button.setAttribute("aria-pressed", String(isActive));
+    const pressed = String(isActive);
+    if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     if (option) {
-      button.innerHTML = `<span class="visit-chip-label">${option.label}</span><span class="visit-chip-count">${state.loading ? '–' : option.count}</span>`;
+      const label = button.querySelector(".visit-chip-label");
+      const count = button.querySelector(".visit-chip-count");
+      const countLabel = state.loading ? "–" : String(option.count);
+      if (label.textContent !== option.label) label.textContent = option.label;
+      if (count.textContent !== countLabel) count.textContent = countLabel;
     }
   });
   renderWantToGoFilter();
@@ -5564,17 +5570,25 @@ function renderWantToGoFilter() {
   if (els.mobileDockFeedButton) {
     const feedActive = !isActive;
     els.mobileDockFeedButton.classList.toggle("active", feedActive);
-    els.mobileDockFeedButton.setAttribute("aria-pressed", String(feedActive));
+    const pressed = String(feedActive);
+    if (els.mobileDockFeedButton.getAttribute("aria-pressed") !== pressed) {
+      els.mobileDockFeedButton.setAttribute("aria-pressed", pressed);
+    }
   }
   if (els.mobileDockSavedButton) {
-    els.mobileDockSavedButton.disabled = pending;
+    if (els.mobileDockSavedButton.disabled !== pending) els.mobileDockSavedButton.disabled = pending;
     els.mobileDockSavedButton.setAttribute('aria-busy', String(pending));
     els.mobileDockSavedButton.classList.toggle("active", isActive);
-    els.mobileDockSavedButton.setAttribute("aria-pressed", String(isActive));
+    const pressed = String(isActive);
+    if (els.mobileDockSavedButton.getAttribute("aria-pressed") !== pressed) {
+      els.mobileDockSavedButton.setAttribute("aria-pressed", pressed);
+    }
   }
   if (els.mobileDockSavedCount) {
-    els.mobileDockSavedCount.textContent = String(count);
-    els.mobileDockSavedCount.hidden = count === 0;
+    const countLabel = String(count);
+    if (els.mobileDockSavedCount.textContent !== countLabel) els.mobileDockSavedCount.textContent = countLabel;
+    const empty = count === 0;
+    if (els.mobileDockSavedCount.hidden !== empty) els.mobileDockSavedCount.hidden = empty;
   }
 }
 
@@ -6521,8 +6535,8 @@ function renderAuth() {
   }
 }
 
-function renderList(restaurants, rowFingerprints) {
-  if (window.innerWidth > 980 && state.panelView === "map") {
+function renderList(restaurants, rowFingerprints, narrowLayout) {
+  if (!narrowLayout && state.panelView === "map") {
     void renderMapView();
     return;
   }
@@ -7924,6 +7938,9 @@ function setActiveSurface(surface) {
 }
 
 function render() {
+  // Reuse the viewport width so the detail check cannot force layout after the list changes.
+  const viewportWidth = window.innerWidth;
+  const narrowLayout = viewportWidth <= 980;
   const previousSelection = state.selectedId;
   // Canonicalize aliases before filtering, without rebuilding controls on every paint.
   for (const [select, key] of [[els.locationFilter, 'location'], [els.cuisineFilter, 'cuisine']]) {
@@ -7954,7 +7971,7 @@ function render() {
   if (!waitingForPlace) {
     state.selectedId = resolveBrowseSelection({
       selectedId: state.selectedId, visible: restaurants, all: sectionRestaurants,
-      preserveSelected: isDetailSelectionPinned(),
+      preserveSelected: isDetailSelectionPinned(narrowLayout),
       emptyPlaylist: isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0
     });
   }
@@ -8000,7 +8017,7 @@ function render() {
       state.lastSyncedAt,
       state.refreshing
     ]),
-    surface: paintFingerprint([state.section, state.activeSurface, state.panelView, window.innerWidth]),
+    surface: paintFingerprint([state.section, state.activeSurface, state.panelView, viewportWidth]),
     list: paintFingerprint([
       state.section,
       els.searchInput.value,
@@ -8018,7 +8035,7 @@ function render() {
     selection: state.selectedId,
     detail: paintFingerprint([
       restaurantDetailFingerprint(selected),
-      window.innerWidth <= 980,
+      narrowLayout,
       isWantToGo(selected),
       state.submitting.size,
       JSON.stringify((selected?.dishes ?? []).map(dish => [dish.id, dishLikeErrors.get(dish.id) ?? ''])),
@@ -8038,18 +8055,18 @@ function render() {
   if (fingerprints.auth !== lastPaintFingerprint.auth) renderAuth();
   // Map is a desktop workspace. Keep its saved preference, but always provide
   // the usable restaurant list on phones where the List/Map switch is absent.
-  const showPlaces = window.innerWidth <= 980 || state.section === "order_in" || state.activeSurface === "places";
-  const showMap = window.innerWidth > 980 && state.section === "dine_in" && state.activeSurface === "map";
-  const focusedMobileDetail = showPlaces && state.mobileDetailOpen && window.innerWidth <= 980;
+  const showPlaces = narrowLayout || state.section === "order_in" || state.activeSurface === "places";
+  const showMap = !narrowLayout && state.section === "dine_in" && state.activeSurface === "map";
+  const focusedMobileDetail = showPlaces && state.mobileDetailOpen && narrowLayout;
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
-  const mobileCreateAvailable = window.innerWidth <= 980 && (state.canEdit || !canUseSupabase || isAccessPending());
-  const mobileDockAvailable = window.innerWidth <= 980 && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
+  const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
+  const mobileDockAvailable = narrowLayout && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
   if (els.dockAddButton) els.dockAddButton.hidden = focusedMobileDetail || !mobileCreateAvailable;
   if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = focusedMobileDetail || !mobileDockAvailable;
   // Hiding the dock during detail must not shorten the document behind it.
   document.body.classList.toggle("has-mobile-create", mobileDockAvailable);
-  updateDetailFab();
+  updateDetailFab(narrowLayout);
   setMobileDetailUnderlay(focusedMobileDetail);
   if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
   const showHero = showPlaces && !focusedMobileDetail && !state.loading && (!canUseSupabase || state.remoteReady) && activeRecords(state.data).length === 0;
@@ -8063,11 +8080,11 @@ function render() {
   let detailPainted = false;
   if (showPlaces) {
     if (fingerprints.list !== lastPaintFingerprint.list || fingerprints.surface !== lastPaintFingerprint.surface) {
-      renderList(restaurants, rowFingerprints);
+      renderList(restaurants, rowFingerprints, narrowLayout);
     } else if (fingerprints.selection !== lastPaintFingerprint.selection) {
       updateListSelection();
     }
-    const detailVisible = window.innerWidth > 980 || focusedMobileDetail;
+    const detailVisible = !narrowLayout || focusedMobileDetail;
     if (detailVisible && fingerprints.detail !== lastPaintFingerprint.detail) {
       const interacting = detailSwipeGesture || detailCarouselTouchActive || isDetailSwipeSettling();
       if (interacting && els.detailPanel.dataset.restaurantId === selected?.id) pendingDetailRender = true;
@@ -12526,7 +12543,7 @@ els.mobileDockSavedButton?.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 });
 
-function updateDetailFab() {
+function updateDetailFab(isPhone = window.innerWidth <= 980) {
   const fab = els.detailFab;
   if (!fab) return;
   const icons = {
@@ -12537,7 +12554,6 @@ function updateDetailFab() {
   };
   const restaurant = currentRestaurant();
   const canContribute = state.canEdit || !canUseSupabase;
-  const isPhone = window.innerWidth <= 980;
   const section = currentDetailSection();
   const hasEmptyDishesCta = section === "dishes" && activeRecords(restaurant?.dishes ?? []).length === 0;
   const visible = Boolean(

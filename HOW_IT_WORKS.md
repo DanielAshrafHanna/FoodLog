@@ -390,7 +390,7 @@ New restaurant visit intent controls a direct optional Your rating & review sect
 
 `renderPlaylistPicker` builds stable searchable checkbox rows with selection feedback, Clear selection, and explicit Add new. `state.restaurantFormPlaylists` is the authoritative array for membership/drafts; the hidden text input remains for compatibility and is not parsed. This preserves commas inside names. Creation normalizes spacing and reuses case/Unicode-equivalent existing choices, with reserved-name and local-Trash validation. New choices save with the restaurant through the existing path; no migration or permission change. Older nested-disclosure drafts still restore. See [the audit and research](docs/RESTAURANT_FORM_UX_2026-10-04.md).
 
-Website branding: light-mode header uses `assets/danys-palate-wordmark-light.png` (source preserved separately). CSS follows the existing `.dark-theme` class; dark mode uses `assets/danys-palate-wordmark-dark-transparent.png` with a transparent exterior background and opaque white face/lettering. The light-mode asset retains its supplied background. Browser and installed-app icons keep the portrait-only mark.
+The header serves lossless WebP copies of both wordmarks, and the service worker precaches both. CSS follows the `.dark-theme` class. The dark wordmark has a transparent exterior and opaque white face and lettering. The light wordmark retains its supplied background. The PNGs remain available as source assets. Browser and installed-app icons use the portrait-only mark.
 
 ### Restaurant menu arrangement (2026-10-25 live baseline; photo-led revision local 2026-10-26)
 

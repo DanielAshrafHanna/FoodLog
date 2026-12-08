@@ -605,13 +605,14 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - `tests/navigation-stability.e2e.spec.js` checks cold shared links, a stale unrelated cache, incoming-link Back, native Back over a gallery, and dish editor ownership when browser history changes. Native Back finishes its committed close. App-initiated swipe still supports a re-grab. A fresh tap on an uncovered row waits for the committed return.
 - `tests/navigation-actions.e2e.spec.js` checks bottom-of-feed scroll and dock clearance through the entire drawer cycle. The Search shortcut returns to an interactive search field after the drawer closes. `tests/browse-controls.e2e.spec.js` checks Update order and keyboard reachability while preserving the feed’s position.
 - `tests/render-stability.e2e.spec.js` checks identity of a loaded Browse image, focused row action, existing Photos tile, active tab, and Dish Detail carousel during updates. A contributor change for the same photo ID must update the accessible name. Content removal must still remove the correct item.
+- `tests/render-performance.e2e.spec.js` checks that search updates matching rows without rewriting unchanged Visit status controls. Keep their labels and counts current when switching journal sections or when place data changes.
 - `tests/menus-and-filters.e2e.spec.js` checks viewport-aware anchored menus and keyboard search. `tests/restaurant-form.e2e.spec.js` guards the scrolled capture sheet’s closing frame and draft on reopen. Leave outgoing content present until native dialog exit has settled.
 - `tests/photo-library.e2e.spec.js` and `tests/gallery-behavior.test.js` check stable viewer geometry, review rail scrolling, explicit focus handoff, and stale asynchronous work. A pending Make it a dish transfer belongs to the editor that requested it. Cover and Trash transactions retain their originating photo and place. [Audit and evidence](docs/navigation-rendering-audit-2026-12-02.md).
 
 ### Supplied FoodLog logo (2026-10-04)
 
-- The header, browser tab, Apple icon, and PWA icons use the supplied black-and-white portrait artwork via the foodlog-portrait asset paths. Do not restore the old SVG favicon ahead of the replacement PNG links, or browsers may select the old mark.
-- Retain the original source PNG and transparent header copy; keep both themes free of recoloring, filters, and clipping. Preserve header sizing and the adjacent FoodLog wordmark.
+- The browser tab, Apple icon, and PWA icons use the portrait-only artwork. Keep the PNG favicon links ahead of the legacy icon fallback.
+- Keep both header wordmarks precached and preserve their sizing and artwork, including the dark wordmark's transparent exterior. The page serves lossless WebP copies and the original PNGs remain available as source assets.
 - Keep manifest sizes consistent with the actual PNGs, maskable artwork inside its safe circle, and every active precache file present in dist. The branding contract in tests/safety-contracts.test.js checks the active references and icon dimensions. Installed icon refresh timing is controlled by the browser/OS.
 
 ### Playlist creation and empty playlists (2026-10-04)
