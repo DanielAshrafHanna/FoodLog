@@ -127,7 +127,7 @@ test('compact playlist modals dismiss cleanly on backdrop click and Escape', asy
 
 test('filter sheet handle supports swipe-down dismissal and cancels cleanly on reversal or pointercancel', async ({ page }) => {
   await boot(page);
-  await page.locator('#filterButton').click();
+  await page.getByRole('button', { name: 'Open filters', exact: true }).click();
   const sheet = page.locator('#filterSheet');
   const handle = sheet.locator('.sheet-handle');
   await expect(sheet).toBeVisible();

@@ -20,6 +20,7 @@ async function boot(page, theme = 'light') {
   });
   await page.addInitScript(({fixture, theme}) => {
     localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     localStorage.setItem('plate-log-data-v1', JSON.stringify(fixture));
     localStorage.setItem('plate-log-theme', theme);
   }, {fixture, theme});

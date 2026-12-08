@@ -73,10 +73,11 @@ test('a dish draft and save use the place where its editor opened after browser 
   });
   await page.addInitScript(data => localStorage.setItem('plate-log-data-v1', JSON.stringify(data)), places);
   await page.goto('/');
+  await page.getByRole('button', { name: 'Split', exact: true }).click();
   await page.locator('.restaurant-row[data-id="other"]').click();
   await page.getByRole('button', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get('view') === 'map' && url.searchParams.get('place') === 'other');
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: 'Split', exact: true }).click();
   await expect(page).not.toHaveURL(/view=map/);
   await page.locator('.restaurant-row[data-id="source"]').click();
   await page.getByRole('button', { name: 'Add first dish' }).click();

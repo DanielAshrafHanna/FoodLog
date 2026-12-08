@@ -52,6 +52,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     sessionStorage.clear();
   });
   await page.reload();
@@ -145,7 +146,7 @@ test("an approved editor can refresh access without signing in again", async ({ 
 });
 
 test("preserves the places and map navigation", async ({ page }, testInfo) => {
-  await expect(page.getByRole("button", { name: "List", exact: true })).toHaveCount(testInfo.project.name === "mobile-chromium" ? 0 : 1);
+  await expect(page.getByRole("button", { name: "Split", exact: true })).toHaveCount(testInfo.project.name === "mobile-chromium" ? 0 : 1);
   await expect(page.locator(".hero-panel")).toBeHidden();
   await expect(page.getByRole("button", { name: "Pick", exact: true })).toHaveCount(0);
   if (testInfo.project.name === "mobile-chromium") {
@@ -169,7 +170,7 @@ test("restores a saved map destination with an accessible list on phones", async
   } else {
     await expect(page.locator("#mapPanel")).toBeVisible();
     await expect(page.locator("#listLayout")).toBeHidden();
-    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "Split", exact: true }).click();
   }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
 });
@@ -197,22 +198,9 @@ test("keeps planning actions out of restaurant rows and shows bookmark status", 
   await expect(page.locator("#detailPanel").getByRole("button", { name: "Playlists", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Manage playlists" })).toHaveCount(0);
   await clickDetailAction(page, "Add to Bookmarks");
-  if (testInfo.project.name === "mobile-chromium") {
-    await page.getByRole("button", { name: "Back to places" }).click();
-    await expect(firstRestaurant.locator(".card-media-bookmark.is-active")).toBeVisible();
-    await expect(firstRestaurant.locator(".want-to-go-mark")).toBeHidden();
-  } else {
-    await expect(firstRestaurant.locator(".want-to-go-mark")).toBeVisible();
-    await expect(firstRestaurant.locator('.want-to-go-mark[aria-label="Bookmarked"]')).toHaveCount(1);
-    const bookmarkTagStyle = await firstRestaurant.locator(".want-to-go-mark").evaluate((tag) => ({
-      position: getComputedStyle(tag).position,
-      shadow: getComputedStyle(tag).boxShadow,
-      width: Math.round(tag.getBoundingClientRect().width),
-      height: Math.round(tag.getBoundingClientRect().height)
-    }));
-    expect(bookmarkTagStyle).toEqual({ position: "static", shadow: "none", width: 26, height: 24 });
-    await expect(firstRestaurant.locator(".restaurant-name-line > :first-child")).toHaveClass("want-to-go-mark");
-  }
+  if (testInfo.project.name === "mobile-chromium") await page.getByRole("button", { name: "Back to places" }).click();
+  await expect(firstRestaurant.locator(".restaurant-ticket-media .card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
+  await expect(firstRestaurant.locator(".want-to-go-mark")).toBeHidden();
   await expect(firstRestaurant.locator(".meta-row").first().locator(".playlist, .price, .dishes")).toHaveCount(0);
   await page.waitForTimeout(350); // Let the interrupted drawer/back transition settle before visual capture.
   for (const theme of ["light", "dark"]) {
@@ -393,10 +381,7 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
   const row = page.locator(".restaurant-row").filter({ hasText: "Quick Capture Cafe" });
   await expect(row.getByText("Needs details")).toBeVisible();
   await expect(row.getByText("Not visited", { exact: true })).toBeVisible();
-  const bookmarkIndicator = testInfo.project.name.includes("mobile")
-    ? row.locator(".card-media-bookmark.is-active")
-    : row.locator(".want-to-go-mark");
-  await expect(bookmarkIndicator).toBeVisible();
+  await expect(row.locator(".card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("uses visited intent, quiet Maps URL capture, and accessible half-star controls", async ({ page }) => {
@@ -568,7 +553,7 @@ test("turns an empty dish section into a clear first-dish action", async ({ page
   await page.reload();
   await page.locator(".restaurant-row").click();
 
-  await expect(page.locator(".detail-empty-card")).toContainText("Start with the name");
+  await expect(page.locator(".detail-empty-card")).toContainText("No dishes logged yet");
   const firstDish = page.locator(".detail-empty-card").getByRole("button", { name: "Add first dish", exact: true });
   await expect(firstDish).toBeVisible();
   await firstDish.click();
@@ -895,18 +880,22 @@ test("keeps the desktop restaurant detail aligned beside the list", async ({ pag
   test.skip(testInfo.project.name !== "desktop-chromium", "Desktop split-view contract.");
 
   const layout = await page.evaluate(() => {
-    const list = document.querySelector(".restaurant-list")?.getBoundingClientRect();
+    const list = document.querySelector(".list-panel")?.getBoundingClientRect();
+    const filters = document.querySelector(".list-header")?.getBoundingClientRect();
     const detail = document.querySelector("#detailPanel")?.getBoundingClientRect();
     return {
       listTop: list?.top,
       listRight: list?.right,
+      filtersTop: filters?.top,
+      filtersBottom: filters?.bottom,
       detailTop: detail?.top,
       detailLeft: detail?.left
     };
   });
 
-  expect(Math.abs(layout.listTop - layout.detailTop)).toBeLessThanOrEqual(1);
-  expect(layout.detailLeft).toBeGreaterThan(layout.listRight);
+  expect(layout.listTop).toBeGreaterThanOrEqual(layout.filtersBottom - 1);
+  expect(layout.detailTop).toBeLessThanOrEqual(layout.filtersTop + 1);
+  expect(layout.detailLeft).toBeGreaterThanOrEqual(layout.listRight - 1);
   await expect(page.locator("#detailPanel .detail-hero")).toBeVisible();
 });
 
@@ -950,7 +939,7 @@ test("navigation and theme changes leave restaurant records unchanged", async ({
   if (testInfo.project.name === "mobile-chromium") {
     await page.getByRole("button", { name: "Back to places", exact: true }).click();
   } else {
-    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "Split", exact: true }).click();
   }
   const after = await page.evaluate(() => localStorage.getItem("plate-log-data-v1"));
   expect(after).toBe(before);
@@ -1192,11 +1181,7 @@ test("filters personal Bookmarks", async ({ page }, testInfo) => {
   await clickDetailAction(page, "Add to Bookmarks");
   const back = page.getByRole("button", { name: "Back to places" });
   if (await back.isVisible()) await back.click();
-  if (isMobile) {
-    await expect(silkroad.locator(".card-media-bookmark.is-active")).toBeVisible();
-  } else {
-    await expect(silkroad.locator(".want-to-go-mark")).toBeVisible();
-  }
+  await expect(silkroad.locator(".card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
 
   await wantGoChip.click();
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
@@ -1240,7 +1225,7 @@ test("has no critical automated accessibility violations on the places surface",
 test("keeps Settings reachable and touch controls large enough on mobile", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "Mobile navigation contract.");
   const addPlace = page.getByRole("button", { name: "Add restaurant" });
-  const places = page.getByRole("button", { name: "List", exact: true });
+  const places = page.getByRole("button", { name: "Split", exact: true });
   await expect(addPlace).toBeVisible();
   await expect(addPlace).toContainText("Add");
   await expect(page.getByRole("button", { name: "Map", exact: true })).toHaveCount(0);

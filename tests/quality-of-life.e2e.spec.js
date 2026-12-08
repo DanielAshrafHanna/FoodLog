@@ -10,7 +10,7 @@ const fixture = [{ id: 'ux-place', name: 'Fixture Kitchen', location: 'Maadi', c
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(data => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('plate-log-data-v1', JSON.stringify(data)); }, fixture);
+  await page.evaluate(data => { localStorage.clear(); localStorage.setItem("plate-log-desktop-layout-v1", "split"); sessionStorage.clear(); localStorage.setItem('plate-log-data-v1', JSON.stringify(data)); }, fixture);
   await page.reload();
 });
 async function detail(page) { await page.getByRole('button', { name: 'Fixture Kitchen, Visited', exact: true }).click(); }

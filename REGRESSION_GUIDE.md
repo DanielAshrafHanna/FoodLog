@@ -593,7 +593,13 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Export retains likes; cloud import retains them as earlier names without fabricating account reactions.
 - SQL verification: run `supabase/tests/dish_likes_local.sql` only against a dedicated empty local database. It rolls back all DDL and fixtures. Never run it on production.
 
-### List / Map and mobile restaurant creation
+### Desktop Grid, Split, and Map
+
+- Open a fresh desktop session at 1024px, 1366px and 1600px. Grid is the default, uses two, three and four columns respectively, and reserves the same 16:10 slot for photo and imageless cards. The first visible photo remains eager.
+- Open a Grid card partway down the list. Keyboard focus enters the drawer. Close, Escape, the backdrop and browser Back each close it, restore card focus and preserve the grid scroll. Forward restores the same place. A shared place link closes to Grid without leaving FoodLog.
+- Select Split and reload. Verify its saved preference, the 168px thumbnails and independent list and detail scrolling. The desktop Filters button still opens all advanced filters. Verify Map navigation separately. [Browser checks](tests/desktop-browse.e2e.spec.js).
+
+### Desktop Browse and mobile restaurant creation
 
 - Rendering stability: run `tests/navigation-stability.test.js` and `tests/navigation-stability.e2e.spec.js`. Rapid browser Back→Forward must retain the Forward screen/URL and permit another Back. Browser Back→another restaurant→return must retain final detail scroll/photo position.
 - Mocked realtime changes must keep the open place when it drops out of filters, preserve first-review section order and a visible dish when review text above it grows, and defer selected detail repaint until a photo gesture ends. Removing the open place must return phones to Places. Desktop explicit browse changes still select matching detail and update the URL.
@@ -603,7 +609,7 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Phone list: Feed and Saved use the bottom dock, and approved editors and local journals get one labeled Add restaurant action. Signed-out or waiting accounts retain visible sign-in and approval access without an empty dock.
 - Add opens the restaurant form directly; cancellation restores focus and retains the existing draft. Hide the floating action during typing, dialogs, popovers, photo viewers, and restaurant details. Contextual Add dish/review/photo controls remain available.
 - At 320px in both themes, the creation target is at least 48px high and stays inside 16px edge margins plus safe-area insets. The last restaurant can scroll fully above it.
-- Back, history, swipe, deep links, selected restaurant, filters, scroll restoration, and record contents must remain unchanged. Desktop retains List / Map; phones show a usable list when restoring a Map preference/link and desktop Map resumes after resizing wider.
+- Back, history, swipe, deep links, selected restaurant, filters, scroll restoration, and record contents must remain unchanged. Desktop retains Grid / Split / Map; phones show a usable list when restoring a Map preference/link and desktop Map resumes after resizing wider.
 - Automated coverage: `tests/navigation-actions.e2e.spec.js` plus existing navigation, auth, creation, and lookup suites; all cloud behavior uses mocks.
 
 ### Navigation, rendering and overlay continuity · 2026-12-02

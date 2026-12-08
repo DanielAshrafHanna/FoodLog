@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('playlist pills filter Places without a collection summary', async ({ page }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('plate-log-desktop-layout-v1', 'split'));
   await page.goto('/');
   await expect(page.locator('.journal-summary')).toHaveCount(0);
   const playlist = page.locator('[data-playlist="Date night"]');

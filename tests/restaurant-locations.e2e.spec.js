@@ -10,6 +10,7 @@ const restaurant = {
 };
 
 async function bootLocal(page, seed = [restaurant]) {
+  await page.addInitScript(() => localStorage.setItem("plate-log-desktop-layout-v1", "split"));
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.addInitScript(seed => {
     if (!localStorage.getItem('plate-log-data-v1')) {

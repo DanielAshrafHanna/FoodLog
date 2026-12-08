@@ -82,6 +82,7 @@ async function boot(page, theme = 'light', { multiReviewDish = false, longNote =
   });
   await page.addInitScript(({ fixture, theme }) => {
     localStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     sessionStorage.clear();
     localStorage.setItem('plate-log-data-v1', JSON.stringify(fixture));
     localStorage.setItem('plate-log-theme', theme);

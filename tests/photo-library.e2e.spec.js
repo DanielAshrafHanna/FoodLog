@@ -28,6 +28,7 @@ async function boot(page, { data = records, theme = 'light' } = {}) {
   await page.addInitScript(({ records, theme }) => {
     if (sessionStorage.getItem('library-seeded')) return;
     localStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     sessionStorage.setItem('library-seeded', '1');
     localStorage.setItem('plate-log-data-v1', JSON.stringify(records));
     localStorage.setItem('plate-log-theme', theme);
@@ -272,6 +273,9 @@ for (const theme of ['light', 'dark']) test(`${theme} photo viewer connects the 
   expect([unratedAction.x, unratedAction.y]).toEqual([ratedAction.x, ratedAction.y]);
   await viewer.getByRole('button',{name:'Previous photo',exact:true}).click();
   await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});
+  await viewer.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true })
+    .filter(animation => Number.isFinite(animation.effect?.getTiming().iterations))
+    .map(animation => animation.finished)));
   expect(await page.evaluate(async()=>(await axe.run(document.querySelector('#sharedGallery'),{runOnly:{type:'rule',values:['color-contrast','button-name','aria-valid-attr-value','label']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})))).toEqual([]);
   for(const size of [{width:320,height:740},{width:844,height:390},{width:1024,height:900},{width:1440,height:1000}]){
     await page.setViewportSize(size);

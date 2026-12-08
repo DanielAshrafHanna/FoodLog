@@ -22,7 +22,7 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
     ...(process.env.FOODLOG_TEST_WEBKIT === "1" ? [
-      { name: "desktop-webkit", testMatch: ["**/menus-and-filters.e2e.spec.js", "**/segmented-pill.e2e.spec.js", "**/micro-motion.e2e.spec.js", "**/ux-standards-2026.e2e.spec.js"], use: { ...devices["Desktop Safari"] } },
+      { name: "desktop-webkit", testMatch: ["**/menus-and-filters.e2e.spec.js", "**/segmented-pill.e2e.spec.js", "**/micro-motion.e2e.spec.js", "**/ux-standards-2026.e2e.spec.js", "**/desktop-browse.e2e.spec.js"], use: { ...devices["Desktop Safari"] } },
       { name: "mobile-webkit", testMatch: ["**/menus-and-filters.e2e.spec.js", "**/segmented-pill.e2e.spec.js", "**/micro-motion.e2e.spec.js", "**/ux-standards-2026.e2e.spec.js"], use: { ...devices["iPhone 13"] } }
     ] : [])
   ]

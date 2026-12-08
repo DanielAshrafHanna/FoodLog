@@ -289,7 +289,7 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     await seedApp(page);
 
     // Desktop primary-nav List -> Map drag
-    const listBox = await page.locator('nav.primary-nav [data-nav="places"]').boundingBox();
+    const listBox = await page.locator('nav.primary-nav [data-nav="grid"]').boundingBox();
     const mapBox = await page.locator('nav.primary-nav [data-nav="map"]').boundingBox();
     await dispatchDrag(
       page,

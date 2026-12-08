@@ -7,7 +7,7 @@ const openSheet=async page=>{if(!await sheet(page).isVisible()) await card(page)
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('plate-log-cloud-cache-v1')??localStorage.getItem('plate-log-data-v1'))[0].dishes[0]);
 test.beforeEach(async({page})=>{
   await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
-  await page.goto('/');await page.evaluate(data=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('plate-log-data-v1',JSON.stringify(data));},fixtures);await page.reload();await page.locator('.restaurant-row').click();
+  await page.goto('/');await page.evaluate(data=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('plate-log-desktop-layout-v1','split');localStorage.setItem('plate-log-data-v1',JSON.stringify(data));},fixtures);await page.reload();await page.locator('.restaurant-row').click();
 });
 test('self-service likes preserve earlier names, reviews, photos and survive reload',async({page})=>{
   const before=await saved(page);await openSheet(page);
@@ -61,7 +61,7 @@ async function cloud(page,{approved=true,missing=false}={}){
     const channel={on(type,filter,fn){window.__handlers[filter.table]=fn;return this;},subscribe(){return this;}};
     window.supabase={createClient:()=>({from:table=>new Query(table),channel:()=>channel,removeChannel(){},auth:{getSession:async()=>({data:{session},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,args)=>{if(name!=='set_dish_like')return {data:null,error:null};window.__likeCalls.push(args);await new Promise(resolve=>setTimeout(resolve,120));if(${missing})return {data:null,error:{code:'PGRST202',message:'Missing function'}};if(window.__likeError)return {data:null,error:{message:'Fixture connection failed'}};window.__likes=window.__likes.filter(like=>like.user_id!=='my-id');if(args.p_liked)window.__likes.push({dish_id:args.p_dish_id,user_id:'my-id',display_name:'My Name',liked_at:'2026-10-03T13:00:00Z'});return {data:args.p_liked,error:null};}})};
   `}));
-  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});await page.goto('/');await expect(page.locator('.restaurant-row')).toContainText('Friends Table');await page.locator('.restaurant-row').click();await expect(card(page)).toBeVisible();
+  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('plate-log-desktop-layout-v1','split');});await page.goto('/');await expect(page.locator('.restaurant-row')).toContainText('Friends Table');await page.locator('.restaurant-row').click();await expect(card(page)).toBeVisible();
 }
 test('cloud likes belong to the signed-in contributor and failures are retryable without changing anyone else',async({page,context})=>{
   await cloud(page);await openSheet(page);

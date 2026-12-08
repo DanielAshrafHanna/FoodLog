@@ -22,7 +22,7 @@ test('phone creation stays direct, clears overlays and typing, and preserves dra
   const add = page.getByRole('button', { name: 'Add restaurant', exact: true });
   await expect(add).toBeVisible();
   await expect(page.getByRole('button', { name: 'Places', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Split', exact: true })).toHaveCount(0);
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add restaurant', exact: true })).toBeVisible();
   await expect(page.locator('#dockAddButton')).toBeHidden();
@@ -77,7 +77,7 @@ test('Map preference remains usable across phone and desktop sizes and deep link
   await expect(page.getByRole('button', { name: 'Add restaurant', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('#mapPanel')).toBeVisible();
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: 'Split', exact: true }).click();
   await expect(page.locator('#listLayout')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=map&place=nav-place-3');

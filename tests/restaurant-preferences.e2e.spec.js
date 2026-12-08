@@ -19,6 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(data => {
     localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     localStorage.setItem('plate-log-data-v1', JSON.stringify(data));
   }, fixture);
   await page.goto('/');

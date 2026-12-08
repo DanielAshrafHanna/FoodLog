@@ -526,6 +526,14 @@ const state = {
   dineInSurface: "places",
   panelView: "list",
   activeSurface: "places",
+  desktopLayout: (() => {
+    try {
+      return localStorage.getItem("plate-log-desktop-layout-v1") === "split" ? "split" : "grid";
+    } catch {
+      return "grid";
+    }
+  })(),
+  desktopDetailOpen: false,
   mobileDetailOpen: false,
   playlistFilter: "all",
   visitFilter: "all",
@@ -885,6 +893,7 @@ const els = {
   photoRecoveryDetail: document.querySelector("#photoRecoveryDetail"),
   discardQueuedPhotosButton: document.querySelector("#discardQueuedPhotosButton"),
   filterButton: document.querySelector("#filterButton"),
+  desktopFilterButton: document.querySelector("#desktopFilterButton"),
   filterBadge: document.querySelector("#filterBadge"),
   filterSheet: document.querySelector("#filterSheet"),
   closeFilterSheet: document.querySelector("#closeFilterSheet"),
@@ -967,6 +976,7 @@ const els = {
   listPanel: document.querySelector(".list-panel"),
   listLayout: document.querySelector("#listLayout"),
   detailUnderlayScrim: document.querySelector("#detailUnderlayScrim"),
+  desktopDetailScrim: document.querySelector("#desktopDetailScrim"),
   restaurantMap: document.querySelector("#restaurantMap"),
   mapHint: document.querySelector("#mapHint"),
   retryMapButton: document.querySelector("#retryMapButton")
@@ -976,6 +986,7 @@ const initialUrlPlace = readPlaceFromUrl();
 let initialPlacePending = Boolean(canUseSupabase && initialUrlPlace);
 state.selectedId = initialUrlPlace ?? activeRecords(state.data)[0]?.id ?? null;
 state.mobileDetailOpen = Boolean(initialUrlPlace) && window.innerWidth <= 980;
+state.desktopDetailOpen = Boolean(initialUrlPlace) && window.innerWidth > 980 && state.desktopLayout === "grid";
 loadFilterPrefs();
 
 function loadLocalData() {
@@ -1761,7 +1772,8 @@ function waitingForLinkedPlace() {
 }
 
 function browseUrl(snapshot = currentBrowseSnapshot()) {
-  const includePlace = snapshot.mobileDetailOpen || window.innerWidth > 980;
+  const includePlace = snapshot.mobileDetailOpen || snapshot.desktopDetailOpen
+    || (window.innerWidth > 980 && state.desktopLayout === "split");
   return writeBrowseQuery(window.location.href, browseQueryValues({
     search: els.searchInput.value,
     location: els.locationFilter.value,
@@ -1789,7 +1801,9 @@ function currentBrowseFilterKey({ includeSort = true } = {}) {
 }
 
 function currentBrowseSnapshot() {
-  return browseSnapshot(state, { listScrollY: mobileListScrollY });
+  const snapshot = browseSnapshot(state, { listScrollY: mobileListScrollY });
+  snapshot.desktopDetailOpen &&= window.innerWidth > 980 && state.desktopLayout === "grid" && state.activeSurface === "places";
+  return snapshot;
 }
 
 function snapshotFromLocation() {
@@ -1801,7 +1815,8 @@ function snapshotFromLocation() {
     selectedId: place || state.selectedId,
     section,
     activeSurface: section === "dine_in" && view === "map" ? "map" : "places",
-    mobileDetailOpen: Boolean(place) && window.innerWidth <= 980
+    mobileDetailOpen: Boolean(place) && window.innerWidth <= 980,
+    desktopDetailOpen: Boolean(place) && window.innerWidth > 980 && state.desktopLayout === "grid" && view !== "map"
   }, { listScrollY: mobileListScrollY });
 }
 
@@ -1816,8 +1831,8 @@ function writeBrowseHistory({ push = false } = {}) {
   const previous = entry?.foodlog ? entry : snapshotFromLocation();
   const url = browseUrl(snapshot);
   const shouldPush = shouldPushBrowseSnapshot(previous, snapshot, { push });
-  if (snapshot.mobileDetailOpen && entry?.foodlog
-    && (shouldPush ? (!entry.mobileDetailOpen || entry.openedFromBrowse) : entry.openedFromBrowse)) {
+  if ((snapshot.mobileDetailOpen || snapshot.desktopDetailOpen) && entry?.foodlog
+    && (shouldPush ? (!(entry.mobileDetailOpen || entry.desktopDetailOpen) || entry.openedFromBrowse) : entry.openedFromBrowse)) {
     snapshot.openedFromBrowse = true;
   }
   window.history[shouldPush ? "pushState" : "replaceState"](snapshot, document.title, url);
@@ -1861,14 +1876,20 @@ function restoreBrowsePosition(focus) {
   focus?.();
 }
 
-function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelectedBrowseRow } = {}) {
+function applyBrowseSnapshot(snapshot, { transition = false, focus } = {}) {
   if (!snapshot) return;
   const resumingDetail = state.mobileDetailOpen && snapshot.mobileDetailOpen && isDetailSwipeSettling();
   detailNavigation.begin();
   clearDetailSwipeGesture();
   const wasMobileDetailOpen = state.mobileDetailOpen;
+  const wasDesktopDetailOpen = state.desktopDetailOpen;
+  const narrow = window.innerWidth <= 980;
   const nextSection = normalizeJournalSection(snapshot.section);
+  const placeIsOpen = snapshot.mobileDetailOpen || (snapshot.desktopDetailOpen ?? Boolean(readPlaceFromUrl()));
+  const desktopDetailOpen = !narrow && state.desktopLayout === "grid"
+    && snapshot.activeSurface === "places" && Boolean(placeIsOpen);
   if ((wasMobileDetailOpen && !snapshot.mobileDetailOpen)
+    || (wasDesktopDetailOpen && !desktopDetailOpen)
     || (snapshot.selectedId && snapshot.selectedId !== state.selectedId)
     || snapshot.activeSurface !== state.activeSurface
     || nextSection !== state.section) {
@@ -1879,7 +1900,8 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
   state.activeSurface = nextSection === "dine_in" && snapshot.activeSurface === "map" ? "map" : "places";
   if (nextSection === "dine_in") state.dineInSurface = state.activeSurface;
   state.panelView = state.activeSurface === "map" ? "map" : "list";
-  state.mobileDetailOpen = Boolean(snapshot.mobileDetailOpen);
+  state.mobileDetailOpen = narrow && Boolean(placeIsOpen);
+  state.desktopDetailOpen = desktopDetailOpen;
   if (state.mobileDetailOpen) {
     pendingRestaurantOpen = null;
     detailRecentlyClosedUntil = 0;
@@ -1901,9 +1923,13 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
         playDetailOpenAnimation();
         els.detailPanel.focus({ preventScroll: true });
       }));
-    } else if (!state.mobileDetailOpen) {
-      if (resumePendingRestaurantOpen()) return;
-      requestAnimationFrame(detailNavigation.guard(intent, () => restoreBrowsePosition(focus)));
+    } else if (!state.mobileDetailOpen && !state.desktopDetailOpen) {
+      if (narrow) {
+        if (resumePendingRestaurantOpen()) return;
+        requestAnimationFrame(detailNavigation.guard(intent, () => restoreBrowsePosition(focus ?? focusSelectedBrowseRow)));
+      } else if (focus || wasDesktopDetailOpen) {
+        requestAnimationFrame(detailNavigation.guard(intent, focus ?? focusDesktopBrowse));
+      }
     }
   }), { transition: transition && !openingMobileDetail });
 }
@@ -2320,7 +2346,7 @@ function currentRestaurant() {
 }
 
 function isDetailSelectionPinned(narrowLayout = window.innerWidth <= 980) {
-  return state.mobileDetailOpen || (!narrowLayout && !browseSelectionChanged
+  return state.mobileDetailOpen || (!narrowLayout && state.desktopDetailOpen) || (!narrowLayout && !browseSelectionChanged
     && (lastPaintFingerprint.browseQuery !== undefined || readPlaceFromUrl() === state.selectedId));
 }
 
@@ -4011,12 +4037,12 @@ function setDetailCloseCommitted(active) {
   if (active) setMobileDetailUnderlay(true);
 }
 
-function setMobileDetailUnderlay(active) {
+function setMobileDetailUnderlay(active, desktopCovered = false) {
   [els.listHeader, els.listPanel, els.guestAccess, document.querySelector(".top-rail")].forEach((node) => {
     if (!node) return;
     // Once dismissal commits, uncovered rows can accept the next gesture while
     // the outgoing drawer finishes. Its click is queued until history returns.
-    const covered = active && !(node === els.listPanel && detailCloseCommitted);
+    const covered = desktopCovered || (active && !(node === els.listPanel && detailCloseCommitted));
     node.toggleAttribute("inert", covered);
     if (covered) node.setAttribute("aria-hidden", "true");
     else node.removeAttribute("aria-hidden");
@@ -4095,7 +4121,7 @@ function closeMobileDetail({ focus = focusSelectedBrowseRow, transition = true }
   clearDetailSwipeTimers();
   const canGoBack = window.history.length > 1
     && window.history.state?.foodlog
-    && window.history.state.mobileDetailOpen
+    && (window.history.state.mobileDetailOpen || window.history.state.desktopDetailOpen)
     && window.history.state.openedFromBrowse;
   if (canGoBack && !applyingHistory) {
     setDetailCloseCommitted(true);
@@ -4509,10 +4535,11 @@ function parseRemoteRestaurants(data, myWantIds, wantTotals) {
 }
 
 function captureListAnchor() {
-  const list = els.restaurantList;
-  const visible = [...list.querySelectorAll('.restaurant-row[data-id]')]
-    .find((row) => row.getBoundingClientRect().bottom > 0);
-  return visible ? { id: visible.dataset.id, top: visible.getBoundingClientRect().top, listScroll: list.scrollTop, pageScroll: window.scrollY } : null;
+  const split = document.documentElement.classList.contains("desktop-split-view");
+  const top = split ? els.listPanel.getBoundingClientRect().top : 0;
+  const visible = [...els.restaurantList.querySelectorAll('.restaurant-row[data-id]')]
+    .find((row) => row.getBoundingClientRect().bottom > top);
+  return visible ? { id: visible.dataset.id, top: visible.getBoundingClientRect().top, pageScroll: window.scrollY } : null;
 }
 
 function restoreListAnchor(anchor) {
@@ -4522,7 +4549,9 @@ function restoreListAnchor(anchor) {
   if (!row) return;
   const movement = row.getBoundingClientRect().top - anchor.top;
   if (Math.abs(movement) < 1) return;
-  if (els.restaurantList.scrollHeight > els.restaurantList.clientHeight + 1) {
+  if (document.documentElement.classList.contains("desktop-split-view")) {
+    els.listPanel.scrollTop += movement;
+  } else if (els.restaurantList.scrollHeight > els.restaurantList.clientHeight + 1) {
     els.restaurantList.scrollTop += movement;
   } else if (window.scrollY > 0 || anchor.pageScroll > 0) {
     window.scrollBy(0, movement);
@@ -4691,7 +4720,7 @@ async function loadRemoteData(options = {}) {
           }
           syncPrimaryNavUI();
         }
-      } else if (!state.mobileDetailOpen) {
+      } else if (!state.mobileDetailOpen && !state.desktopDetailOpen) {
         const sectionPlaces = activeSectionRestaurants();
         state.selectedId = sectionPlaces.some((item) => item.id === state.selectedId) ? state.selectedId : sectionPlaces[0]?.id ?? null;
       }
@@ -5196,9 +5225,8 @@ async function renderMapView() {
       marker = window.L.marker([coords.lat, coords.lng]).addTo(mapInstance);
       marker.on("click", () => {
         state.selectedId = restaurant.id;
-        updatePlaceUrl(restaurant.id);
+        state.desktopDetailOpen = state.desktopLayout === "grid";
         setPanelView("list");
-        render();
         if (window.innerWidth <= 980) {
           els.detailPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
@@ -6909,9 +6937,20 @@ function rowFingerprint(restaurant) {
   ]);
 }
 
+function restaurantCardImageSizes() {
+  const desktopSizes = state.desktopLayout === "split"
+    ? "168px"
+    : "(max-width: 1120px) 46vw, (max-width: 1510px) 32vw, 375px";
+  return `(max-width: 980px) calc(100vw - 32px), ${desktopSizes}`;
+}
+
 function syncRestaurantRowMediaPriority(node, isPrimaryLcp) {
   const mediaImg = node.querySelector(".restaurant-ticket-media img");
   if (!mediaImg) return;
+  if (mediaImg.hasAttribute("srcset")) {
+    const sizes = restaurantCardImageSizes();
+    if (mediaImg.sizes !== sizes) mediaImg.sizes = sizes;
+  }
   if (isPrimaryLcp) {
     if (mediaImg.hasAttribute("loading")) mediaImg.removeAttribute("loading");
     if (mediaImg.getAttribute("fetchpriority") !== "high") mediaImg.setAttribute("fetchpriority", "high");
@@ -6957,7 +6996,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
     return `<div class="restaurant-ticket-media">
-      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
+      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="${restaurantCardImageSizes()}"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
       ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     </div>`;
   }
@@ -7578,6 +7617,7 @@ function renderDetail({ preserveScroll = false } = {}) {
         <div class="detail-header-actions">
           ${isWantToGoVisible() ? `<button class="detail-bookmark-action detail-hero-circle" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" title="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
           <button class="detail-more-action detail-hero-circle" type="button" data-action="open-place-actions" aria-label="More" title="More restaurant actions" aria-haspopup="dialog" aria-controls="placeActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
+          <button class="detail-desktop-close detail-hero-circle" type="button" data-action="close-desktop-detail" aria-label="Close place details" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         </div>
         ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe from the left edge to go back</span>' : ""}
       </div>
@@ -7637,7 +7677,9 @@ function renderDetail({ preserveScroll = false } = {}) {
             ? `<div class="detail-empty-card">
                 <div class="detail-empty-icon" aria-hidden="true">${dishPlaceholderIcon}</div>
                 <h3>No dishes logged yet</h3>
-                <p>Start with the name — add ratings and photos whenever you're ready.</p>
+                <p>${!isVisited && window.innerWidth > 980
+                  ? (isOrderIn ? "Save dishes you want to order here. Add ratings and photos when you try them." : "Save dishes you want to try here. Add ratings and photos after your visit.")
+                  : "Start with the name — add ratings and photos whenever you're ready."}</p>
                 <button class="primary-action compact dish-empty-cta" type="button" data-action="add-dish"><span aria-hidden="true">+</span> Add first dish</button>
               </div>`
             : `<div class="detail-empty-card">
@@ -8088,9 +8130,11 @@ function syncPrimaryNavUI() {
   });
   syncJournalSectionIndicator();
   document.querySelectorAll("[data-nav]").forEach((button) => {
-    const isMapButton = button.dataset.nav === "map";
-    const active = !isOrderInSection && button.dataset.nav === state.activeSurface
-      || (isOrderInSection && button.dataset.nav === "places");
+    const navKey = button.dataset.nav;
+    const isMapButton = navKey === "map";
+    const active = isMapButton
+      ? (!isOrderInSection && state.activeSurface === "map")
+      : ((isOrderInSection || state.activeSurface === "places") && navKey === state.desktopLayout);
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
@@ -8101,11 +8145,53 @@ function syncPrimaryNavUI() {
   });
 }
 
+function setDesktopLayout(layout) {
+  const next = layout === "split" ? "split" : "grid";
+  const surfaceChanged = state.activeSurface !== "places";
+  const layoutChanged = state.desktopLayout !== next;
+  if (!layoutChanged && !surfaceChanged) return;
+  try { localStorage.setItem("plate-log-desktop-layout-v1", next); } catch { /* ignore storage errors */ }
+  detailNavigation.begin();
+  state.desktopLayout = next;
+  state.desktopDetailOpen = false;
+  if (surfaceChanged) {
+    setActiveSurface("places");
+    return;
+  }
+  syncPrimaryNavUI();
+  segmentedPills?.primaryNav?.sync?.();
+  updateBrowseUrl();
+  render();
+}
+
+function focusDesktopBrowse() {
+  const card = state.activeSurface === "places"
+    && els.restaurantList.querySelector(`.restaurant-row[data-id="${CSS.escape(state.selectedId ?? "")}"] .restaurant-card-open`);
+  (card || document.querySelector('.primary-nav [aria-current="page"]'))?.focus({ preventScroll: true });
+}
+
+function closeDesktopDetail({ focus = focusDesktopBrowse } = {}) {
+  if (!state.desktopDetailOpen || pendingPopstateNavigation) return;
+  const intent = detailNavigation.begin();
+  const entry = window.history.state;
+  if (window.history.length > 1 && entry?.openedFromBrowse && (entry.desktopDetailOpen || entry.mobileDetailOpen)) {
+    pendingPopstateNavigation = { transition: false, focus };
+    window.history.back();
+    return;
+  }
+  closePlaceViewOverlays();
+  state.desktopDetailOpen = false;
+  updateBrowseUrl();
+  render();
+  requestAnimationFrame(detailNavigation.guard(intent, focus));
+}
+
 function setJournalSection(section) {
   const next = normalizeJournalSection(section);
   if (state.section === next) return;
   detailNavigation.begin();
   closePlaceViewOverlays();
+  state.desktopDetailOpen = false;
   if (state.section === "dine_in") {
     state.dineInSurface = state.activeSurface === "map" ? "map" : "places";
   }
@@ -8135,6 +8221,7 @@ function setActiveSurface(surface) {
     browseSelectionChanged = true;
   }
   const changed = state.activeSurface !== next || leavingOrderInForMap;
+  if (next === "map") state.desktopDetailOpen = false;
   state.activeSurface = next;
   if (state.section === "dine_in") state.dineInSurface = next;
   state.panelView = state.activeSurface === "map" ? "map" : "list";
@@ -8171,10 +8258,12 @@ function render() {
   const allRestaurants = activeRecords(state.data);
   const sectionRestaurants = activeSectionRestaurants(state.section);
   const waitingForPlace = waitingForLinkedPlace();
-  if (!state.loading && !waitingForPlace && state.mobileDetailOpen && !allRestaurants.some(item => item.id === state.selectedId)) {
+  if (!state.loading && !waitingForPlace && (state.mobileDetailOpen || state.desktopDetailOpen)
+    && !allRestaurants.some(item => item.id === state.selectedId)) {
     detailNavigation.begin();
     closePlaceViewOverlays();
     state.mobileDetailOpen = false;
+    state.desktopDetailOpen = false;
     updatePlaceUrl(null);
     showToast(canUseSupabase && !state.remoteReady ? "Could not load this place. Back to places." : "This place is no longer available. Back to places.");
   }
@@ -8189,7 +8278,11 @@ function render() {
   const showPlaces = narrowLayout || state.section === "order_in" || state.activeSurface === "places";
   const showMap = !narrowLayout && state.section === "dine_in" && state.activeSurface === "map";
   const focusedMobileDetail = showPlaces && state.mobileDetailOpen && narrowLayout;
-  const detailVisible = showPlaces && (!narrowLayout || focusedMobileDetail);
+  const desktopGridMode = !narrowLayout && showPlaces && state.desktopLayout === "grid";
+  const desktopSplitMode = !narrowLayout && showPlaces && state.desktopLayout === "split";
+  const desktopGridDetailOpen = desktopGridMode && state.desktopDetailOpen && Boolean(selected || waitingForPlace);
+  const openingDesktopDetail = desktopGridDetailOpen && !document.documentElement.classList.contains("desktop-grid-detail-open");
+  const detailVisible = showPlaces && (narrowLayout ? focusedMobileDetail : (desktopSplitMode || desktopGridDetailOpen));
   const rowFingerprints = new Map(restaurants.map(restaurant => [restaurant.id, rowFingerprint(restaurant)]));
   if (
     cachedFilterFingerprint.data !== state.data ||
@@ -8243,7 +8336,7 @@ function render() {
       state.lastSyncedAt,
       state.refreshing
     ]),
-    surface: paintFingerprint([state.section, state.activeSurface, state.panelView, viewportWidth]),
+    surface: paintFingerprint([state.section, state.activeSurface, state.panelView, state.desktopLayout, viewportWidth]),
     list: paintFingerprint([
       state.section,
       els.searchInput.value,
@@ -8285,6 +8378,10 @@ function render() {
   // the usable restaurant list on phones where the List/Map switch is absent.
   document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
   document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
+  document.documentElement.classList.toggle("desktop-grid-view", desktopGridMode);
+  document.documentElement.classList.toggle("desktop-split-view", desktopSplitMode);
+  document.documentElement.classList.toggle("desktop-grid-detail-open", desktopGridDetailOpen);
+  if (els.desktopDetailScrim) els.desktopDetailScrim.hidden = !desktopGridDetailOpen;
   const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
   const mobileDockAvailable = narrowLayout && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
   if (els.dockAddButton) els.dockAddButton.hidden = focusedMobileDetail || !mobileCreateAvailable;
@@ -8294,7 +8391,18 @@ function render() {
   document.body.classList.toggle("has-mobile-create", mobileDockAvailable);
   syncFloatingChromeBlocker();
   updateDetailFab(narrowLayout);
-  setMobileDetailUnderlay(focusedMobileDetail);
+  setMobileDetailUnderlay(focusedMobileDetail, desktopGridDetailOpen);
+  els.detailPanel.toggleAttribute("inert", desktopGridMode && !desktopGridDetailOpen);
+  if (els.detailPanel.hasAttribute("aria-modal") !== desktopGridDetailOpen) {
+    if (desktopGridDetailOpen) {
+      els.detailPanel.setAttribute("role", "dialog");
+      els.detailPanel.setAttribute("aria-modal", "true");
+      els.detailPanel.setAttribute("aria-label", "Place details");
+      els.detailPanel.setAttribute("aria-owns", "detailFab");
+    } else {
+      ["role", "aria-modal", "aria-label", "aria-owns"].forEach(name => els.detailPanel.removeAttribute(name));
+    }
+  }
   if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
   const showHero = showPlaces && !focusedMobileDetail && !state.loading && (!canUseSupabase || state.remoteReady) && activeRecords(state.data).length === 0;
   document.querySelector(".hero-panel")?.toggleAttribute("hidden", !showHero);
@@ -8329,6 +8437,9 @@ function render() {
   };
   browseSelectionChanged = false;
   if (previousSelection !== state.selectedId) updateBrowseUrl();
+  if (openingDesktopDetail) {
+    requestAnimationFrame(detailNavigation.guard(detailNavigation.current(), () => els.detailPanel.focus({ preventScroll: true })));
+  }
 }
 
 function restaurantFormIdentity() {
@@ -9540,6 +9651,7 @@ async function saveRestaurant(event) {
             updatePlaceUrl(createdId);
             queueDetailOpenAnimation();
           } else {
+            if (state.desktopLayout === "grid") state.desktopDetailOpen = true;
             updatePlaceUrl(createdId);
           }
         }
@@ -9615,10 +9727,12 @@ async function deleteRestaurant() {
 
     Object.assign(restaurant, trashRecord(restaurant, currentRaterIdentity().email));
     recordLocalActivity("trash", "restaurant", restaurant.id);
-    state.selectedId = activeSectionRestaurants()[0]?.id ?? null;
+    const closeGridPlace = state.desktopDetailOpen && state.selectedId === restaurant.id;
+    if (!closeGridPlace) state.selectedId = activeSectionRestaurants()[0]?.id ?? null;
     saveLocalData();
     closeRestaurantModal();
-    render();
+    if (closeGridPlace) closeDesktopDetail();
+    else render();
     showToast("Place moved to Trash");
   } catch (error) {
     showToast(`Could not move place to Trash: ${error.message}`);
@@ -11779,8 +11893,13 @@ document.querySelector("#closeDishReviewModal")?.addEventListener("click", close
 els.dishReviewForm?.addEventListener("submit", saveDishReview);
 els.trashMyDishReview?.addEventListener("click", trashMyDishReview);
 document.querySelectorAll("[data-nav]").forEach((button) => {
-  button.addEventListener("click", () => setActiveSurface(button.dataset.nav));
+  button.addEventListener("click", () => {
+    const nav = button.dataset.nav;
+    if (nav === "grid" || nav === "split") setDesktopLayout(nav);
+    else setActiveSurface(nav);
+  });
 });
+els.desktopDetailScrim?.addEventListener("click", () => closeDesktopDetail());
 els.trashButton?.addEventListener("click", () => {
   closeAccountMenu();
   openTrash();
@@ -11842,8 +11961,14 @@ window.addEventListener("resize", () => {
   // Mobile browsers fire "resize" whenever the URL bar shows/hides while scrolling — that only
   // changes the height. Re-rendering on those events rebuilt the list mid-scroll and made the
   // page jump. Only re-render when the width actually changes, and debounce to stay smooth.
-  if (window.innerWidth === lastLayoutWidth) return;
-  lastLayoutWidth = window.innerWidth;
+  const width = window.innerWidth;
+  if (width === lastLayoutWidth) return;
+  if ((width <= 980) !== (lastLayoutWidth <= 980)) {
+    const detailOpen = state.mobileDetailOpen || state.desktopDetailOpen;
+    state.mobileDetailOpen = width <= 980 && detailOpen;
+    state.desktopDetailOpen = width > 980 && detailOpen && state.desktopLayout === "grid" && state.activeSurface === "places";
+  }
+  lastLayoutWidth = width;
   clearTimeout(resizeRenderTimer);
   resizeRenderTimer = setTimeout(render, 150);
 });
@@ -11889,6 +12014,13 @@ els.restaurantDuplicateList.addEventListener("click", (event) => {
     state.activeSurface = "places";
     state.panelView = "list";
     syncPrimaryNavUI();
+  }
+  if (window.innerWidth > 980 && state.desktopLayout === "grid") {
+    state.activeSurface = "places";
+    state.panelView = "list";
+    syncPrimaryNavUI();
+    openRestaurantFromList(restaurantId);
+    return;
   }
   state.selectedId = restaurantId;
   const opensMobileDetail = window.innerWidth <= 980;
@@ -12131,7 +12263,7 @@ els.appliedFilters?.addEventListener("click", (event) => {
   const next = chip.nextElementSibling ?? chip.previousElementSibling;
   clearAppliedFilter(chip.dataset.clearFilter);
   if (needsFocus) {
-    (next?.isConnected ? next : els.filterButton)?.focus({ preventScroll: true });
+    (next?.isConnected ? next : window.innerWidth > 980 ? els.desktopFilterButton : els.filterButton)?.focus({ preventScroll: true });
   }
 });
 els.playlistShowAllButton?.addEventListener("click", () => {
@@ -12141,7 +12273,7 @@ els.playlistShowAllButton?.addEventListener("click", () => {
   clearNarrowingBrowseFilters();
   saveFilterPrefs();
   render();
-  if (needsFocus) els.filterButton?.focus({ preventScroll: true });
+  if (needsFocus) (window.innerWidth > 980 ? els.desktopFilterButton : els.filterButton)?.focus({ preventScroll: true });
   showToast(
     playlistName === "all"
       ? `Showing all ${totalCount} places`
@@ -12415,6 +12547,7 @@ function closeFilterSheet() {
   els.filterSheet?.close();
 }
 els.filterButton?.addEventListener("click", openFilterSheet);
+els.desktopFilterButton?.addEventListener("click", openFilterSheet);
 els.closeFilterSheet?.addEventListener("click", closeFilterSheet);
 els.applyFiltersButton?.addEventListener("click", () => {
   saveFilterPrefs();
@@ -12755,8 +12888,41 @@ els.quickCardPhotoInput?.addEventListener("change", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
-  if (target instanceof HTMLElement && (target.matches("input, textarea, select, [contenteditable]") || target.isContentEditable)) return;
   if (document.querySelector("dialog[open], [popover]:popover-open")) return;
+  const inDesktopDrawer = els.detailPanel.hasAttribute("aria-modal");
+  if (inDesktopDrawer) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeDesktopDetail();
+      return;
+    }
+    if (event.key === "Tab") {
+      const stops = [...els.detailPanel.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]"), els.detailFab]
+        .filter(node => node && node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length);
+      const index = stops.indexOf(target);
+      const next = event.shiftKey ? (index <= 0 ? stops.length - 1 : index - 1) : (index + 1) % stops.length;
+      event.preventDefault();
+      (stops[next] ?? els.detailPanel).focus();
+      return;
+    }
+  }
+  if (target instanceof HTMLElement && (target.matches("input, textarea, select, [contenteditable]") || target.isContentEditable)) return;
+  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && window.innerWidth > 980
+    && state.desktopLayout === "split" && state.activeSurface === "places"
+    && target.closest(".restaurant-row") && !target.closest("button:not(.restaurant-card-open), a")) {
+    const rows = [...(els.restaurantList?.querySelectorAll(".restaurant-row[data-id]") ?? [])];
+    if (!rows.length) return;
+    event.preventDefault();
+    const curIdx = rows.indexOf(target.closest(".restaurant-row"));
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const nextRow = rows[(curIdx + step + rows.length) % rows.length];
+    if (nextRow?.dataset.id) {
+      openRestaurantFromList(nextRow.dataset.id);
+      nextRow.querySelector(".restaurant-card-open")?.focus({ preventScroll: true });
+      nextRow.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+    return;
+  }
   if (event.key === "/") {
     if (!els.searchInput) return;
     event.preventDefault();
@@ -12765,13 +12931,14 @@ document.addEventListener("keydown", (event) => {
       els.searchInput.select();
     };
     if (state.mobileDetailOpen && window.innerWidth <= 980) closeMobileDetail({ focus: focusSearch });
+    else if (inDesktopDrawer) closeDesktopDetail({ focus: focusSearch });
     else {
       if (state.panelView === "map") setPanelView("list");
       focusSearch();
     }
     return;
   }
-  if ((event.key === "n" || event.key === "N") && window.innerWidth > 980 && !state.mobileDetailOpen) {
+  if ((event.key === "n" || event.key === "N") && window.innerWidth > 980 && !inDesktopDrawer) {
     if (!els.quickAddButton || els.quickAddButton.hidden || els.quickAddButton.disabled) return;
     if (canUseSupabase && !state.canEdit) return;
     event.preventDefault();
@@ -12929,7 +13096,7 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
     canContribute &&
     !state.loading &&
     !hasEmptyDishesCta &&
-    (isPhone ? state.mobileDetailOpen : state.activeSurface === "places")
+    (isPhone ? state.mobileDetailOpen : (state.activeSurface === "places" && (state.desktopLayout === "split" || state.desktopDetailOpen)))
   );
   const wasVisible = !fab.hidden;
   if (fab.hidden !== !visible) fab.hidden = !visible;
@@ -13312,22 +13479,22 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   state.selectedId = id;
   const match = matchingDishes(currentRestaurant())[0];
   if (match) detailSectionState().selected = "dishes";
-  if (opensMobileDetail) {
-    // Replace the current list entry with the row the user chose before pushing
-    // the detail entry. Back can then restore both that selection and its scroll.
+  if (opensMobileDetail || (state.desktopLayout === "grid" && !state.desktopDetailOpen)) {
+    // The browse entry retains the selected row for focus return.
     state.mobileDetailOpen = false;
     writeBrowseHistory({ push: false });
   }
   state.mobileDetailOpen = opensMobileDetail;
+  state.desktopDetailOpen = !opensMobileDetail && state.desktopLayout === "grid";
   updatePlaceUrl(state.selectedId);
   if (opensMobileDetail) queueDetailOpenAnimation();
   const intent = detailNavigation.current();
   void paintWithTransition(detailNavigation.guard(intent, () => {
     render();
-    if (match && !opensMobileDetail) requestAnimationFrame(() => {
+    if (match && !opensMobileDetail) requestAnimationFrame(detailNavigation.guard(intent, () => {
       const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(match.id)}"]`);
       if (card) { card.tabIndex = -1; card.scrollIntoView({ block: 'center', behavior: 'auto' }); }
-    });
+    }));
     if (window.innerWidth <= 980) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
@@ -13544,6 +13711,9 @@ els.detailPanel.addEventListener("click", (event) => {
   if (action === "back-to-list") {
     closeMobileDetail();
   }
+  if (action === "close-desktop-detail") {
+    closeDesktopDetail();
+  }
   const pointerActivated = event.detail !== 0 && document.documentElement.dataset.overlayInput !== "keyboard";
   if (action === "toggle-want") void toggleWantToGo(target.dataset.restaurantId, { animate: pointerActivated });
   if (action === "mark-been") void markRestaurantBeen(target.dataset.restaurantId);
@@ -13641,7 +13811,7 @@ function startNavigation() {
     const snapshot = event.state?.foodlog ? event.state : snapshotFromLocation();
     const requested = pendingPopstateNavigation;
     pendingPopstateNavigation = null;
-    const transition = requested?.transition ?? !snapshot.mobileDetailOpen;
+    const transition = requested?.transition ?? !(snapshot.mobileDetailOpen || snapshot.desktopDetailOpen || state.desktopDetailOpen);
     const closingMobileDetail = state.mobileDetailOpen && !snapshot.mobileDetailOpen && window.innerWidth <= 980;
     if (closingMobileDetail && !requested && !prefersReducedMotion()) {
       closePlaceViewOverlays();

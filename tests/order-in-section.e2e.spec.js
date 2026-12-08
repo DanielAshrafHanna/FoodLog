@@ -95,6 +95,7 @@ async function boot(page, { data = MIXED_DATA, theme = "light", url = "/" } = {}
   await page.goto("/");
   await page.evaluate(({ data, theme }) => {
     localStorage.clear();
+    localStorage.setItem("plate-log-desktop-layout-v1", "split");
     sessionStorage.clear();
     localStorage.setItem("plate-log-data-v1", JSON.stringify(data));
     localStorage.setItem("foodlog-detail-swipe-hint-seen-v1", "1");

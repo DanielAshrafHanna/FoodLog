@@ -38,7 +38,7 @@ async function mockCatalogCloud(page, email = 'danielhanna0001@gmail.com') {
   ` }));
   await page.route('https://foodlog-test.supabase.co/**', route => route.abort());
   await page.goto('/');
-  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("plate-log-desktop-layout-v1", "split"); sessionStorage.clear(); });
   await page.reload();
   await expect(page.locator('#accountMenuButton')).toBeVisible();
   await page.getByRole('button', {name:'Open account menu',exact:true}).click();

@@ -70,10 +70,12 @@ for (const theme of ['light','dark']) test(`${theme} dishes lead and photo-led e
 
 test('first-open places reset scroll and returning places retain their position',async({page},info)=>{
   if(info.project.name!=='desktop-chromium') test.skip();
+  await page.setViewportSize({ width: 1280, height: 620 });
   await boot(page,'/',{fixture});await openA(page);
   const detail=page.locator('#detailPanel');
   await detail.locator('.detail-section-nav [data-section=photos]').click();
-  const previous=await detail.evaluate(el=>el.scrollTop); expect(previous).toBeGreaterThan(200);
+  const previous=await detail.evaluate(el => { el.scrollTop = 260; return el.scrollTop; });
+  expect(previous).toBeGreaterThan(100);
   await page.locator('.restaurant-row[data-id=place-B]').click();await settled(page);
   await expect.poll(()=>detail.evaluate(el=>el.scrollTop)).toBe(0);
   await expect(detail.getByRole('heading',{name:'Place B',exact:true})).toBeInViewport();

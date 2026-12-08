@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await useAnchoredChoices(page);
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.goto('/');
-  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("plate-log-desktop-layout-v1", "split"); sessionStorage.clear(); });
   await page.reload();
 });
 

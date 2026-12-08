@@ -69,7 +69,7 @@ test('inline filter chips drive the existing filters, URL-safe prefs and removab
   await expect(page.locator('[data-filter-chip="location"]')).toHaveText('Area');
   await expect(page.locator('.restaurant-row')).toHaveCount(3);
   // The full Filters sheet stays available and shares the same values.
-  await page.locator('#filterButton').click();
+  await page.getByRole('button', { name: 'Open filters', exact: true }).click();
   await expect(page.locator('#sortFilter')).toHaveValue('rating');
 });
 

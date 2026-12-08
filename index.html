@@ -18,9 +18,17 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
     <meta name="theme-color" content="#F7F8F8" />
     <script>
       (() => {
-        const savedTheme = localStorage.getItem("plate-log-theme");
+        let savedTheme;
+        let desktopLayout;
+        try {
+          savedTheme = localStorage.getItem("plate-log-theme");
+          desktopLayout = localStorage.getItem("plate-log-desktop-layout-v1");
+        } catch { /* Render defaults when storage is disabled. */ }
         const isDark = savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.classList.toggle("dark-theme", isDark);
+        if (window.innerWidth > 980) {
+          document.documentElement.classList.add(desktopLayout === "split" ? "desktop-split-view" : "desktop-grid-view");
+        }
         const themeMeta = document.querySelector('meta[name="theme-color"]');
         if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090909" : "#F7F8F8");
       })();
@@ -63,12 +71,21 @@ __MODULE_PRELOADS__
         </div>
 
         <nav class="primary-nav" aria-label="Primary">
-          <button class="primary-nav-item active" type="button" data-nav="places" aria-current="page">
+          <button class="primary-nav-item active" type="button" data-nav="grid" aria-current="page">
             <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 5h9M7 10h9M7 15h9" />
-              <path d="M3.75 5h.01M3.75 10h.01M3.75 15h.01" stroke-width="2.4" />
+              <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
+              <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
+              <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
+              <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
             </svg>
-            <span>List</span>
+            <span>Grid</span>
+          </button>
+          <button class="primary-nav-item" type="button" data-nav="split">
+            <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.75" y="3.5" width="14.5" height="13" rx="2" />
+              <path d="M9 3.5v13" />
+            </svg>
+            <span>Split</span>
           </button>
           <button class="primary-nav-item" type="button" data-nav="map">
             <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -94,6 +111,7 @@ __MODULE_PRELOADS__
             <button class="search-clear" id="searchClearButton" type="button" aria-label="Clear search" hidden>
               <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>
             </button>
+            <span class="search-kbd-hint" aria-hidden="true">/</span>
           </div>
           <span class="top-search-divider" aria-hidden="true"></span>
           <button class="filter-button" id="filterButton" type="button" aria-label="Open filters" aria-haspopup="dialog" aria-controls="filterSheet">
@@ -225,11 +243,8 @@ __MODULE_PRELOADS__
             </div>
           </div>
           <div class="browse-heading">
+            <span class="list-count" id="playlistFilterHint" aria-live="polite" aria-atomic="true">Loading places…</span>
             <div class="filter-bar" id="filterBar" role="group" aria-label="Quick filters">
-              <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
-                <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
-                <span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">–</span>
-              </button>
               <button class="filter-chip" type="button" data-filter-chip="sort" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu">
                 <svg class="filter-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
                 <span data-chip-label>Recent</span>
@@ -242,6 +257,10 @@ __MODULE_PRELOADS__
               <button class="filter-chip" type="button" data-filter-chip="price" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Price</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
               <button class="filter-chip" type="button" data-filter-chip="rating" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu"><span data-chip-label>Rating</span><svg class="filter-chip-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
             </div>
+            <button class="filter-chip desktop-filter-button" id="desktopFilterButton" type="button" aria-label="Open filters" aria-haspopup="dialog" aria-controls="filterSheet">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
+              <span>Filters</span>
+            </button>
           </div>
           <div class="list-header-chips">
             <div class="visit-filter" id="visitFilter" role="group" aria-label="Visit status">
@@ -258,6 +277,10 @@ __MODULE_PRELOADS__
             </div>
           </div>
           <div class="playlist-bar">
+            <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
+              <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
+              <span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">–</span>
+            </button>
             <div class="playlist-bar-head">
               <div class="playlist-bar-title">
                 <span class="playlist-bar-label">Playlists</span>
@@ -287,10 +310,10 @@ __MODULE_PRELOADS__
             <button id="applyBrowseOrder" class="browse-update-action" type="button" disabled aria-label="Apply updated place order" aria-hidden="true">Update order</button>
             <button class="icon-button ghost playlist-create-button" id="createPlaylistButton" type="button" aria-label="Create playlist" aria-haspopup="dialog" title="Create playlist" hidden>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+              <span class="playlist-create-label">List</span>
             </button>
           </div>
           <div class="filter-summary">
-            <span class="list-count" id="playlistFilterHint" aria-live="polite" aria-atomic="true">Loading places…</span>
             <div class="browse-results">
               <button class="playlist-show-all" id="playlistShowAllButton" type="button" disabled>Reset</button>
               <div class="applied-filters" id="appliedFilters" role="group" aria-label="Applied filters"></div>
@@ -301,7 +324,7 @@ __MODULE_PRELOADS__
         <section class="map-panel" id="mapPanel" hidden aria-label="Restaurant map">
           <div id="restaurantMap" class="restaurant-map"></div>
           <div class="map-status-row">
-            <p class="map-hint muted" id="mapHint" role="status" aria-live="polite">Places with a Google Maps link appear as pins. Tap a pin or choose List.</p>
+            <p class="map-hint muted" id="mapHint" role="status" aria-live="polite">Places with a Google Maps link appear as pins. Select a pin to see its details.</p>
             <button class="secondary-action compact map-retry" id="retryMapButton" type="button" hidden>Retry map</button>
           </div>
         </section>
@@ -325,6 +348,7 @@ __MODULE_PRELOADS__
           </div>
 
           <div class="detail-underlay-scrim" id="detailUnderlayScrim" hidden aria-hidden="true"></div>
+          <div class="desktop-detail-scrim" id="desktopDetailScrim" hidden aria-hidden="true"></div>
           <article class="detail-panel" id="detailPanel" tabindex="-1"></article>
         </section>
       </main>

@@ -85,9 +85,12 @@ test.describe("2026 UX, CWV & Native Motion Standards", () => {
     ]);
 
     // Detail hero must also prioritize LCP without lazy loading.
+    await page.locator(".restaurant-card-open").first().click();
     const heroImg = page.locator(".detail-hero-media img, .detail-hero img").first();
     await expect(heroImg).toHaveAttribute("fetchpriority", "high");
     await expect(heroImg).not.toHaveAttribute("loading", "lazy");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#detailPanel")).toBeHidden();
 
     // Filtering moves Bistro 02 to #1 and upgrades its image priority in-place.
     await page.locator("#searchInput").fill("Bistro 02");

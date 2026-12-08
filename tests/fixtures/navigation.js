@@ -13,6 +13,7 @@ export const rows = ['A', 'B'].map((name, index) => ({
 }));
 
 export async function boot(page, url = '/', { count = 2, fixture = rows } = {}) {
+  await page.addInitScript(() => localStorage.setItem('plate-log-desktop-layout-v1', 'split'));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== '127.0.0.1') return route.abort();

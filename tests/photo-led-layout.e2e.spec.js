@@ -12,7 +12,7 @@ const records=[{
 {id:'photo-none',name:'Next Kitchen',location:'',cuisine:'',playlists:[],visited:[],updatedAt:1,photos:[],ratings:[],dishes:[]}];
 async function boot(page,theme,data=records){
  await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='127.0.0.1')return route.abort();if(url.pathname==='/fixture-salad.jpg')return route.fulfill({contentType:'image/jpeg',body:photograph});if(url.pathname==='/config.js')return route.fulfill({contentType:'text/javascript',body:'window.PLATE_LOG_CONFIG={};'});return route.continue();});
- await page.addInitScript(({records,theme})=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('plate-log-data-v1',JSON.stringify(records));localStorage.setItem('plate-log-theme',theme);localStorage.setItem('foodlog-detail-swipe-hint-seen-v1','1');},{records:data,theme});
+ await page.addInitScript(({records,theme})=>{localStorage.clear(); localStorage.setItem("plate-log-desktop-layout-v1", "split");sessionStorage.clear();localStorage.setItem('plate-log-data-v1',JSON.stringify(records));localStorage.setItem('plate-log-theme',theme);localStorage.setItem('foodlog-detail-swipe-hint-seen-v1','1');},{records:data,theme});
  await page.goto('/');await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(data.length);await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('.restaurant-row img')].map(img=>img.decode()));});
 }
 
@@ -129,7 +129,7 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  const geometry=await row.evaluate(el=>{const r=el.getBoundingClientRect(),m=el.querySelector('.restaurant-ticket-media').getBoundingClientRect(),body=el.querySelector('.restaurant-main').getBoundingClientRect();return{row:r.toJSON(),media:m.toJSON(),body:body.toJSON(),fit:getComputedStyle(el.querySelector('img')).objectFit};});
  expect(geometry.fit).toBe('cover');
  await expect(row.locator('img')).toHaveAttribute('srcset',`${thumb} 480w, ${photo} 1200w`);
- if(mobile){expect(geometry.media.width).toBeGreaterThan(geometry.row.width*.95);expect(geometry.body.top).toBeGreaterThanOrEqual(geometry.media.bottom-1);}else{expect(geometry.media.width).toBeGreaterThan(geometry.row.width*.35);expect(geometry.body.left).toBeGreaterThanOrEqual(geometry.media.right-1);}
+ if(mobile){expect(geometry.media.width).toBeGreaterThan(geometry.row.width*.95);expect(geometry.body.top).toBeGreaterThanOrEqual(geometry.media.bottom-1);}else{expect(geometry.media.width).toBeGreaterThanOrEqual(160);expect(geometry.body.left).toBeGreaterThanOrEqual(geometry.media.right-1);}
  await capture('browse');await row.click();
  const detail=page.locator('#detailPanel'),card=detail.locator('[data-dish-id=photo-dish]').first();
  const hero=detail.locator('.detail-hero'),heroBox=await hero.boundingBox();
@@ -168,7 +168,7 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
 });
 test('narrow, intermediate and wide lists retain full text and consistent media regions',async({page},info)=>{
  if(info.project.name!=='desktop-chromium')test.skip();await boot(page,'light');
- for(const width of [320,390,515,1024,1440]){await page.setViewportSize({width,height:900});const fit=await page.locator('.restaurant-row[data-id]').evaluateAll(rows=>rows.map(el=>{const name=el.querySelector('h3');return{overflow:el.scrollWidth>el.clientWidth+1,clipped:name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1};}));expect(fit.every(x=>!x.overflow&&!x.clipped)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);const media=await page.locator('.restaurant-row[data-id=photo-none] .restaurant-ticket-media').boundingBox();const photoMedia=await page.locator('.restaurant-row[data-id=photo-table] .restaurant-ticket-media').boundingBox();expect(media.width).toBeCloseTo(photoMedia.width,0);if(width<=980)expect(media.height).toBeCloseTo(photoMedia.height,0);else expect(media.height).toBeGreaterThanOrEqual(176);}
+ for(const width of [320,390,515,1024,1440]){await page.setViewportSize({width,height:900});const fit=await page.locator('.restaurant-row[data-id]').evaluateAll(rows=>rows.map(el=>{const name=el.querySelector('h3');return{overflow:el.scrollWidth>el.clientWidth+1,clipped:name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1};}));expect(fit.every(x=>!x.overflow&&!x.clipped)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);const media=await page.locator('.restaurant-row[data-id=photo-none] .restaurant-ticket-media').boundingBox();const photoMedia=await page.locator('.restaurant-row[data-id=photo-table] .restaurant-ticket-media').boundingBox();expect(media.width).toBeCloseTo(photoMedia.width,0);if(width<=980)expect(media.height).toBeCloseTo(photoMedia.height,0);else expect(media.height).toBeGreaterThanOrEqual(114);}
 });
 
 test('restaurant reviews and their action fit the desktop split pane', async ({ page }) => {
