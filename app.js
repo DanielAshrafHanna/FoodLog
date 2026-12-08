@@ -8944,6 +8944,18 @@ function openRestaurantModal(id = null, options = {}) {
     return;
   }
   prepareOverlayOpen(els.restaurantModal);
+  const addButtonBounds = options.addButton?.getBoundingClientRect();
+  if (addButtonBounds?.width && addButtonBounds.height) {
+    els.restaurantModal.dataset.addMotion = "from-button";
+    const right = window.innerWidth - addButtonBounds.right;
+    const bottom = window.innerHeight - addButtonBounds.bottom;
+    const { width, height } = addButtonBounds;
+    els.restaurantModal.style.setProperty("--add-button-clip",
+      `inset(calc(100% - ${bottom + height}px) ${right}px ${bottom}px calc(100% - ${right + width}px) round ${height / 2}px)`);
+  } else {
+    delete els.restaurantModal.dataset.addMotion;
+    els.restaurantModal.style.removeProperty("--add-button-clip");
+  }
   restaurantGuide.reset();
   const photoOwner = id || 'new';
   if (restaurantQueueOwner !== photoOwner) releasePhotoQueue(restaurantPhotoQueue);
@@ -9097,7 +9109,7 @@ function openRestaurantModal(id = null, options = {}) {
   });
 }
 
-function closeRestaurantModal({ clearDraft = false } = {}) {
+function closeRestaurantModal({ clearDraft = false, returnToAddButton = false } = {}) {
   if (!els.restaurantModal.open) return;
   captureChoiceSheet.close();
   if (!clearDraft && !state.editingRestaurantId) {
@@ -9110,8 +9122,15 @@ function closeRestaurantModal({ clearDraft = false } = {}) {
   cancelMapsResolution();
   dirtyForms.delete(els.restaurantForm);
   state.editingRestaurantId = null;
+  const visibleViewport = window.visualViewport;
+  const viewportIsReduced = visibleViewport && Math.ceil(visibleViewport.height) < window.innerHeight;
+  if (returnToAddButton && !viewportIsReduced && els.restaurantModal.dataset.addMotion === "from-button") {
+    els.restaurantModal.dataset.addMotion = "to-button";
+  }
   els.restaurantModal.close();
   afterOverlayExit(els.restaurantModal, () => {
+    delete els.restaurantModal.dataset.addMotion;
+    els.restaurantModal.style.removeProperty("--add-button-clip");
     els.restaurantForm.reset();
     els.restaurantDuplicateWarning.hidden = true;
     els.restaurantDuplicateList.replaceChildren();
@@ -11506,10 +11525,17 @@ async function boot() {
 }
 
 document.querySelector("#quickAddButton").addEventListener("click", () => openRestaurantModal());
-els.dockAddButton?.addEventListener("click", () => openRestaurantModal());
+els.dockAddButton?.addEventListener("click", (event) => {
+  const addButton = event.detail > 0 && phoneChoiceLayout.matches && !prefersReducedMotion()
+    ? event.currentTarget
+    : null;
+  openRestaurantModal(null, { addButton });
+});
 document.querySelector("#exportButton").addEventListener("click", exportData);
 document.querySelector("#createPhotoThumbsButton")?.addEventListener("click", () => void createMissingPhotoThumbs());
-document.querySelector("#closeRestaurantModal").addEventListener("click", closeRestaurantModal);
+document.querySelector("#closeRestaurantModal").addEventListener("click", (event) => {
+  closeRestaurantModal({ returnToAddButton: event.detail > 0 });
+});
 document.querySelector("#deleteRestaurantButton").addEventListener("click", deleteRestaurant);
 // Theme choices stay open so the change is visible, like a segmented control.
 els.accountMenu?.addEventListener("click", (event) => {

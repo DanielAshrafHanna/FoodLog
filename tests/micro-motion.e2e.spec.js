@@ -63,6 +63,79 @@ async function seed(page) {
 }
 
 test.describe("App-wide tactile micro-motion", () => {
+  test("phone Add reveals the sheet from the button and releases taps and drafts on close", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+    const add = page.locator("#dockAddButton");
+    const dialog = page.locator("#restaurantModal");
+    const name = page.locator("#nameInput");
+    const addBox = await add.boundingBox();
+    const addCenter = { x: addBox.x + addBox.width / 2, y: addBox.y + addBox.height / 2 };
+    await dialog.evaluate((sheet, { x, y }) => {
+      window.addSheetTransitions = [];
+      sheet.addEventListener("transitionrun", event => {
+        if (event.target !== sheet || event.propertyName !== "clip-path") return;
+        const close = sheet.querySelector("#closeRestaurantModal");
+        const animation = sheet.getAnimations().find(entry => entry.transitionProperty === "clip-path");
+        window.addSheetTransitions.push({
+          open: sheet.open,
+          addIsTappable: Boolean(document.elementFromPoint(x, y)?.closest("#dockAddButton")),
+          closeHeight: close.getBoundingClientRect().height,
+          shapes: animation?.effect.getKeyframes().map(frame => frame.clipPath)
+        });
+      });
+    }, addCenter);
+
+    await add.click();
+    await expect(dialog).toHaveAttribute("open", "");
+    await expect(name).not.toBeFocused();
+    const transitions = () => page.evaluate(() => window.addSheetTransitions);
+    await expect.poll(transitions).toHaveLength(1);
+    const [opening] = await transitions();
+    expect(opening.open).toBe(true);
+    expect(opening.closeHeight).toBeGreaterThanOrEqual(44);
+    expect(opening.shapes[0]).toMatch(/round [\d.]+px/);
+    expect(opening.shapes.at(-1)).toBe("inset(-48px -24px -24px)");
+
+    await name.fill("Draft from Add motion");
+    await dialog.locator("#closeRestaurantModal").click();
+    await expect(dialog).not.toHaveAttribute("open");
+    const supportsReturn = await page.evaluate(() => CSS.supports("overlay", "auto"));
+    await expect.poll(transitions).toHaveLength(supportsReturn ? 2 : 1);
+    if (supportsReturn) {
+      const [, closing] = await transitions();
+      expect(closing.open).toBe(false);
+      expect(closing.addIsTappable).toBe(true);
+      expect(closing.shapes.at(-1)).toBe(opening.shapes[0]);
+    }
+    await page.mouse.click(addCenter.x, addCenter.y);
+    await expect(name).toHaveValue("Draft from Add motion");
+
+    await dialog.evaluate(sheet => Promise.allSettled(sheet.getAnimations({ subtree: true }).map(animation => animation.finished)));
+    await dialog.locator(".sheet-handle").evaluate(handle => {
+      const rect = handle.getBoundingClientRect();
+      for (const [type, distance] of [["pointerdown", 0], ["pointermove", 160], ["pointerup", 160]]) {
+        handle.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, button: 0, pointerId: 21, pointerType: "touch", isPrimary: true,
+          clientX: rect.left + rect.width / 2, clientY: rect.top + distance
+        }));
+      }
+    });
+    await expect(dialog).not.toHaveAttribute("open");
+    expect((await transitions()).filter(entry => !entry.open)).toHaveLength(supportsReturn ? 1 : 0);
+
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveAttribute("open", "");
+    await expect(dialog).not.toHaveAttribute("data-add-motion");
+    await page.keyboard.press("Escape");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await add.click();
+    await expect(dialog).toHaveAttribute("open", "");
+    await expect(dialog).not.toHaveAttribute("data-add-motion");
+  });
+
   test("mobile bookmark pops card icon + dock count, toast swipes away, and #detailFab morphs cleanly across tabs", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page);

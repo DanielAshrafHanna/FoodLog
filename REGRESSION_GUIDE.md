@@ -761,6 +761,7 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 
 ## Add and Edit restaurant hierarchy
 
+- On phones, tap the floating Add button. The sheet reveals from that button with full-size controls. A pointer tap on Close returns toward the button when the browser supports top-layer exit transitions. The next tap can reopen the draft while the exit plays. Swipe-down keeps its own motion, keyboard and reduced-motion skip the reveal, and Save still opens Place Detail. Covered in [micro-motion](tests/micro-motion.e2e.spec.js) and [restaurant form](tests/restaurant-form.e2e.spec.js).
 - Scroll to the bottom of Add, close it, then open an existing restaurant in Edit. Confirm Edit opens with the name visible, the saved Google Maps link does not open a preview by itself, and the review and saved secondary branches are collapsed. A name-only edit must retain their values. The review and branches must open with pointer or keyboard activation. Add with Visited must continue to open the review automatically.
 - Try saving a collapsed branch with an invalid URL. The branch opens, the error appears beside the URL and is tied to it with `aria-describedby`, and focus moves to the field. Correct the URL and save with the other values intact. Also check that a blank restaurant name directs focus to the name.
 

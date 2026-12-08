@@ -15900,6 +15900,60 @@ dialog.dish-photos-modal .sheet-handle {
   }
 }
 
+/* Reveal the capture sheet from the phone's Add button without scaling its controls. */
+@media (max-width: 680px) and (prefers-reduced-motion: no-preference) {
+  @supports (clip-path: inset(0 round 1px)) {
+    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] {
+      clip-path: inset(-48px -24px -24px);
+      transition: clip-path var(--modal-open-dur) var(--ease-out), opacity var(--modal-close-dur) var(--ease-out);
+    }
+
+    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] > .capture-card > * {
+      transition: opacity var(--modal-close-dur) var(--ease-out) calc(var(--modal-open-dur) - var(--modal-close-dur));
+    }
+
+    @starting-style {
+      html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] {
+        clip-path: var(--add-button-clip);
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="from-button"][open] > .capture-card > * {
+        opacity: 0;
+      }
+    }
+
+    html[data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
+      transition: none;
+    }
+
+    @supports (overlay: auto) and (transition-behavior: allow-discrete) {
+      html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
+        --add-sheet-exit-fade: calc(var(--modal-close-dur) / 4);
+        clip-path: var(--add-button-clip);
+        transform: translateY(0);
+        transition:
+          clip-path calc(var(--modal-close-dur) - var(--add-sheet-exit-fade)) var(--ease-out) var(--add-sheet-exit-fade),
+          opacity var(--add-sheet-exit-fade) var(--ease-out) calc(var(--modal-close-dur) - var(--add-sheet-exit-fade)),
+          display var(--modal-close-dur), overlay var(--modal-close-dur);
+        transition-behavior: allow-discrete;
+      }
+
+      html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) > .capture-card > * {
+        opacity: 0;
+        transition: opacity var(--add-sheet-exit-fade) var(--ease-out);
+      }
+
+      #restaurantModal[data-add-motion="to-button"]:not([open])::backdrop {
+        opacity: 0;
+        pointer-events: none;
+        transition-duration: var(--modal-close-dur);
+      }
+    }
+  }
+}
+
 /* Keep Google Maps link flat inside Locations (no nested card-inside-card clutter) */
 #restaurantForm .maps-capture-card {
   padding: 0;
