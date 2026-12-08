@@ -204,7 +204,7 @@ test.describe("Order in section — desktop & mobile UX", () => {
     await expect(page.locator('#journalSectionSwitch [data-section="order_in"]')).toHaveAttribute("aria-pressed", "true");
     const movedRow = page.locator('.restaurant-row[data-id="place-dinein-hailong"]');
     await expect(movedRow).toBeVisible();
-    await expect(movedRow.locator(".card-media-visit")).toContainText("Not ordered");
+    await expect(movedRow.locator(".card-footer-visit")).toContainText("Not ordered");
   });
 
   test("resolves cold ?place=<id> deep link into Order in and fits 320px/390px mobile dock without overflow", async ({ page }) => {

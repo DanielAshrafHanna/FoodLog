@@ -185,12 +185,13 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const imgBox = await photoCard.locator(".restaurant-ticket-media > img").boundingBox();
   expect(Math.abs(imgBox.height - mediaBox.height)).toBeLessThanOrEqual(1);
 
-  // Imageless card has dotted texture, dark glass Not visited pill, and quick "+ Add photo" button
+  // Imageless card has dotted texture, clean photo surface (only Bookmark), footer Not visited status, and quick "+ Add photo" button
   const imagelessCard = page.locator('.restaurant-row[data-id="place-dainties"]');
   const bgImage = await imagelessCard.locator(".restaurant-ticket-media--empty").evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(bgImage).toContain("radial-gradient");
-  const notVisitedBg = await imagelessCard.locator(".card-media-visit").evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(notVisitedBg).toContain("rgba(17, 24, 39");
+  await expect(imagelessCard.locator(".card-media-visit")).toHaveCount(0);
+  await expect(imagelessCard.locator(".card-media-rating")).toHaveCount(0);
+  await expect(imagelessCard.locator(".card-footer-visit")).toContainText("Not visited");
   await expect(imagelessCard.locator('[data-action="quick-add-photo"]')).toBeVisible();
 
   // Unvisited Place Detail: crisp 48px Log visit & rate button (never stretched vertically!)

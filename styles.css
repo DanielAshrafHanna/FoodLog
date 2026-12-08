@@ -15052,13 +15052,13 @@ html .restaurant-row .restaurant-ticket-media > img {
 }
 .card-media-top {
   position: absolute;
-  top: 11px;
-  left: 11px;
-  right: 11px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   pointer-events: none;
 }
@@ -15102,25 +15102,37 @@ html .restaurant-row .card-media-pill.card-media-visit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 18%);
+  border: 1px solid rgb(20 47 56 / 10%);
   border-radius: 999px;
-  background: rgb(17 24 39 / 76%);
-  color: #ffffff;
+  background: rgb(255 255 255 / 92%);
+  color: #142f38;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 16%);
   cursor: pointer;
-  transition: transform 140ms var(--ease-spring), background-color 150ms var(--ease-out);
+  transition: transform 140ms var(--ease-spring), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+html.dark-theme .card-media-bookmark {
+  border-color: rgb(255 255 255 / 16%);
+  background: rgb(24 23 21 / 84%);
+  color: #f8f5f0;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 34%);
 }
 .card-media-bookmark::after {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -4px;
 }
 .card-media-bookmark.is-active {
   background: var(--action-bg);
+  border-color: transparent;
   color: var(--action-ink);
   box-shadow: 0 2px 10px rgb(7 61 74 / 32%);
+}
+html.dark-theme .card-media-bookmark.is-active {
+  background: var(--action-bg);
+  color: var(--action-ink);
 }
 .card-media-bookmark:active {
   transform: scale(0.9);
@@ -15264,14 +15276,21 @@ html.dark-theme .detail-title .detail-hero--placeholder .detail-hero-add-photo {
   border-color: var(--line-strong);
 }
 
-/* Ultra-clean 2-line restaurant card footer */
+/* Ultra-clean 2-line restaurant card footer (Hybrid layout: Name + ★ score on line 1, Meta + ✓ Visited on line 2) */
 html .restaurant-row .restaurant-main {
   padding: 13px 15px 14px;
-  gap: 4px;
+  gap: 5px;
+}
+html .restaurant-row .restaurant-row-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 html .restaurant-row .restaurant-name-line {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
   min-width: 0;
 }
@@ -15281,11 +15300,70 @@ html .restaurant-row .restaurant-name-line h3 {
   overflow: visible;
   white-space: normal;
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.25;
+  line-height: 1.22;
   margin: 0;
+}
+html .restaurant-row .restaurant-row-end {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+}
+html .restaurant-row .rating-badge:not(.rating-badge--none) {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+html .restaurant-row .rating-badge--none {
+  display: none;
+}
+html .restaurant-row:hover .rating-badge {
+  transform: none;
+}
+html .restaurant-row .rating-badge-star {
+  display: inline;
+  color: var(--rating-star, #d97706);
+  font-size: 13.5px;
+  line-height: 1;
+  opacity: 1;
+}
+html .restaurant-row .rating-badge-scale {
+  display: none;
+}
+html .restaurant-row .rating-badge-value {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--rating-color, #9a4e04);
+  letter-spacing: -0.01em;
+}
+html.dark-theme .restaurant-row .rating-badge-star,
+html.dark-theme .restaurant-row .rating-badge-value {
+  color: #f5b959;
+}
+html .restaurant-row .rating-badge-sub {
+  display: inline;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--muted);
+  opacity: 1;
+  margin-left: 1px;
 }
 .restaurant-branch-pill {
   display: inline-flex;
@@ -15300,12 +15378,37 @@ html .restaurant-row .restaurant-name-line h3 {
   flex: none;
 }
 .restaurant-card-meta-line {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
-  white-space: normal;
+}
+.restaurant-card-meta-copy {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.card-footer-visit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.card-footer-visit.visit-status--been {
+  color: #216650;
+}
+html.dark-theme .card-footer-visit.visit-status--been {
+  color: #7dd3b5;
+}
+.card-footer-visit .card-visit-check {
+  color: currentColor;
+  font-weight: 800;
 }
 html .restaurant-row .restaurant-card-meta-line .meta-row--inline {
   display: inline;
@@ -15335,7 +15438,6 @@ html .restaurant-row .restaurant-card-meta-line .pill.price .pill-label {
     max-height: 260px;
     border-radius: 0;
   }
-  html .restaurant-row .restaurant-row-end,
   html .restaurant-row .want-to-go-mark {
     display: none;
   }
@@ -15524,7 +15626,7 @@ body.has-floating-chrome-blocker .detail-floating-fab {
   body:not(.mobile-detail-view) .detail-floating-fab {
     display: none;
   }
-  html:is(.is-detail-swipe-dragging, .is-detail-swipe-settling, .is-detail-closing) .detail-floating-fab {
+  html:is(.is-detail-swipe-dragging, .is-detail-closing) .detail-floating-fab {
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms var(--ease-out);
@@ -17730,54 +17832,58 @@ html .list-header .journal-section-bar {
 }
 
 .journal-section-switch {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 1px 4px rgb(11 35 40 / 4%);
+  gap: 22px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 html.dark-theme .journal-section-switch {
-  background: var(--panel);
-  border-color: var(--line);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
+  background: transparent;
+  border-bottom-color: var(--line);
+  box-shadow: none;
 }
 
 .journal-section-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 2px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--muted);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--ease-out);
 }
 
 .journal-section-tab svg {
   flex: none;
-  opacity: 0.82;
+  opacity: 0.78;
+  transition: opacity 160ms var(--ease-out);
 }
 
 .journal-section-tab:hover:not(.active) {
   color: var(--ink);
-  background: var(--panel-soft);
+  background: transparent;
 }
 
 .journal-section-tab:active {
-  transform: scale(0.97);
+  transform: none;
 }
 
 .journal-section-tab:focus-visible {
@@ -17786,9 +17892,10 @@ html.dark-theme .journal-section-switch {
 }
 
 .journal-section-tab.active {
-  background: var(--action-bg);
-  color: var(--action-ink);
-  box-shadow: 0 1px 4px rgb(7 61 74 / 16%);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: none;
 }
 
 .journal-section-tab.active svg {
@@ -17796,7 +17903,31 @@ html.dark-theme .journal-section-switch {
 }
 
 html.dark-theme .journal-section-tab.active {
-  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.journal-section-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--ink);
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.journal-section-indicator.is-immediate,
+html[data-overlay-input="keyboard"] .journal-section-indicator {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-section-indicator {
+    transition: none;
+  }
 }
 
 .primary-nav-item.is-section-dimmed {
@@ -17843,7 +17974,7 @@ html.dark-theme .journal-section-tab.active {
     width: 100%;
   }
   .journal-section-tab {
-    padding: 0 12px;
+    padding: 0 2px;
   }
 }
 

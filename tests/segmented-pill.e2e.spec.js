@@ -68,7 +68,7 @@ async function seedApp(page, { theme = "light", bookmarks = ["seg-dine-1", "seg-
     localStorage.setItem("plate-log-theme", initialTheme);
   }, { data: FIXTURE, initialTheme: theme, savedIds: bookmarks });
   await page.goto("/");
-  await expect(page.locator("#journalSectionSwitch")).toHaveAttribute("data-segmented-enhanced", "true");
+  await expect(page.locator("#visitFilter")).toHaveAttribute("data-segmented-enhanced", "true");
 }
 
 async function dispatchDrag(page, selector, fromX, toX, y, { cancel = false, steps = 6 } = {}) {
@@ -128,19 +128,25 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedApp(page);
 
-    const switchEl = page.locator("#journalSectionSwitch");
-    const dineBtn = switchEl.locator('[data-section="dine_in"]');
-    const orderBtn = switchEl.locator('[data-section="order_in"]');
-    const dineBox = await dineBtn.boundingBox();
-    const orderBox = await orderBtn.boundingBox();
+    // Journal section uses underline tabs with sliding indicator (not a filled pill bar).
+    const orderTab = page.locator('#journalSectionSwitch [data-section="order_in"]');
+    await orderTab.click();
+    await expect(orderTab).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/section=order-in/);
 
-    // Start dragging from Dine in -> Order in and inspect mid-drag state before release
+    // Start dragging #visitFilter from All -> Ordered and inspect mid-drag clipped overlay before release.
+    const visitEl = page.locator("#visitFilter");
+    const allBtn = visitEl.locator('[data-visit="all"]');
+    const orderedBtn = visitEl.locator('[data-visit="been"]');
+    const allBox = await allBtn.boundingBox();
+    const orderedBox = await orderedBtn.boundingBox();
+
     const midState = await page.evaluate(({ x0, x1, py }) => {
-      const track = document.querySelector("#journalSectionSwitch");
-      const order = track.querySelector('[data-section="order_in"]');
+      const track = document.querySelector("#visitFilter");
+      const ordered = track.querySelector('[data-visit="been"]');
       let clicksDuringDrag = 0;
       const listener = () => { clicksDuringDrag += 1; };
-      order.addEventListener("click", listener);
+      ordered.addEventListener("click", listener);
 
       const mk = (type, x) => new PointerEvent(type, {
         bubbles: true, cancelable: true, clientX: x, clientY: py,
@@ -156,38 +162,32 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
         isAnimating: track.classList.contains("is-seg-animating"),
         overlayVisible: overlay ? getComputedStyle(overlay).visibility === "visible" : false,
         overlayClip: overlay?.style.clipPath || "",
-        orderPressedBeforeRelease: order.getAttribute("aria-pressed"),
-        clicksDuringDrag,
-        urlBeforeRelease: location.search
+        orderedPressedBeforeRelease: ordered.getAttribute("aria-pressed"),
+        clicksDuringDrag
       };
 
       track.dispatchEvent(mk("pointerup", x1));
       const clicksAfterRelease = clicksDuringDrag;
-      order.removeEventListener("click", listener);
+      ordered.removeEventListener("click", listener);
       return { ...snap, clicksAfterRelease };
     }, {
-      x0: dineBox.x + dineBox.width / 2,
-      x1: orderBox.x + orderBox.width / 2,
-      py: dineBox.y + dineBox.height / 2
+      x0: allBox.x + allBox.width / 2,
+      x1: orderedBox.x + orderedBox.width / 2,
+      py: allBox.y + allBox.height / 2
     });
 
     expect(midState.isDragging).toBe(true);
     expect(midState.isAnimating).toBe(true);
     expect(midState.overlayVisible).toBe(true);
     expect(midState.overlayClip).toContain("inset(");
-    expect(midState.orderPressedBeforeRelease).toBe("false");
+    expect(midState.orderedPressedBeforeRelease).toBe("false");
     expect(midState.clicksDuringDrag).toBe(0);
-    expect(midState.urlBeforeRelease).not.toContain("order-in");
     expect(midState.clicksAfterRelease).toBe(1);
+    await expect(orderedBtn).toHaveAttribute("aria-pressed", "true");
 
-    await expect(orderBtn).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL(/section=order-in/);
-
-    // Now drag #visitFilter in Order in from All -> Ordered, and verify bounded outer-edge pull
-    const allBtn = page.locator('#visitFilter [data-visit="all"]');
-    const orderedBtn = page.locator('#visitFilter [data-visit="been"]');
-    const allBox = await allBtn.boundingBox();
-    const orderedBox = await orderedBtn.boundingBox();
+    // Reset back to All, then verify bounded outer-edge pull on #visitFilter
+    await allBtn.click();
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
 
     const edgePullCheck = await page.evaluate(({ x0, x1, py }) => {
       const track = document.querySelector("#visitFilter");
@@ -339,12 +339,12 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     for (const theme of ["light", "dark"]) {
       await seedApp(page, { theme });
       await page.locator('#journalSectionSwitch [data-section="order_in"]').click();
-      await expect(page.locator("#journalSectionSwitch")).not.toHaveClass(/is-seg-animating/);
+      await expect(page.locator("#visitFilter")).not.toHaveClass(/is-seg-animating/);
 
       const violations = await page.evaluate(async (axeSource) => {
         if (!window.axe) eval(axeSource);
         const res = await window.axe.run(
-          { include: [["#journalSectionSwitch"], ["#visitFilter"], ["#mobileDockNav"]] },
+          { include: [["#journalSectionSwitch"], ["#visitFilter"], ["#mobileDockNav"], [".restaurant-row"]] },
           { runOnly: { type: "rule", values: ["color-contrast", "button-name", "aria-valid-attr-value", "duplicate-id"] } }
         );
         return res.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }));

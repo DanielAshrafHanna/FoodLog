@@ -947,6 +947,7 @@ const els = {
   filterBar: document.querySelector("#filterBar"),
   journalSectionBar: document.querySelector("#journalSectionBar"),
   journalSectionSwitch: document.querySelector("#journalSectionSwitch"),
+  journalSectionIndicator: document.querySelector("#journalSectionIndicator"),
   fastFoodChipButton: document.querySelector("#fastFoodChipButton"),
   locationFilterField: document.querySelector("#locationFilterField"),
   fastFoodFilterRow: document.querySelector("#fastFoodFilterRow"),
@@ -6856,9 +6857,14 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
     : "";
   const avg = averageRating(restaurant);
   const count = restaurantRatings(restaurant).length;
+  const isVisited = restaurantVisitStatus(restaurant) === "been";
+  const visitLabel = isVisited
+    ? (isOrderIn ? "Ordered" : "Visited")
+    : (isOrderIn ? "Not ordered" : "Not visited");
+  const visitStatusHtml = `<span class="card-footer-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? `<span class="card-visit-check" aria-hidden="true">✓</span> ${visitLabel}` : visitLabel}</span>`;
   return `
           <button type="button" class="restaurant-card-open" aria-label="${escapeHtml(restaurantRowLabel(restaurant))}"></button>
-          ${restaurantTicketMedia(restaurant, { avg, count, isPrimaryLcp })}
+          ${restaurantTicketMedia(restaurant, { isPrimaryLcp })}
           <div class="restaurant-main">
             <div class="restaurant-row-heading">
               <div class="restaurant-name-line">
@@ -6872,14 +6878,15 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
               <div class="restaurant-row-end">
                 ${avg === null
                   ? `<div class="rating-badge rating-badge--none" aria-label="No rating yet"><span class="rating-badge-value">–</span><span class="rating-badge-sub">Not rated</span></div>`
-                  : `<div class="rating-badge" aria-label="Average rating ${formatRating(avg)} out of 5 from ${count} ${count === 1 ? "person" : "people"}"><span class="rating-badge-star" aria-hidden="true">★</span><span class="rating-badge-value">${formatRating(avg)}</span><span class="rating-badge-scale" aria-hidden="true">/ 5</span><span class="rating-badge-sub" aria-hidden="true">${count} ${count === 1 ? "rating" : "ratings"}</span></div>`}
+                  : `<div class="rating-badge" aria-label="Average rating ${formatRating(avg)} out of 5 from ${count} ${count === 1 ? "person" : "people"}"><span class="rating-badge-star" aria-hidden="true">★</span><span class="rating-badge-value">${formatRating(avg)}</span><span class="rating-badge-scale" aria-hidden="true">/ 5</span><span class="rating-badge-sub" aria-hidden="true">(${count})</span></div>`}
               </div>
+            </div>
+            <div class="restaurant-card-meta-line">
+              <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
+              ${visitStatusHtml}
             </div>
             ${matchedDishHint(restaurant)}
             ${highlightMarkup}
-            <div class="restaurant-card-meta-line">
-              ${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}
-            </div>
           </div>`;
 }
 
@@ -6937,40 +6944,29 @@ function updateListSelection() {
   });
 }
 
-function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), count = restaurantRatings(restaurant).length, isPrimaryLcp = false } = {}) {
+function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
   const media = restaurantPrimaryMedia(restaurant);
   const canQuickPhoto = state.canEdit || !canUseSupabase;
   const bookmarked = isWantToGo(restaurant);
   const showBookmark = isWantToGoVisible();
-  const isOrderIn = restaurantIsOrderIn(restaurant);
-  const isVisited = restaurantVisitStatus(restaurant) === "been";
-  const beenText = isOrderIn ? "Ordered" : "Visited";
-  const wantText = isOrderIn ? "Not ordered" : "Not visited";
-  const visitOverlay = `<span class="card-media-pill card-media-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? `<span class="card-visit-check" aria-hidden="true">✓</span> ${beenText}` : wantText}</span>`;
   const bookmarkOverlay = showBookmark
     ? `<button type="button" class="card-media-bookmark${bookmarked ? " is-active" : ""}" data-action="card-toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? `Remove ${escapeHtml(restaurant.name)} from Bookmarks` : `Bookmark ${escapeHtml(restaurant.name)}`}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="${bookmarked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
       </button>`
     : "";
-  const ratingOverlay = avg !== null
-    ? `<span class="card-media-pill card-media-rating" aria-hidden="true"><span class="card-rating-star">★</span> ${formatRating(avg)}</span>`
-    : "";
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
     return `<div class="restaurant-ticket-media">
       <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
-      <div class="card-media-scrim" aria-hidden="true"></div>
-      <div class="card-media-top">${visitOverlay}${bookmarkOverlay}</div>
-      ${ratingOverlay ? `<div class="card-media-bottom">${ratingOverlay}</div>` : ""}
+      ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     </div>`;
   }
   return `<div class="restaurant-ticket-media restaurant-ticket-media--empty">
     <div class="restaurant-ticket-placeholder" aria-hidden="true">
       <span class="placeholder-utensil-badge">${dishPlaceholderIcon}</span>
     </div>
-    <div class="card-media-top">${visitOverlay}${bookmarkOverlay}</div>
+    ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">+ Add photo</button>` : ""}
-    ${ratingOverlay ? `<div class="card-media-bottom">${ratingOverlay}</div>` : ""}
   </div>`;
 }
 
@@ -8064,6 +8060,24 @@ function renderDishRatingsFullList(dish) {
   });
 }
 
+let journalSectionIndicatorInitialized = false;
+function syncJournalSectionIndicator({ immediate = false } = {}) {
+  const switchEl = els.journalSectionSwitch;
+  const indicator = els.journalSectionIndicator;
+  if (!switchEl || !indicator) return;
+  const active = switchEl.querySelector('.journal-section-tab.active') ?? switchEl.querySelector('[data-section]');
+  if (!active || !active.offsetWidth) return;
+  const skipMotion = immediate || !journalSectionIndicatorInitialized || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard";
+  if (skipMotion) indicator.classList.add("is-immediate");
+  indicator.style.width = `${active.offsetWidth}px`;
+  indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (skipMotion) {
+    void indicator.offsetWidth;
+    indicator.classList.remove("is-immediate");
+  }
+  journalSectionIndicatorInitialized = true;
+}
+
 function syncPrimaryNavUI() {
   const isOrderInSection = state.section === "order_in";
   document.documentElement.dataset.journalSection = state.section;
@@ -8072,6 +8086,7 @@ function syncPrimaryNavUI() {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
+  syncJournalSectionIndicator();
   document.querySelectorAll("[data-nav]").forEach((button) => {
     const isMapButton = button.dataset.nav === "map";
     const active = !isOrderInSection && button.dataset.nav === state.activeSurface
@@ -12518,10 +12533,6 @@ var segmentedPills = {
     itemSelector: ".mobile-dock-tab",
     variant: "strong"
   }),
-  journalSection: bindSegmentedPill(els.journalSectionSwitch, {
-    itemSelector: ".journal-section-tab",
-    variant: "strong"
-  }),
   visitFilter: bindSegmentedPill(els.visitFilter, {
     itemSelector: ".visit-chip",
     variant: "strong"
@@ -12779,6 +12790,8 @@ els.journalSectionSwitch?.addEventListener("click", (event) => {
   if (!button) return;
   setJournalSection(button.dataset.section);
 });
+window.addEventListener("resize", () => syncJournalSectionIndicator({ immediate: true }), { passive: true });
+document.fonts?.ready?.then(() => syncJournalSectionIndicator({ immediate: true }));
 
 els.fastFoodChipButton?.addEventListener("click", () => {
   state.fastFoodFilter = !state.fastFoodFilter;

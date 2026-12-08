@@ -290,4 +290,44 @@ test.describe("2026 UX, CWV & Native Motion Standards", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("Hybrid browse design: underline Dine in / Order in indicator and decluttered photo cards across 320px, 390px, and 1280px", async ({ page }) => {
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await seed(page, makeFixture(3));
+
+      // 1. Underline section indicator tracks active tab cleanly.
+      const dineInTab = page.locator('#journalSectionSwitch [data-section="dine_in"]');
+      const orderInTab = page.locator('#journalSectionSwitch [data-section="order_in"]');
+      const indicator = page.locator("#journalSectionIndicator");
+      await expect(indicator).toBeVisible();
+      const dineMetrics = await page.evaluate(() => {
+        const tab = document.querySelector('#journalSectionSwitch [data-section="dine_in"]').getBoundingClientRect();
+        const ind = document.querySelector("#journalSectionIndicator").getBoundingClientRect();
+        return { dx: Math.abs(ind.left - tab.left), dw: Math.abs(ind.width - tab.width), overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      expect(dineMetrics.dx).toBeLessThanOrEqual(2);
+      expect(dineMetrics.dw).toBeLessThanOrEqual(2);
+      expect(dineMetrics.overflowX).toBe(0);
+
+      // 2. Cards keep only Bookmark on the photo and show Name + ★ score (count) + footer visit status.
+      const firstCard = page.locator(".restaurant-row").first();
+      await expect(firstCard.locator(".card-media-visit")).toHaveCount(0);
+      await expect(firstCard.locator(".card-media-rating")).toHaveCount(0);
+      await expect(firstCard.locator(".rating-badge")).toBeVisible();
+      await expect(firstCard.locator(".rating-badge")).toContainText("4.5");
+      await expect(firstCard.locator(".rating-badge-sub")).toHaveText("(1)");
+      await expect(firstCard.locator(".card-footer-visit")).toBeVisible();
+      await expect(firstCard.locator(".card-footer-visit")).toContainText("Visited");
+
+      // 3. Switching to Order in moves underline indicator under Order in without overflow.
+      await orderInTab.click();
+      await expect(orderInTab).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => page.evaluate(() => {
+        const tab = document.querySelector('#journalSectionSwitch [data-section="order_in"]').getBoundingClientRect();
+        const ind = document.querySelector("#journalSectionIndicator").getBoundingClientRect();
+        return Math.abs(ind.left - tab.left) + Math.abs(ind.width - tab.width);
+      })).toBeLessThanOrEqual(3);
+    }
+  });
 });
