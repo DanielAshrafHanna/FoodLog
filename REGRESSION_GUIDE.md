@@ -482,8 +482,10 @@ Historical picker bug: both manual people fields have since been removed. The st
 |--|--|
 | **Symptom** | Phone back from a restaurant exits the site, or OAuth `?code=` is stripped before `getSession()`. |
 | **Cause** | Browse state used `replaceState` only, so there was no history entry for a place or surface. A naive `popstate` handler can also rewrite the OAuth return URL. `saveFilterPrefs()` also called `replaceState` for the new Map/Pick URL before the surface `pushState`, so Back left the site. |
-| **Fix** | `pushState` when mobile detail opens or the Places/Map/Pick surface changes, including when a filter persist would otherwise `replaceState` that change. `popstate` restores that snapshot (from `history.state` or the URL). Filter edits and auth param stripping stay on `replaceState` and keep the `foodlog` history state. The history handler no-ops while OAuth params are present. |
+| **Fix** | `pushState` when mobile detail opens or the user explicitly chooses a different browse surface. `popstate` restores the snapshot from `history.state` or the URL. Filter edits, Dine in / Order in switches, and auth param stripping use `replaceState`. The history handler no-ops while OAuth params are present. |
 | **Do not regress** | Stripping `?code=` before `getSession()`; `await`ing auth inside `onAuthStateChange`; treating `?code=` as an error; intercepting OAuth navigations in `sw.js`; calling `saveFilterPrefs()` / `replaceState` for a Map or Pick change before `pushState`. |
+
+Switch sections several times, including from the cross-section search prompt. Keep the active section in the URL and preserve the search. Browser Back skips the toggles and Forward restores the latest selected section. Opening a place on mobile still creates one Back step to its section. A section switch can hide and restore the desktop Map within the same entry. [Browser regression](tests/segmented-pill.e2e.spec.js).
 
 ### 25. Mobile Safari restaurant queue rendering
 

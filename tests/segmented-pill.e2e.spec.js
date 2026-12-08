@@ -60,10 +60,10 @@ const FIXTURE = [
 
 async function seedApp(page, { theme = "light", bookmarks = ["seg-dine-1", "seg-order-1"] } = {}) {
   await page.route("**/config.js*", (route) =>
-    route.fulfill({ contentType: "application/javascript", body: "window.__FOODLOG_CONFIG__ = {};" })
+    route.fulfill({ contentType: "application/javascript", body: "window.PLATE_LOG_CONFIG = {};" })
   );
   await page.addInitScript(({ data, initialTheme, savedIds }) => {
-    localStorage.setItem("plate-log-restaurants-v2", JSON.stringify(data));
+    localStorage.setItem("plate-log-data-v1", JSON.stringify(data));
     localStorage.setItem("plate-log-want-to-go-v1", JSON.stringify(savedIds));
     localStorage.setItem("plate-log-theme", initialTheme);
   }, { data: FIXTURE, initialTheme: theme, savedIds: bookmarks });
@@ -95,6 +95,35 @@ async function dispatchDrag(page, selector, fromX, toX, y, { cancel = false, ste
 }
 
 test.describe("Sticky-resistance segmented pill selectors", () => {
+  test("repeated journal switches stay in one browser history entry", async ({ page, isMobile }) => {
+    await page.route("**/previous-page", route => route.fulfill({ body: "Previous page", contentType: "text/html" }));
+    await page.goto("/previous-page");
+    await seedApp(page);
+
+    const dineIn = page.locator('#journalSectionSwitch [data-section="dine_in"]');
+    const orderIn = page.locator('#journalSectionSwitch [data-section="order_in"]');
+    for (const section of [orderIn, dineIn, orderIn, dineIn, orderIn]) {
+      await section.click();
+      await expect(section).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(page).toHaveURL(/section=order-in/);
+
+    if (isMobile) {
+      await page.locator('.restaurant-row[data-id="seg-order-1"] .restaurant-card-open').click();
+      await expect(page).toHaveURL(/place=seg-order-1/);
+      await page.goBack();
+      await expect(page).not.toHaveURL(/place=/);
+      await expect(orderIn).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("body")).not.toHaveClass(/mobile-detail-view/);
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/previous-page$/);
+    await page.goForward();
+    await expect(page).toHaveURL(/section=order-in/);
+    await expect(orderIn).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("phone 390px: drags preview with clipped overlay, commit once on release, and cancel cleanly", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedApp(page);

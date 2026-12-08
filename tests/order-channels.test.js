@@ -23,7 +23,6 @@ import {
   browseQueryValues,
   browseSnapshot,
   shouldPushBrowseSnapshot,
-  shouldPushSection,
   snapshotsEqual
 } from "../lib/navigation.js";
 import {
@@ -161,10 +160,13 @@ describe("order-channels and Order in domain helpers", () => {
 
     const dineInSnap = browseSnapshot({ selectedId: "a", section: "dine_in", activeSurface: "places" });
     const orderInSnap = browseSnapshot({ selectedId: "b", section: "order_in", activeSurface: "map" });
+    const dineInMap = browseSnapshot({ selectedId: "a", section: "dine_in", activeSurface: "map" });
     expect(orderInSnap.activeSurface).toBe("places");
-    expect(shouldPushSection(dineInSnap, orderInSnap)).toBe(true);
     expect(snapshotsEqual(dineInSnap, orderInSnap)).toBe(false);
-    expect(shouldPushBrowseSnapshot(dineInSnap, orderInSnap)).toBe(true);
+    expect(shouldPushBrowseSnapshot(dineInSnap, orderInSnap)).toBe(false);
+    expect(shouldPushBrowseSnapshot(dineInMap, orderInSnap)).toBe(false);
+    expect(shouldPushBrowseSnapshot(orderInSnap, dineInMap)).toBe(false);
+    expect(shouldPushBrowseSnapshot(orderInSnap, dineInMap, { push: true })).toBe(true);
 
     const rowA = restaurantRowFingerprint({ id: "1", name: "Smash", journalSection: "order_in" }, { highlightDish: "" });
     const rowB = restaurantRowFingerprint({ id: "1", name: "Smash", journalSection: "order_in" }, { highlightDish: "d1:Double Smash:must_order" });

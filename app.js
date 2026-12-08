@@ -7958,7 +7958,7 @@ function syncPrimaryNavUI() {
   });
 }
 
-function setJournalSection(section, { preserveSearch = false } = {}) {
+function setJournalSection(section) {
   const next = normalizeJournalSection(section);
   if (state.section === next) return;
   detailNavigation.begin();
@@ -7976,11 +7976,7 @@ function setJournalSection(section, { preserveSearch = false } = {}) {
   }
   state.mobileDetailOpen = false;
   browseSelectionChanged = true;
-  if (!preserveSearch && els.searchInput) {
-    // Keep search intact when explicitly switching via cross-section match; otherwise keep user's query too unless cleared.
-  }
   syncPrimaryNavUI();
-  writeBrowseHistory({ push: true });
   saveFilterPrefs();
   void paintWithTransition(() => {
     render();
@@ -13094,7 +13090,7 @@ els.restaurantList.addEventListener("click", (event) => {
   }
   const crossSectionButton = event.target.closest('[data-switch-section-search]');
   if (crossSectionButton) {
-    setJournalSection(crossSectionButton.dataset.switchSectionSearch, { preserveSearch: true });
+    setJournalSection(crossSectionButton.dataset.switchSectionSearch);
     return;
   }
   const recovery = event.target.closest('[data-browse-recovery]');

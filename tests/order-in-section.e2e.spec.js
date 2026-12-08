@@ -157,8 +157,10 @@ test.describe("Order in section — desktop & mobile UX", () => {
     // Cross-section search recovery from Order in finds Dine in place
     await page.locator("#searchInput").fill("Hailong");
     await expect(page.locator('[data-switch-section-search="dine_in"]')).toContainText("See 1 match in Dine in");
+    const historyLength = await page.evaluate(() => history.length);
     await page.locator('[data-switch-section-search="dine_in"]').click();
     await expect(page.locator('#journalSectionSwitch [data-section="dine_in"]')).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
     await expect(page.locator(".restaurant-row")).toHaveCount(1);
     await expect(page.locator(".restaurant-row h3")).toHaveText(["Hailong"]);
   });
