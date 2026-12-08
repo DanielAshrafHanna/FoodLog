@@ -21,6 +21,13 @@ These rules apply to work in this repository.
 - **Database migrations:** Test additive SQL migrations in a disposable database first, get Dany's explicit approval before touching production Supabase, and apply migrations before pushing dependent frontend changes (`docs/SUPABASE_ROLLOUT.md`).
 - **Record & rollback:** Record verified releases in `thought_Process.md` and `docs/CLOUDFLARE_RELEASES.md` (note: docs-only pushes also trigger a Workers Build with identical frontend assets). See `docs/CLOUDFLARE_RELEASES.md` for manual branch switches and immediate rollbacks.
 
+## Performance invariants (enforced in `tests/performance-guardrails.test.js` & `tests/render-performance.e2e.spec.js`)
+
+- **Bundling & SW (Wave 1):** Keep `app.js` bundled in `build.mjs`, copy only referenced `RUNTIME_ASSETS` into `dist/` (never master `-source.png` files), and keep `?v=${BUILD_ID}` shell scripts/styles cache-first in `sw.js` (while bypassing `/config.js` and OAuth callbacks).
+- **No root `:has()` storms (Wave 2):** Never add `html:has(...)` or `body:has(...)` selectors in `styles.css`. Use synchronous event-driven classes (like `body.has-floating-chrome-blocker`), keep `.restaurant-row, .dish-card { contain: layout style; }`, and preserve mobile `.restaurant-row { content-visibility: visible; }` (`NAV-07`).
+- **O(1) hot paths (Wave 3):** Keep indexed lookup canonicalization, memoized search haystacks/fingerprints, and keyed DOM reconciliation — avoid O(N²) scans inside `render()` or filter loops.
+- **No boot waterfalls (Wave 4):** Keep non-OAuth public collection prefetch overlapped ahead of `getSession()` / access resolution (`bootPrefetch` / `fetchRestaurantCollection`), and never await full remote data inside `onAuthStateChange`.
+
 ## Maintaining project memory
 
 - Treat `thought_Process.md` as the concise, current project memory. Keep current behavior, the reason for each decision, its date/source, important compatibility constraints, and unresolved risks easy to find. Preserve the reasons behind deliberate removals and rejected designs so later agents do not accidentally restore them.

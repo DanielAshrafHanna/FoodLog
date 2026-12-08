@@ -605,6 +605,9 @@ let detailCarouselTouchActive = false;
 let pendingDetailRender = false;
 let suppressDetailPanelClick = false;
 let detailCloseCommitted = false;
+let detailRecentlyClosedUntil = 0;
+let restoringBrowseScroll = false;
+let restoringBrowseScrollFrame = 0;
 let pendingRestaurantOpen = null;
 let closingRestaurantTap = null;
 let handledClosingTap = null;
@@ -618,6 +621,7 @@ const RESTAURANT_LONG_PRESS_MOVE_PX = 10;
 const DETAIL_SWIPE_AXIS_PX = 10;
 const DETAIL_SWIPE_VELOCITY_PX_MS = 0.42;
 const DETAIL_SWIPE_SETTLE_MS = 180;
+const DETAIL_POST_CLOSE_TAP_WINDOW_MS = 450;
 const DETAIL_SWIPE_HINT_KEY = "foodlog-detail-swipe-hint-seen-v1";
 const DETAIL_SECTIONS = ["dishes", "reviews", "photos"];
 const PHOTO_LIBRARY_FILTERS = ["all", "place", "dish"];
@@ -1803,7 +1807,7 @@ function writeBrowseHistory({ push = false } = {}) {
   const url = browseUrl(snapshot);
   const shouldPush = shouldPushBrowseSnapshot(previous, snapshot, { push });
   if (snapshot.mobileDetailOpen && entry?.foodlog
-    && (shouldPush ? !entry.mobileDetailOpen : entry.openedFromBrowse)) {
+    && (shouldPush ? (!entry.mobileDetailOpen || entry.openedFromBrowse) : entry.openedFromBrowse)) {
     snapshot.openedFromBrowse = true;
   }
   window.history[shouldPush ? "pushState" : "replaceState"](snapshot, document.title, url);
@@ -1836,7 +1840,14 @@ function focusSelectedBrowseRow() {
 }
 
 function restoreBrowsePosition(focus) {
-  window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
+  if (Math.abs(window.scrollY - mobileListScrollY) > 0.5) {
+    restoringBrowseScroll = true;
+    cancelAnimationFrame(restoringBrowseScrollFrame);
+    window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
+    restoringBrowseScrollFrame = requestAnimationFrame(() => {
+      restoringBrowseScroll = false;
+    });
+  }
   focus?.();
 }
 
@@ -1861,6 +1872,7 @@ function applyBrowseSnapshot(snapshot, { transition = false, focus = focusSelect
   state.mobileDetailOpen = Boolean(snapshot.mobileDetailOpen);
   if (state.mobileDetailOpen) {
     pendingRestaurantOpen = null;
+    detailRecentlyClosedUntil = 0;
     setDetailCloseCommitted(false);
   }
   const openingMobileDetail = (!wasMobileDetailOpen || resumingDetail) && state.mobileDetailOpen && window.innerWidth <= 980;
@@ -1905,6 +1917,9 @@ function bindBackdropDismiss(dialog, onDismiss) {
     const shouldDismiss = startedOnBackdrop && event.target === dialog;
     startedOnBackdrop = false;
     if (shouldDismiss) onDismiss();
+  });
+  dialog.addEventListener("close", () => {
+    startedOnBackdrop = false;
   });
 }
 
@@ -3846,6 +3861,7 @@ function readDetailTranslateX() {
 }
 
 function resetDetailSwipeStyles({ invalidate = true } = {}) {
+  const wasClosing = detailCloseCommitted;
   clearDetailSwipeGesture();
   if (invalidate) detailNavigation.invalidate();
   pendingDetailOpenAnimation = false;
@@ -3853,6 +3869,9 @@ function resetDetailSwipeStyles({ invalidate = true } = {}) {
   clearDetailSwipeTimers();
   suppressDetailPanelClick = false;
   setDetailCloseCommitted(false);
+  if (wasClosing && !state.mobileDetailOpen) {
+    detailRecentlyClosedUntil = performance.now() + DETAIL_POST_CLOSE_TAP_WINDOW_MS;
+  }
   detailCarouselTouchActive = false;
   els.detailPanel.classList.remove("is-swipe-dragging", "is-swipe-settling");
   els.listLayout?.classList.remove("is-swipe-dragging", "is-swipe-settling");
@@ -3892,6 +3911,7 @@ function setDetailSwipeSettling(active) {
 
 function setDetailCloseCommitted(active) {
   detailCloseCommitted = active;
+  if (active) handledClosingTap = null;
   if (!active) historyClosingDetail = false;
   document.documentElement.classList.toggle("is-detail-closing", active);
   if (active) setMobileDetailUnderlay(true);
@@ -3972,14 +3992,19 @@ function playDetailOpenAnimation() {
 function closeMobileDetail({ focus = focusSelectedBrowseRow, transition = true } = {}) {
   if (!state.mobileDetailOpen) return;
   detailNavigation.begin();
+  suppressDetailPanelClick = false;
   if (transition && window.innerWidth <= 980 && !prefersReducedMotion()) {
     settleMobileDetailClosed(() => closeMobileDetail({ focus, transition: false }));
     return;
   }
   clearDetailSwipeGesture();
   clearDetailSwipeTimers();
-  const canGoBack = window.history.state?.foodlog && window.history.state.mobileDetailOpen && window.history.state.openedFromBrowse;
+  const canGoBack = window.history.length > 1
+    && window.history.state?.foodlog
+    && window.history.state.mobileDetailOpen
+    && window.history.state.openedFromBrowse;
   if (canGoBack && !applyingHistory) {
+    setDetailCloseCommitted(true);
     pendingPopstateNavigation = { transition, focus };
     window.history.back();
     return;
@@ -3999,6 +4024,7 @@ function startDetailSwipe(event) {
   if (
     detailSwipeGesture
     || historyClosingDetail
+    || detailCloseCommitted
     || !state.mobileDetailOpen
     || window.innerWidth > 980
     || event.button !== 0
@@ -4161,6 +4187,9 @@ function finishDetailSwipe(event, cancelled = false) {
   gesture.samples.push({ x: gesture.deltaX, time: releaseTime });
   const velocity = recentSwipeVelocity(gesture.samples, releaseTime);
   if (gesture.sectionSwipe) {
+    detailSwipeClickTimer = window.setTimeout(detailNavigation.guard(intent, () => {
+      suppressDetailPanelClick = false;
+    }), 80);
     const distance = Math.abs(gesture.deltaX);
     const direction = -Math.sign(gesture.deltaX);
     const meetsThreshold = distance >= 64 || (distance >= 32 && velocity * -direction >= DETAIL_SWIPE_VELOCITY_PX_MS);
@@ -9344,11 +9373,15 @@ async function saveRestaurant(event) {
         closeRestaurantModal({ clearDraft: true });
         const createdId = savedRestaurant?.id ?? state.lastSavedRestaurantId;
         if (createdId) {
+          pendingRestaurantOpen = null;
+          detailRecentlyClosedUntil = 0;
+          setDetailCloseCommitted(false);
           mobileListScrollY = window.scrollY;
           state.selectedId = createdId;
           state.activeSurface = "places";
           state.panelView = "list";
           if (window.innerWidth <= 980) {
+            if (!state.mobileDetailOpen) writeBrowseHistory({ push: false });
             state.mobileDetailOpen = true;
             updatePlaceUrl(createdId);
             queueDetailOpenAnimation();
@@ -9356,13 +9389,14 @@ async function saveRestaurant(event) {
             updatePlaceUrl(createdId);
           }
         }
+        const openIntent = detailNavigation.current();
         render();
         if (createdId && window.innerWidth <= 980) {
-          requestAnimationFrame(() => {
+          requestAnimationFrame(detailNavigation.guard(openIntent, () => {
             window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
             playDetailOpenAnimation();
             els.detailPanel.focus({ preventScroll: true });
-          });
+          }));
         }
         const placeLabel = savedRestaurant?.name ? `Added ${savedRestaurant.name}` : "Place added";
         if (savedOnlyOnDevice) {
@@ -11663,6 +11697,9 @@ els.restaurantDuplicateList.addEventListener("click", (event) => {
     return;
   }
   closeRestaurantModal();
+  pendingRestaurantOpen = null;
+  detailRecentlyClosedUntil = 0;
+  setDetailCloseCommitted(false);
   mobileListScrollY = window.scrollY;
   const targetSection = restaurantSection(restaurant);
   if (state.section !== targetSection) {
@@ -11672,16 +11709,19 @@ els.restaurantDuplicateList.addEventListener("click", (event) => {
     syncPrimaryNavUI();
   }
   state.selectedId = restaurantId;
-  state.mobileDetailOpen = window.innerWidth <= 980;
+  const opensMobileDetail = window.innerWidth <= 980;
+  if (opensMobileDetail && !state.mobileDetailOpen) writeBrowseHistory({ push: false });
+  state.mobileDetailOpen = opensMobileDetail;
   updatePlaceUrl(restaurantId);
-  queueDetailOpenAnimation();
+  if (opensMobileDetail) queueDetailOpenAnimation();
+  const openIntent = detailNavigation.current();
   render();
-  if (window.innerWidth <= 980) {
-    requestAnimationFrame(() => {
+  if (opensMobileDetail) {
+    requestAnimationFrame(detailNavigation.guard(openIntent, () => {
       window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
       playDetailOpenAnimation();
       els.detailPanel.focus({ preventScroll: true });
-    });
+    }));
   }
 });
 els.dishForm.addEventListener("submit", saveDish);
@@ -12929,7 +12969,8 @@ els.restaurantList.addEventListener("pointerdown", (event) => {
   const row = event.target.closest(".restaurant-row");
   if (!row || event.button !== 0) return;
   handledClosingTap = null;
-  closingRestaurantTap = detailCloseCommitted && event.isPrimary !== false
+  const withinPostCloseWindow = detailCloseCommitted || performance.now() < detailRecentlyClosedUntil;
+  closingRestaurantTap = withinPostCloseWindow && event.isPrimary !== false
     ? { row, pointerId: event.pointerId, x: event.clientX, y: event.clientY, started: performance.now() }
     : null;
   startRestaurantLongPress(row, event);
@@ -12961,9 +13002,13 @@ els.restaurantList.addEventListener("pointercancel", (event) => {
 
 // Native scrolling can begin without a row pointermove (wheel/trackpad or
 // browser handoff); a pending hold must not open a menu after that scroll.
-document.addEventListener("scroll", () => {
-  closingRestaurantTap = null;
-  if (restaurantLongPressOrigin) clearRestaurantLongPress();
+document.addEventListener("scroll", (event) => {
+  const programmaticWindowScroll = restoringBrowseScroll
+    && (event.target === document || event.target === document.documentElement || event.target === document.body);
+  if (!programmaticWindowScroll) {
+    closingRestaurantTap = null;
+    if (restaurantLongPressOrigin) clearRestaurantLongPress();
+  }
   if (dishLongPressOrigin) clearDishLongPress();
   if (playlistLongPressOrigin) clearPlaylistLongPress();
 }, { capture: true, passive: true });
@@ -12983,7 +13028,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 els.restaurantList.addEventListener("contextmenu", (event) => {
-  if (event.target.closest("button, a, input")) return;
+  if (event.target.closest("button:not(.restaurant-card-open), a, input")) return;
   const row = event.target.closest(".restaurant-row");
   if (!row || !isWantToGoVisible()) return;
   event.preventDefault();
@@ -13059,15 +13104,16 @@ function resumePendingRestaurantOpen() {
   const id = pendingRestaurantOpen;
   pendingRestaurantOpen = null;
   if (!id || !activeRecords(state.data).some(restaurant => restaurant.id === id)) return false;
-  openRestaurantFromList(id);
+  openRestaurantFromList(id, { preserveScrollY: true });
   return true;
 }
 
-function openRestaurantFromList(id) {
+function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   pendingRestaurantOpen = null;
+  detailRecentlyClosedUntil = 0;
   if (!activeRecords(state.data).some(restaurant => restaurant.id === id)) return;
   detailNavigation.begin();
-  mobileListScrollY = window.scrollY;
+  if (!preserveScrollY) mobileListScrollY = window.scrollY;
   const opensMobileDetail = window.innerWidth <= 980;
   state.selectedId = id;
   const match = matchingDishes(currentRestaurant())[0];

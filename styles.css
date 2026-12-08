@@ -5155,6 +5155,10 @@ textarea,
     pointer-events: auto;
   }
 
+  html.is-detail-closing .list-layout.mobile-detail-open .detail-panel {
+    pointer-events: none;
+  }
+
   .list-layout:not(.mobile-detail-open) .detail-panel {
     display: none;
   }

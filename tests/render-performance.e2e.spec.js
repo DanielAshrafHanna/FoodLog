@@ -98,3 +98,63 @@ test('zoomed panning reclamps after a viewport resize during the gesture', async
   await pointer('pointerup'); await zoom.click();
   await expect(zoom).toHaveAttribute('aria-pressed','false');
 });
+
+test('Wave 4: normal boot overlaps public collection fetch ahead of slow auth session resolution', async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== '127.0.0.1') return route.abort();
+    if (url.pathname === '/config.js') {
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.PLATE_LOG_CONFIG={supabaseUrl:'https://prefetch-fixture.supabase.co',supabasePublishableKey:'fixture-key'};"
+      });
+    }
+    if (url.pathname === '/vendor/supabase-2.110.8.js') {
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: `
+          window.__events = [];
+          const rows = [{ id: 'p1', name: 'Prefetch Place', location: 'Maadi', cuisine: 'Egyptian', price: '$$', playlists: [], visited: [], restaurant_ratings: [], restaurant_photos: [], dishes: [], updated_at: '2026-12-08T10:00:00Z' }];
+          class Query {
+            constructor(table){ this.table = table; }
+            select(){ return this; } eq(){ return this; } is(){ return this; } not(){ return this; } order(){ return this; } limit(){ return this; } abortSignal(){ return this; } in(){ return this; }
+            maybeSingle(){ return Promise.resolve({ data: null, error: null }); }
+            then(resolve, reject){
+              if (this.table === 'restaurants') window.__events.push({ name: 'restaurants-start', t: performance.now() });
+              return Promise.resolve({ data: this.table === 'restaurants' ? rows : [], error: null }).then(resolve, reject);
+            }
+          }
+          const channel = { on(){ return this; }, subscribe(){ return this; } };
+          window.supabase = {
+            createClient: () => ({
+              auth: {
+                getSession: async () => {
+                  window.__events.push({ name: 'session-start', t: performance.now() });
+                  await new Promise(r => setTimeout(r, 260));
+                  window.__events.push({ name: 'session-end', t: performance.now() });
+                  return { data: { session: null }, error: null };
+                },
+                onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } })
+              },
+              from: table => new Query(table),
+              rpc: async () => ({ data: [], error: null }),
+              channel: () => channel,
+              storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) }
+            })
+          };
+        `
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto('/');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__events.some(e => e.name === 'session-end'))).toBe(true);
+  const events = await page.evaluate(() => window.__events);
+  const firstFetch = events.find(e => e.name === 'restaurants-start');
+  const sessionEnd = events.find(e => e.name === 'session-end');
+  expect(firstFetch).toBeTruthy();
+  expect(sessionEnd).toBeTruthy();
+  expect(firstFetch.t).toBeLessThan(sessionEnd.t);
+});

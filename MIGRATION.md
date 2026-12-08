@@ -2,7 +2,7 @@
 
 **Branch:** `perf/startup-style-render-optimization` (branched from `design3.0` at `7041f1b`)
 **Started:** 2026-12-08
-**Status:** Waves 1–4 implemented, benchmarked, and verified on branch `perf/startup-style-render-optimization` (awaiting Dany's review before any merge to `design3.0` or production deploy).
+**Status:** Merged to `design3.0` (`ba64a2d`), pushed to `origin/design3.0`, and **verified live** on `https://food.danyhanna.uk` (`2026-12-08T10:32:53.177Z`). Pre-merge rollback tag: `backup/pre-perf-2026-12-08` (`7041f1b`).
 
 > **Session Resume Guide:** Read this file + `thought_Process.md` before continuing any optimization or migration work. Every wave is committed atomically on this branch with reproducible before/after benchmarks. Never push to `design3.0` or production without Dany's explicit approval.
 
@@ -144,18 +144,21 @@
 
 ## 7. Rollback Instructions
 
+- Pre-merge safety tag on `design3.0`: `backup/pre-perf-2026-12-08` (`7041f1b`)
+- Merge commit live on `design3.0`: `ba64a2d` (`Merge perf/startup-style-render-optimization: Waves 1-4 performance optimization`)
 - Branch commits (isolated per wave on `perf/startup-style-render-optimization`):
   - Wave 1 (`006900b`): bundle `app.js`, cache-first stamped SW assets, prune `dist/`
   - Wave 3 (`2b9be65`): memoize lookup/search/fingerprints & optimize Levenshtein
-  - Wave 2 (`c512901`): replace root `:has()` storms with event class & card containment
+  - Wave 2 (`c512901` + `5658924`): replace root `:has()` storms with synchronous `beforetoggle`/event class & card containment
   - Wave 4 (`6b5aa99`): overlap public collection fetch with auth/access boot
-- Roll back a single wave: `git revert <wave-commit-sha>`
-- Roll back entire effort: `git checkout design3.0` (branch `design3.0` and production `food.danyhanna.uk` are untouched until explicit deploy approval).
+- **Instant production rollback (revert entire release safely):** `git revert -m 1 ba64a2d && git push origin design3.0`
+- **Revert a single wave:** `git revert <wave-commit-sha> && git push origin design3.0`
+- **Cloudflare immediate dashboard/CLI rollback:** see `docs/CLOUDFLARE_RELEASES.md`.
 
 ---
 
 ## 8. Exact Next Steps
 
-1. Review measured results and commits on `perf/startup-style-render-optimization`.
-2. When approved by Dany: merge `perf/startup-style-render-optimization` into `design3.0`, update `thought_Process.md` (`BASE-01`/`NAV-04`/`OPS-02`), push `origin design3.0`, and run post-push production verification on `https://food.danyhanna.uk` per `AGENTS.md`.
-3. Physical iOS Safari testing remains open (`RISK-03`); verify real-phone warm reload, drawer slide, and dialog/keyboard floating-chrome hiding after deploy.
+1. Dany tests live `https://food.danyhanna.uk` (especially physical iOS Safari warm reload, drawer swipe-back, and dialog/keyboard floating chrome per `RISK-03`).
+2. If any issue appears on live, run `git revert -m 1 ba64a2d && git push origin design3.0` to revert cleanly to `7041f1b`.
+3. Once live testing is confirmed, commit the local release verification notes in `thought_Process.md`, `docs/CLOUDFLARE_RELEASES.md`, and `MIGRATION.md` (note: docs-only pushes also trigger a Workers Build with identical frontend assets).
