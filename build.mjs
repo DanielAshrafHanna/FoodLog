@@ -1,7 +1,7 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { join, resolve } from "node:path";
-import { transform } from "esbuild";
+import { dirname, join, resolve } from "node:path";
+import { build as esbuild, transform } from "esbuild";
 
 const sourceRoot = resolve(import.meta.dirname);
 const outputRoot = join(sourceRoot, "dist");
@@ -30,24 +30,34 @@ function getBuildId() {
 const buildId = getBuildId();
 const builtAt = String(process.env.BUILD_TIMESTAMP ?? new Date().toISOString());
 
-// Discover the eager graph before the browser downloads app.js. All of these
-// modules are already required for the first render; lazy imports stay lazy.
-const eagerModules = new Set();
-async function discoverModules(filename) {
-  if (eagerModules.has(filename)) return;
-  eagerModules.add(filename);
-  const source = await readFile(join(sourceRoot, filename), "utf8");
-  for (const match of source.matchAll(/\bimport\s+(?:[^;]*?\s+from\s+)?['"]([^'"]+)['"]/g)) {
-    if (!match[1].startsWith(".")) continue;
-    const dependency = join(filename.slice(0, filename.lastIndexOf("/") + 1), match[1]);
-    await discoverModules(dependency);
-  }
-}
-await discoverModules("app.js");
-await discoverModules("lib/service-worker-update.js");
-const modulePreloads = [...eagerModules].map(filename =>
-  `    <link rel="modulepreload" href="${filename}${filename === "app.js" ? `?v=${buildId}` : ""}" />`
-).join("\n");
+// app.js is bundled with its eager ./lib/*.js graph into dist/app.js so the
+// browser fetches 1 release-stamped entry module instead of 25 separate files.
+// Only the standalone SW-update helper remains a separate modulepreload.
+const modulePreloads = [
+  `    <link rel="modulepreload" href="app.js?v=${buildId}" />`,
+  `    <link rel="modulepreload" href="lib/service-worker-update.js?v=${buildId}" />`
+].join("\n");
+
+// Only copy runtime assets actually referenced by index.html, styles.css,
+// manifest.json, sw.js, and server.mjs (excluding multi-MB -source.png masters,
+// legacy icons, and unused font families from Cloudflare Static Assets).
+const RUNTIME_ASSETS = [
+  "assets/fonts/schibsted-grotesk-latin-variable.woff2",
+  "assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2",
+  "assets/fonts/atkinson-hyperlegible-next-latin-variable-italic.woff2",
+  "assets/foodlog-portrait-logo.png",
+  "assets/danys-palate-wordmark-light.webp",
+  "assets/danys-palate-wordmark-dark-transparent.webp",
+  "assets/ceramic-speckle-light.svg",
+  "icons/foodlog-portrait-16.png",
+  "icons/foodlog-portrait-32.png",
+  "icons/foodlog-portrait.ico",
+  "icons/foodlog-portrait-apple.png",
+  "icons/foodlog-portrait-192.png",
+  "icons/foodlog-portrait-512.png",
+  "icons/foodlog-portrait-maskable-192.png",
+  "icons/foodlog-portrait-maskable-512.png"
+];
 
 function stamp(source) {
   return source
@@ -67,10 +77,15 @@ async function writeMinified(sourcePath, outputPath, loader) {
 await rm(outputRoot, { recursive: true, force: true });
 await mkdir(outputRoot, { recursive: true });
 
-for (const directory of ["assets", "icons", "vendor"]) {
-  await cp(join(sourceRoot, directory), join(outputRoot, directory), { recursive: true });
+await cp(join(sourceRoot, "vendor"), join(outputRoot, "vendor"), { recursive: true });
+for (const assetPath of RUNTIME_ASSETS) {
+  const destination = join(outputRoot, assetPath);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(join(sourceRoot, assetPath), destination);
 }
 
+// Keep individual minified lib/*.js files available in dist/lib/ for tests and
+// diagnostics while app.js itself is bundled for zero-waterfall production loads.
 await mkdir(join(outputRoot, "lib"), { recursive: true });
 for (const entry of await readdir(join(sourceRoot, "lib"), { withFileTypes: true })) {
   const srcPath = join(sourceRoot, "lib", entry.name);
@@ -83,7 +98,14 @@ for (const entry of await readdir(join(sourceRoot, "lib"), { withFileTypes: true
 }
 
 await writeMinified(join(sourceRoot, "styles.css"), join(outputRoot, "styles.css"), "css");
-await writeMinified(join(sourceRoot, "app.js"), join(outputRoot, "app.js"), "js");
+await esbuild({
+  entryPoints: [join(sourceRoot, "app.js")],
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: MINIFY_TARGETS,
+  outfile: join(outputRoot, "app.js")
+});
 
 for (const filename of ["offline.html", "manifest.json"]) {
   await cp(join(sourceRoot, filename), join(outputRoot, filename));

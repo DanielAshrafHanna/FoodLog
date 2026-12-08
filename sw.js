@@ -3,32 +3,11 @@ const CACHE_NAME = `plate-log-cache-${BUILD_ID}`;
 const PHOTO_CACHE = "plate-log-photos-v1";
 const PHOTO_CACHE_LIMIT = 300;
 // Do not precache index.html — navigations must fetch fresh HTML after Worker VERSION bumps.
+// app.js is bundled with its eager ./lib/*.js modules by build.mjs.
 const APP_SHELL = [
   `styles.css?v=${BUILD_ID}`,
   `app.js?v=${BUILD_ID}`,
-  "lib/foodlog-core.js",
-  "lib/dish-likes.js",
-  "lib/lookup-catalog.js",
-  "lib/restaurant-locations.js",
-  "lib/order-channels.js",
-  "lib/capture-choice-sheet.js",
-  "lib/photo-delivery.js",
-  "lib/navigation.js",
-  "lib/detail-view.js",
-  "lib/render-list.js",
-  "lib/photo-queue.js",
-  "lib/remote-refresh.js",
-  "lib/review-actions.js",
-  "lib/photo-gallery.js",
-  "lib/photo-library.js",
-  "lib/overlay-motion.js",
-  "lib/page-zoom.js",
-  "lib/reliable-sync.js",
-  "lib/service-worker-update.js",
-  "lib/sheet-swipe.js",
-  "lib/segmented-pill.js",
-  "lib/micro-motion.js",
-  "lib/filter-bar.js",
+  `lib/service-worker-update.js?v=${BUILD_ID}`,
   "vendor/supabase-2.110.8.js",
   "assets/fonts/schibsted-grotesk-latin-variable.woff2",
   "assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2",
@@ -148,6 +127,25 @@ async function cacheFirstPhotos(request) {
   return response;
 }
 
+async function cacheFirstShell(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response?.ok) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
+function isImmutableShellAsset(url) {
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname.endsWith("/config.js")) return false;
+  if (url.searchParams.get("v") === BUILD_ID) return true;
+  if (/\/vendor\/supabase-[\d.]+\.js$/.test(url.pathname)) return true;
+  return false;
+}
+
 function isPublicPlatePhoto(url, request) {
   return request.method === "GET"
     && url.hostname.endsWith("supabase.co")
@@ -176,6 +174,15 @@ self.addEventListener("fetch", (event) => {
 
   if (isPublicPlatePhoto(url, event.request)) {
     event.respondWith(cacheFirstPhotos(event.request));
+    return;
+  }
+
+  if (
+    event.request.mode !== "navigate" &&
+    ["script", "style"].includes(event.request.destination) &&
+    isImmutableShellAsset(url)
+  ) {
+    event.respondWith(cacheFirstShell(event.request));
     return;
   }
 

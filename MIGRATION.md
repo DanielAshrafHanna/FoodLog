@@ -1,0 +1,124 @@
+# FoodLog Performance Optimization & Rust Migration Log
+
+**Branch:** `perf/startup-style-render-optimization` (branched from `design3.0` at `7041f1b`)
+**Started:** 2026-12-08
+**Status:** Active — Waves 1–4 approved by Dany (0 Rust/Wasm migrations at this stage; JS/CSS/SW/Build optimizations with strict before/after measurement).
+
+> **Session Resume Guide:** Read this file + `thought_Process.md` before continuing any optimization or migration work. Every wave is committed atomically on this branch with reproducible before/after benchmarks. Never push to `design3.0` or production without Dany's explicit approval.
+
+---
+
+## 1. Installed Skills & Methodology
+
+| Skill | Source | Local Path | Role |
+|---|---|---|---|
+| `rust-engineer` | `Jeffallan/claude-skills` | `.agents/skills/rust-engineer/SKILL.md` | Idiomatic Rust, ownership, clippy/fmt/test rigor (ready if/when Rust trigger is met) |
+| `m10-performance` | `actionbook/rust-skills` | `.agents/skills/m10-performance/SKILL.md` | Measure-first profiling, algorithm → data structure → allocation → cache priority |
+| `rust-anything` | `erkamyaman/rust-anything` | `.agents/skills/rust-anything/SKILL.md` | Characterization parity, bridge overhead accounting, bench-gated cut-over |
+
+---
+
+## 2. Original Performance Baselines (`7041f1b` on `design3.0`)
+
+### A. Build, Test & Bundle Footprint
+- `npm run build` (`build.mjs` + `esbuild`): **372 ms**
+- `npm test` (Vitest, 22 files / 212 tests): **1,989 ms**
+- Eager/shell code in `dist/`: **1,203.2 KB raw / 287.8 KB gzipped** across **28+ JS/CSS files** (`app.js` 370 KB min / 103.8 KB gz, `styles.css` 404 KB min / 68.0 KB gz, `vendor/supabase-2.110.8.js` 203 KB / 51.5 KB gz, `index.html` 108.8 KB / 19.1 KB gz, 24 `lib/*.js` 172 KB min / 40.3 KB gz)
+- Assets in `dist/assets/` + `dist/icons/`: **340.7 KB referenced** + **3,585.2 KB unreferenced dead assets** copied on every deploy
+
+### B. Node V8 Pure-CPU Micro-Benchmarks (Disposable Fixtures)
+| Operation | 50 Places (p50 / p95) | 500 Places (p50 / p95) | 2,500 Places (p50 / p95) |
+|---|---:|---:|---:|
+| `buildLookupCatalog` (loc + cuisine) | 0.017 / 0.032 ms | 0.020 / 0.046 ms | 0.019 / 0.022 ms |
+| `filteredRestaurants` search + lookup scan | 0.132 / 0.180 ms | 1.333 / 1.373 ms | 6.608 / 6.913 ms |
+| `findSimilarRestaurants` (Levenshtein + Dice + token) | 0.280 / 0.334 ms | 2.939 / 3.181 ms | 14.434 / 14.611 ms |
+| `restaurantFilterFingerprint(all)` | 0.023 / 0.051 ms | 0.225 / 0.334 ms | 1.088 / 1.162 ms |
+| `restaurantRowFingerprint` (all rows) | 0.040 / 0.079 ms | 0.367 / 0.442 ms | 1.785 / 1.983 ms |
+| `JSON.stringify(state.data)` (1×) | 0.220 / 0.243 ms | 2.310 / 2.382 ms | 11.452 / 12.251 ms |
+| `validateImportPayload(all)` | 0.025 / 0.055 ms | 0.140 / 0.185 ms | 0.855 / 1.106 ms |
+| `cloudflare-worker.mjs` (`parseGoogleMapsUrl` / `/config.js` / `/api/health`) | 0.98 / 5.05 / 10.32 µs/op | — | — |
+
+### C. Headless Chromium + CDP Baselines (Mobile 390×844 @ 4× CPU)
+| Metric | 50 Places | 500 Places |
+|---|---:|---:|
+| Cold load (0 ms RTT): Wall / DCL / FCP | 673 / 526 / 216 ms | 753 / 613 / 96 ms |
+| Cold load resources: Reqs / Decoded / DOM | 33 / 1,281 KB / 2,949 | 33 / 1,281 KB / 15,909 |
+| Cold boot CDP: Script / RecalcStyle / Layout (count) / Heap | 177.0 / 128.1 / 64.2 ms (24) / 3.88 MB | 138.0 / 369.9 / 95.2 ms (23) / 7.96 MB |
+| **80 ms RTT Cold load**: Wall / DCL / FCP | **1,118 / 765 / 216 ms** | — |
+| **80 ms RTT Warm SW reload**: Wall / DCL / FCP | **1,217 / 722 / 208 ms** | — |
+| Narrow search (`all → Bistro 42`): Wall (Script / RecalcStyle / Layout) | 258.6 ms (11.9 / 28.4 / 3.1 ms) | 326.2 ms (36.4 / 90.2 / 5.4 ms) |
+| Widen search (`clear → all`): Wall (Script / RecalcStyle / Layout) | 131.3 ms (10.9 / 19.5 / 7.7 ms) | 389.2 ms (62.3 / 122.0 / 71.9 ms) |
+| Section switch (`Dine → Order`): Wall (Script / RecalcStyle / Layout) | 114.7 ms (16.6 / 30.0 / 4.7 ms) | 295.4 ms (56.7 / 128.3 / 22.1 ms) |
+| **Open Place Detail**: Wall (Script / RecalcStyle / Layout / Layouts) | **188.7 ms** (17.4 / 64.6 / 41.7 ms / 14) | **950.9 ms** (32.9 / 338.4 / 39.5 ms / 14) |
+| **Tab switch (`Dishes → Reviews`)**: Wall (Script / RecalcStyle / Layout / Layouts) | **346.9 ms** (32.5 / 35.5 / 5.9 ms / 26) | **252.8 ms** (21.1 / 146.1 / 8.6 ms / 16) |
+
+---
+
+## 3. Architectural Decisions
+
+- **DEC-01 — 0 Rust/Wasm migrations at current scale (2026-12-08, aligned with `BASE-01`).** Pure-JS compute takes 0.13–0.28 ms at 50 places (1.33–2.94 ms at 500 places). JS↔Wasm serialization (`JSON.stringify` / UTF-16→UTF-8) costs 0.22–2.31 ms per call, erasing algorithmic wins while adding `.wasm` transfer/compile latency, CI Rust toolchain complexity, and `NFKD`/Arabic/locale parity risk. Real bottlenecks are network/SW caching, Blink `RecalcStyle` + `Layout`, serial auth→collection boot waterfall, and redundant JS work inside `render()`.
+  - **Future Rust/Wasm Trigger:** Re-evaluate only if FoodLog hits sustained client-side CPU ceilings (e.g., 10,000+ local records needing an in-memory resident BM25/fuzzy + spatial index) or adds a server-side Rust image transcoding service. Note: for >1,000 places, Postgres already has `search_vector` GIN indexing (`supabase-migration-search.sql`) for server-side FTS.
+- **DEC-02 — Keep source `lib/*.js` modular; bundle only in `dist/` via `esbuild`.** Preserves Vitest direct ESM imports, readability, and `node --check` while eliminating 24 separate browser HTTP requests in production `dist/`.
+- **DEC-03 — Preserve all existing invariants:** `BASE-02`, `BASE-03` (`plate-log-*` storage keys), `DATA-01..06` (sign-in ≠ approval, OAuth `?code=`/`#error=` bypass), `NAV-01..10` (`content-visibility: visible` on `<=980px` for WebKit, drawer parallax, keyed rows), `PHOTO-01..04`, `UI-01..13`, `OPS-02`, `RISK-03`.
+
+---
+
+## 4. Approved Optimization Plan & Progress Tracker
+
+- [x] **Wave 1 — Network, Bundling, SW Immutable Caching & Asset Hygiene**
+  - Bundled `app.js` + eager `lib/*.js` into single `dist/app.js` via `esbuild` in `build.mjs` (kept minified `dist/lib/*.js` for Playwright diagnostic imports)
+  - Served `BUILD_ID`-stamped CSS/JS (`?v=BUILD_ID`) and semver-pinned `vendor/supabase-2.110.8.js` cache-first from active `CACHE_NAME` in `sw.js` while keeping `navigate`, `/config.js`, and OAuth callbacks strictly network-first / bypassed
+  - Added `defer` on `config.js` & `vendor/supabase-2.110.8.js`, stamped `lib/service-worker-update.js?v=__BUILD_ID__`, and added `loading="lazy"` on closed `#photoLightbox` and `#sharedGallery` placeholder images in `index.html`
+  - Copied only the 15 referenced `RUNTIME_ASSETS` into `dist/` in `build.mjs` (eliminated 3.58 MB dead source PNGs/legacy icons/unused fonts from Cloudflare uploads)
+- [ ] **Wave 3 — Eliminate Redundant JS Computation & Fingerprinting**
+  - Memoize `lookupCatalog(key)` + add `Map`-indexed `exactLookupEntry`
+  - Cache per-restaurant lowercase search text (`WeakMap`)
+  - Cache `restaurantFilterFingerprint` by `dataVersion`, skip `restaurantDetailFingerprint` when `!detailVisible`, flatten `rowFingerprint` (drop 4× `JSON.stringify`/row)
+  - Deduplicate `JSON.stringify(state.data)` in `loadRemoteData()`
+  - Add length-bound early exit in `levenshteinSimilarity` with exact output parity
+- [ ] **Wave 2 — Rendering, Style Containment & Forced-Layout Elimination**
+  - Add safe CSS containment (`contain: layout style`) preserving `NAV-07` mobile WebKit visibility & `NAV-03` parallax
+  - Reduce `.mobile-detail-view` style invalidation blast radius and batch forced-layout reads/writes in detail open & tab switches
+  - Audit and clean dead/superseded selector blocks in `styles.css` with Playwright parity checks
+- [ ] **Wave 4 — Guarded Startup Auth/Collection Overlap**
+  - Start public-read restaurant collection fetch in parallel with `establishSession()`/`refreshAccess()` when no OAuth callback params exist, merging `myWantIds` once session resolves while keeping all edit controls gated by `DATA-01`
+- [ ] **Final Validation & Documentation**
+  - Full `npm run cloudflare:check`, Chromium + WebKit Playwright E2E sweeps, final before/after report, update `MIGRATION.md` & `thought_Process.md`
+
+---
+
+## 5. Benchmark Log (Before vs After Each Wave)
+
+### Wave 1 — Network, Bundling, SW Caching & Asset Hygiene (Mobile 390×844 @ 4× CPU)
+| Metric | Baseline (`7041f1b`) | After Wave 1 | Delta |
+|---|---:|---:|---:|
+| Initial HTTP requests | 33 | **10** | **-69.7%** |
+| `dist/assets/` + `dist/icons/` | 4,180 KB | **436 KB** | **-89.6%** (-3.58 MB) |
+| 80 ms RTT Cold DCL / Load | 765 / 766 ms | **434 / 435 ms** | **-43.3%** (-331 ms) |
+| 80 ms RTT Warm SW DCL / Load | 722 / 724 ms | **292 / 292 ms** | **-59.6%** (-430 ms) |
+| 80 ms RTT Warm SW FCP | 208 ms | **132 ms** | **-36.5%** (-76 ms) |
+| 80 ms RTT Warm SW Wall | 1,217 ms | **705 ms** | **-42.1%** (-512 ms) |
+| Verification | `cloudflare:check` 212/212 + Playwright (`startup-stability`, `render-performance`, `auth-access`) 35/35 passed (1 platform skip) | | |
+
+---
+
+## 6. Known Issues & Constraints
+
+- Physical iOS Safari testing remains open (`RISK-03`); all browser benchmarks run on desktop/phone-sized Playwright Chromium and WebKit.
+- Pre-existing uncommitted edits in `thought_Process.md` and `docs/CLOUDFLARE_RELEASES.md` belong to Dany's prior session and must be preserved cleanly.
+
+---
+
+## 7. Rollback Instructions
+
+- Each wave is an isolated commit on `perf/startup-style-render-optimization`.
+- Roll back a single wave: `git revert <wave-commit-sha>`
+- Roll back entire effort: `git checkout design3.0` (branch `design3.0` and production `food.danyhanna.uk` are untouched until explicit deploy approval).
+
+---
+
+## 8. Exact Next Steps
+
+1. Execute **Wave 1** (`build.mjs`, `sw.js`, `index.html`, update affected contract tests in `tests/safety-contracts.test.js` if bundling changes `APP_SHELL` expectations while preserving offline precache guarantees).
+2. Run `npm run cloudflare:check`, Playwright SW/startup/navigation tests, and browser RTT benchmark to verify Wave 1 gains.
+3. Commit Wave 1 and log measured deltas in Section 5 above, then proceed to Wave 3 → Wave 2 → Wave 4.

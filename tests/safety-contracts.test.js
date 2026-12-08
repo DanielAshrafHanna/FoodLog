@@ -286,21 +286,25 @@ describe("PWA and authentication regression contracts", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*button:not\(:disabled\):active[\s\S]*transform: none !important;/);
   });
 
-  it("precaches every eager lib module imported by app.js or index.html in sw.js APP_SHELL", async () => {
-    const [appSource, html, swSource] = await Promise.all([
-      read("../app.js"),
+  it("bundles app.js eager libs in build.mjs and precaches runtime shell modules in sw.js APP_SHELL", async () => {
+    const [buildSource, html, swSource] = await Promise.all([
+      read("../build.mjs"),
       read("../index.html"),
       read("../sw.js")
     ]);
-    const eagerLibs = new Set(
-      [
-        ...appSource.matchAll(/from\s+["']\.\/(lib\/[^"']+)["']/g),
-        ...html.matchAll(/from\s+["']\.\/(lib\/[^"']+)["']/g)
-      ].map((match) => match[1])
+    expect(buildSource).toContain("bundle: true");
+    expect(buildSource).toContain("RUNTIME_ASSETS");
+    expect(swSource).toContain("`app.js?v=${BUILD_ID}`");
+    expect(swSource).toContain("`styles.css?v=${BUILD_ID}`");
+    expect(swSource).toContain("cacheFirstShell");
+    expect(swSource).toContain('if (url.pathname.endsWith("/config.js")) return false;');
+
+    const htmlLibs = new Set(
+      [...html.matchAll(/from\s+["']\.\/(lib\/[^"'?]+)/g)].map((match) => match[1])
     );
-    expect(eagerLibs.size).toBeGreaterThan(0);
-    for (const modulePath of eagerLibs) {
-      expect(swSource, `${modulePath} must be listed in sw.js APP_SHELL`).toContain(`"${modulePath}"`);
+    expect(htmlLibs.size).toBeGreaterThan(0);
+    for (const modulePath of htmlLibs) {
+      expect(swSource, `${modulePath} must be listed in sw.js APP_SHELL`).toContain(modulePath);
     }
   });
 
