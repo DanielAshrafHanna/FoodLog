@@ -15524,7 +15524,7 @@ body.has-floating-chrome-blocker .detail-floating-fab {
   body:not(.mobile-detail-view) .detail-floating-fab {
     display: none;
   }
-  html:is(.is-detail-swiping, .is-detail-closing) .detail-floating-fab {
+  html:is(.is-detail-swipe-dragging, .is-detail-swipe-settling, .is-detail-closing) .detail-floating-fab {
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms var(--ease-out);
