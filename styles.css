@@ -15905,7 +15905,7 @@ dialog.dish-photos-modal .sheet-handle {
   html[data-overlay-input="pointer"] #restaurantModal[data-add-motion] {
     --add-sheet-open-dur: 320ms;
     --add-sheet-settle-delay: 110ms;
-    --add-sheet-close-dur: 170ms;
+    --add-sheet-close-dur: 220ms;
     --add-sheet-surface: var(--bg);
   }
 
@@ -16006,7 +16006,7 @@ dialog.dish-photos-modal .sheet-handle {
     }
 
     html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open])::before {
-      animation: restaurant-add-return var(--add-sheet-close-dur) both;
+      animation: restaurant-add-return var(--add-sheet-close-dur) ease-in-out both;
     }
 
     html[data-overlay-lifecycle="true"][data-overlay-input="pointer"] #restaurantModal[data-add-motion="to-button"]:not([open]) > .capture-card {
@@ -16022,8 +16022,8 @@ dialog.dish-photos-modal .sheet-handle {
 
     @keyframes restaurant-add-return {
       0% { transform: translate(0, 0) scale(1); }
-      25% { transform: translate(0, 0) scale(1, .985); }
-      90%, 100% { transform: var(--add-button-transform); }
+      18% { transform: translate(0, 0) scale(1, .985); }
+      94%, 100% { transform: var(--add-button-transform); }
       0%, 68% { opacity: 1; }
       94%, 100% { opacity: 0; }
     }

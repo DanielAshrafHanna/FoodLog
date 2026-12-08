@@ -83,6 +83,7 @@ test.describe("App-wide tactile micro-motion", () => {
           open: sheet.open,
           addIsTappable: Boolean(document.elementFromPoint(x, y)?.closest("#dockAddButton")),
           closeHeight: close.getBoundingClientRect().height,
+          duration: animation?.effect.getTiming().duration,
           transforms: animation?.effect.getKeyframes().map(frame => frame.transform),
           stretchEasing: stretch?.effect.getKeyframes()[0]?.easing
         });
@@ -110,6 +111,7 @@ test.describe("App-wide tactile micro-motion", () => {
       const [, closing] = await transitions();
       expect(closing.open).toBe(false);
       expect(closing.addIsTappable).toBe(true);
+      expect(closing.duration).toBe(220);
       expect(closing.transforms.at(-1)).toBe(opening.transforms[0]);
     }
     await page.mouse.click(addCenter.x, addCenter.y);
