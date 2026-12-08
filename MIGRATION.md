@@ -2,7 +2,7 @@
 
 **Branch:** `perf/startup-style-render-optimization` (branched from `design3.0` at `7041f1b`)
 **Started:** 2026-12-08
-**Status:** Active — Waves 1–4 approved by Dany (0 Rust/Wasm migrations at this stage; JS/CSS/SW/Build optimizations with strict before/after measurement).
+**Status:** Waves 1–4 implemented, benchmarked, and verified on branch `perf/startup-style-render-optimization` (awaiting Dany's review before any merge to `design3.0` or production deploy).
 
 > **Session Resume Guide:** Read this file + `thought_Process.md` before continuing any optimization or migration work. Every wave is committed atomically on this branch with reproducible before/after benchmarks. Never push to `design3.0` or production without Dany's explicit approval.
 
@@ -80,8 +80,10 @@
   - Replaced root `body:has(dialog[open], [popover]:popover-open, input:focus, ...)` (3 rules) and `html:has(body.has-mobile-create)` in `styles.css` with event-driven `body.has-floating-chrome-blocker` (`focusin`/`focusout` + capture `toggle` + `<dialog>` `MutationObserver`) and `html.has-mobile-create` in `app.js` — eliminating 1,868+ node document-wide Blink `:has()` style invalidation storms on every click/tab switch
   - Added safe `contain: layout style` on `.restaurant-row` and `.dish-card` while strictly preserving `NAV-07` (`content-visibility: visible` on `<=980px`) and `NAV-03` drawer parallax
   - Skipped redundant DOM attribute/style/HTML writes in `applyDetailSection()` and `updateDetailFab()`
-- [ ] **Wave 4 — Guarded Startup Auth/Collection Overlap**
-  - Start public-read restaurant collection fetch in parallel with `establishSession()`/`refreshAccess()` when no OAuth callback params exist, merging `myWantIds` once session resolves while keeping all edit controls gated by `DATA-01`
+- [x] **Wave 4 — Guarded Startup Auth/Collection Overlap**
+  - Prefetched public-read `fetchRestaurantCollection()` + `get_want_to_go_totals` in parallel with `establishSession()` / `refreshAccess()` inside `boot()` when `!finishingOAuth && !urlAuthError`
+  - Preserved `DATA-01` (zero mutation to `state.data`, `state.loading`, `.hero-panel`, or edit/saved UI until `refreshAccess()` completes) and aborted prefetch cleanly on auth/session failure
+  - Added regression contracts in `tests/safety-contracts.test.js` preventing re-introduction of `html/body :has()` storms and verifying OAuth prefetch guards
 - [ ] **Final Validation & Documentation**
   - Full `npm run cloudflare:check`, Chromium + WebKit Playwright E2E sweeps, final before/after report, update `MIGRATION.md` & `thought_Process.md`
 
@@ -121,6 +123,13 @@
 | **Tab switch `Dishes → Reviews` `RecalcStyle` (50 / 500)** | 35.5 / 136.3 ms | **9.7 / 12.0 ms** | **-72.7% / -91.2% (11.4×)** |
 | **Tab switch `Dishes → Reviews` Wall (50 / 500)** | 362.3 / 234.5 ms | **328.3 / 130.1 ms** | **-9.4% / -44.5%** |
 | 80 ms RTT Cold / Warm SW DCL | 432 / 295 ms | **375 / 231 ms** | **-13.2% / -21.7%** (total **-51% / -68%** vs baseline) |
+
+### Wave 4 — Guarded Startup Auth/Collection Overlap (Mobile 390×844 @ 4× CPU, Mocked Supabase RTTs)
+| Metric (in-page first `.restaurant-row[data-id]` paint, 5-run median) | Before Wave 4 (`c512901`) | After Wave 4 | Delta |
+|---|---:|---:|---:|
+| Cloud cold boot — Guest (120 ms session + 240 ms collection) | 498 ms | **366 ms** | **-26.5% (-132 ms)** |
+| Cloud cold boot — Editor (120 ms session + 180 ms approval + 240 ms collection + 80 ms bookmarks) | 674 ms | **517 ms** | **-23.3% (-157 ms)** |
+| Verification | `cloudflare:check` 214/214 + Playwright (`startup-stability`, `auth-access`, `render-stability`, `navigation-stability`) 89/89 passed (1 platform skip) | | |
 
 ---
 

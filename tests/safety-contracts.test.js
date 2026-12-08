@@ -317,4 +317,15 @@ describe("PWA and authentication regression contracts", () => {
     expect(appSource).toContain('document.querySelector("#photoLibraryInput")?.click()');
     expect(html).not.toContain("/icons/icon-192.png");
   });
+
+  it("avoids document-wide html/body :has() invalidation storms and guards boot collection prefetch against OAuth callbacks", async () => {
+    const [css, appSource] = await Promise.all([
+      read("../styles.css"),
+      read("../app.js")
+    ]);
+    expect(css).not.toMatch(/\b(?:html|body):has\(/);
+    expect(appSource).toContain("syncFloatingChromeBlocker");
+    expect(appSource).toContain("if (!finishingOAuth)");
+    expect(appSource).toContain("bootPrefetch?.controller.abort()");
+  });
 });

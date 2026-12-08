@@ -4489,9 +4489,10 @@ async function loadRemoteData(options = {}) {
     const sessionId = state.session?.user?.id ?? "";
     const controller = new AbortController();
     remoteLoadInFlight = true;
-    const { reason, restaurantIds = null } = options;
+    const { reason, restaurantIds = null, prefetched = null } = options;
     const isFirstLoad = state.data.length === 0;
     const partialIds = Array.isArray(restaurantIds) && restaurantIds.length ? [...new Set(restaurantIds)] : null;
+    const activePrefetch = !partialIds ? prefetched : null;
     if (isFirstLoad) {
       state.loading = true;
       render();
@@ -4502,11 +4503,11 @@ async function loadRemoteData(options = {}) {
     try {
       const localSnapshot = state.data;
       const [restaurantsResult, myWantResult, wantTotalsResult] = await withTimeout(Promise.all([
-        fetchRestaurantCollection(partialIds, controller.signal),
+        activePrefetch?.restaurantsPromise ?? fetchRestaurantCollection(partialIds, controller.signal),
         editorEmail()
           ? abortableQuery(client.from("restaurant_want_to_go").select("restaurant_id").eq("user_email", editorEmail()), controller.signal)
           : Promise.resolve({ data: [], error: null }),
-        abortableQuery(client.rpc("get_want_to_go_totals"), controller.signal)
+        activePrefetch?.wantTotalsPromise ?? abortableQuery(client.rpc("get_want_to_go_totals"), controller.signal)
       ]), REMOTE_LOAD_TIMEOUT_MS, "Cloud refresh timed out. Your saved places are still available.");
       if (loadGeneration !== remoteLoadGeneration || sessionId !== (state.session?.user?.id ?? "")) {
         return { ok: false, reason: "stale" };
@@ -4591,6 +4592,7 @@ async function loadRemoteData(options = {}) {
       return { ok: true, partial: Boolean(partialIds) };
     } catch (err) {
       controller.abort();
+      activePrefetch?.controller?.abort();
       if (sessionId !== (state.session?.user?.id ?? "")) return { ok: false, reason: "stale" };
       state.syncError = err.message || "Network error";
       setSync("Sync failed", `${state.syncError} Tap sync panel to retry.`);
@@ -11406,6 +11408,7 @@ async function boot() {
     queueAuthEvent(event, session);
   });
 
+  let bootPrefetch = null;
   try {
     if (urlAuthError) {
       authBootDone = true;
@@ -11414,6 +11417,18 @@ async function boot() {
       initialPlacePending = false;
       render();
       return;
+    }
+
+    // Overlap public-read collection and want-to-go totals with session/access checks
+    // when not returning from an OAuth callback. Edit/access UI still waits for
+    // refreshAccess() before exposing any account controls (DATA-01).
+    if (!finishingOAuth) {
+      const prefetchController = new AbortController();
+      const restaurantsPromise = fetchRestaurantCollection(null, prefetchController.signal);
+      const wantTotalsPromise = abortableQuery(client.rpc("get_want_to_go_totals"), prefetchController.signal);
+      restaurantsPromise.catch(() => {});
+      wantTotalsPromise.catch(() => {});
+      bootPrefetch = { controller: prefetchController, restaurantsPromise, wantTotalsPromise };
     }
 
     const session = await establishSession();
@@ -11425,11 +11440,18 @@ async function boot() {
 
     if (!initialLoadDone) {
       initialLoadDone = true;
-      void loadRemoteData();
+      const prefetched = bootPrefetch;
+      bootPrefetch = null;
+      void loadRemoteData({ prefetched });
+    } else if (bootPrefetch) {
+      bootPrefetch.controller.abort();
+      bootPrefetch = null;
     }
 
     startRealtimeSync();
   } catch (error) {
+    bootPrefetch?.controller.abort();
+    bootPrefetch = null;
     stripAuthParamsFromUrl();
     authBootDone = true;
     state.authResolved = true;
