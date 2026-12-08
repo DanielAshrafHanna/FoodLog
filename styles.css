@@ -4980,11 +4980,11 @@ textarea,
   }
 
   body.mobile-detail-view .mobile-create-action,
-  body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .mobile-create-action {
+  body.has-floating-chrome-blocker .mobile-create-action {
     display: none;
   }
 
-  html:has(body.has-mobile-create) {
+  html.has-mobile-create {
     scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 
@@ -15438,7 +15438,7 @@ html .restaurant-row .restaurant-card-meta-line .pill.price .pill-label {
     transform: scale(0.93);
   }
   body.mobile-detail-view .mobile-floating-dock,
-  body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .mobile-floating-dock {
+  body.has-floating-chrome-blocker .mobile-floating-dock {
     display: none;
   }
 }
@@ -15488,8 +15488,14 @@ html .restaurant-row .restaurant-card-meta-line .pill.price .pill-label {
   justify-content: center;
   flex: none;
 }
-body:has(dialog[open], [popover]:popover-open, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .detail-floating-fab {
+body.has-floating-chrome-blocker .detail-floating-fab {
   display: none;
+}
+
+/* Isolate per-card style/layout invalidation without changing WebKit visibility rules (NAV-07). */
+.restaurant-row,
+.dish-card {
+  contain: layout style;
 }
 @media (max-width: 980px) {
   body:not(.mobile-detail-view) .detail-floating-fab {
