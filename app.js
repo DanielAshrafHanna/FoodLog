@@ -8120,7 +8120,9 @@ function render() {
   if (els.dockAddButton) els.dockAddButton.hidden = focusedMobileDetail || !mobileCreateAvailable;
   if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = focusedMobileDetail || !mobileDockAvailable;
   // Hiding the dock during detail must not shorten the document behind it.
+  document.documentElement.classList.toggle("has-mobile-create", mobileDockAvailable);
   document.body.classList.toggle("has-mobile-create", mobileDockAvailable);
+  syncFloatingChromeBlocker();
   updateDetailFab(narrowLayout);
   setMobileDetailUnderlay(focusedMobileDetail);
   if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
@@ -12597,6 +12599,46 @@ els.mobileDockSavedButton?.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 });
 
+const trackedDialogs = [...document.querySelectorAll("dialog")];
+let floatingChromeBlocked = false;
+let floatingChromeFocusCheckQueued = false;
+
+function hasFloatingChromeBlocker() {
+  const active = document.activeElement;
+  if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+  for (let i = 0; i < trackedDialogs.length; i += 1) {
+    if (trackedDialogs[i].open) return true;
+  }
+  try {
+    if (document.querySelector("[popover]:popover-open")) return true;
+  } catch {
+    // Ignore browsers without :popover-open selector support.
+  }
+  return false;
+}
+
+function syncFloatingChromeBlocker() {
+  const blocked = hasFloatingChromeBlocker();
+  if (blocked === floatingChromeBlocked) return;
+  floatingChromeBlocked = blocked;
+  document.body.classList.toggle("has-floating-chrome-blocker", blocked);
+}
+
+const dialogOpenObserver = new MutationObserver(syncFloatingChromeBlocker);
+for (const dialog of trackedDialogs) {
+  dialogOpenObserver.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+}
+document.addEventListener("focusin", syncFloatingChromeBlocker);
+document.addEventListener("focusout", () => {
+  if (floatingChromeFocusCheckQueued) return;
+  floatingChromeFocusCheckQueued = true;
+  queueMicrotask(() => {
+    floatingChromeFocusCheckQueued = false;
+    syncFloatingChromeBlocker();
+  });
+});
+document.addEventListener("toggle", syncFloatingChromeBlocker, true);
+
 function updateDetailFab(isPhone = window.innerWidth <= 980) {
   const fab = els.detailFab;
   if (!fab) return;
@@ -12618,8 +12660,10 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
     (isPhone ? state.mobileDetailOpen : state.activeSurface === "places")
   );
   const wasVisible = !fab.hidden;
-  fab.hidden = !visible;
-  document.body.classList.toggle("has-detail-fab", visible);
+  if (fab.hidden !== !visible) fab.hidden = !visible;
+  if (document.body.classList.contains("has-detail-fab") !== visible) {
+    document.body.classList.toggle("has-detail-fab", visible);
+  }
   if (!visible) return;
   const myReview = myRestaurantRatingEntry(restaurant);
   let label = "Add dish";
@@ -12641,11 +12685,15 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
   }
   const prevSection = fab.dataset.fabSection;
   const shouldMorph = wasVisible && Boolean(prevSection && prevSection !== section);
+  if (!shouldMorph && prevSection === section && els.detailFabLabel?.textContent === label) return;
   const prevWidth = shouldMorph ? fab.offsetWidth : 0;
   fab.dataset.fabSection = section;
-  if (els.detailFabLabel) els.detailFabLabel.textContent = label;
-  if (els.detailFabIcon) els.detailFabIcon.innerHTML = icon;
-  fab.setAttribute("aria-label", label);
+  if (els.detailFabLabel && els.detailFabLabel.textContent !== label) els.detailFabLabel.textContent = label;
+  if (els.detailFabIcon && fab.dataset.fabIcon !== label) {
+    els.detailFabIcon.innerHTML = icon;
+    fab.dataset.fabIcon = label;
+  }
+  if (fab.getAttribute("aria-label") !== label) fab.setAttribute("aria-label", label);
   if (shouldMorph) {
     animateMorphPill(fab, els.detailFabIcon, prevWidth);
   }
@@ -13070,8 +13118,11 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   tabs.forEach((tab, index) => {
     const active = tab.dataset.section === selected;
     if (active) activeIndex = index;
-    tab.setAttribute('aria-selected',String(active)); tab.tabIndex = active ? 0 : -1;
-    tab.removeAttribute('aria-current');
+    const nextSelected = String(active);
+    if (tab.getAttribute('aria-selected') !== nextSelected) tab.setAttribute('aria-selected', nextSelected);
+    const nextTabIndex = active ? 0 : -1;
+    if (tab.tabIndex !== nextTabIndex) tab.tabIndex = nextTabIndex;
+    if (tab.hasAttribute('aria-current')) tab.removeAttribute('aria-current');
   });
   const indicator = nav?.querySelector('.detail-tab-indicator');
   if (indicator && tabs.length) {
@@ -13079,9 +13130,12 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   }
   const photosPanel = els.detailPanel.querySelector('#detail-photos-panel');
   const wasPhotosHidden = Boolean(photosPanel?.hidden);
+  const sectionExtents = detailSectionState()?.extents;
   for (const panel of els.detailPanel.querySelectorAll('[role="tabpanel"]')) {
-    panel.style.minHeight = `${minimum + (panel.id === `detail-${selected}-panel` ? (detailSectionState()?.extents[selected] ?? 0) : 0)}px`;
-    panel.hidden = panel.id !== `detail-${selected}-panel`;
+    const isTarget = panel.id === `detail-${selected}-panel`;
+    const nextMinHeight = `${minimum + (isTarget ? (sectionExtents?.[selected] ?? 0) : 0)}px`;
+    if (panel.style.minHeight !== nextMinHeight) panel.style.minHeight = nextMinHeight;
+    if (panel.hidden !== !isTarget) panel.hidden = !isTarget;
   }
   if (selected === 'photos' && (wasPhotosHidden || immediateIndicator)) {
     syncSegmentedPills(["photoLibrary"], { immediate: true });

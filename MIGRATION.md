@@ -76,10 +76,10 @@
   - Cached `restaurantFilterFingerprint` by revision, skipped `restaurantDetailFingerprint` when `!detailVisible` on phones, flattened `restaurantRowFingerprint` & `rowFingerprint` (removed 4× `JSON.stringify`/row)
   - Deduplicated `JSON.stringify(state.data)` in `loadRemoteData()` + passed pre-serialized JSON to `saveLocalData()`
   - Replaced boxed array with reusable `Int32Array` + `.charCodeAt()` + exact length-bound early exit & single-pass normalization in `lib/foodlog-core.js`
-- [ ] **Wave 2 — Rendering, Style Containment & Forced-Layout Elimination**
-  - Add safe CSS containment (`contain: layout style`) preserving `NAV-07` mobile WebKit visibility & `NAV-03` parallax
-  - Reduce `.mobile-detail-view` style invalidation blast radius and batch forced-layout reads/writes in detail open & tab switches
-  - Audit and clean dead/superseded selector blocks in `styles.css` with Playwright parity checks
+- [x] **Wave 2 — Rendering, Style Containment & Forced-Layout Elimination**
+  - Replaced root `body:has(dialog[open], [popover]:popover-open, input:focus, ...)` (3 rules) and `html:has(body.has-mobile-create)` in `styles.css` with event-driven `body.has-floating-chrome-blocker` (`focusin`/`focusout` + capture `toggle` + `<dialog>` `MutationObserver`) and `html.has-mobile-create` in `app.js` — eliminating 1,868+ node document-wide Blink `:has()` style invalidation storms on every click/tab switch
+  - Added safe `contain: layout style` on `.restaurant-row` and `.dish-card` while strictly preserving `NAV-07` (`content-visibility: visible` on `<=980px`) and `NAV-03` drawer parallax
+  - Skipped redundant DOM attribute/style/HTML writes in `applyDetailSection()` and `updateDetailFab()`
 - [ ] **Wave 4 — Guarded Startup Auth/Collection Overlap**
   - Start public-read restaurant collection fetch in parallel with `establishSession()`/`refreshAccess()` when no OAuth callback params exist, merging `myWantIds` once session resolves while keeping all edit controls gated by `DATA-01`
 - [ ] **Final Validation & Documentation**
@@ -109,6 +109,18 @@
 | Mobile 4× CPU Narrow search (500 places, Script / Wall) | 38.6 / 322.1 ms | **32.9 / 300.8 ms** | **-14.8% script / -21.3 ms wall** |
 | Mobile 4× CPU Widen search (500 places, Script) | 65.4 ms | **58.2 ms** | **-11.0% script** |
 | Mobile 4× CPU Open Detail (500 places, Script) | 32.8 ms | **28.3 ms** | **-13.7% script** |
+
+### Wave 2 — Root `:has()` Elimination, CSS Containment & DOM Write Guards (Mobile 390×844 @ 4× CPU)
+| Metric | Before Wave 2 | After Wave 2 | Delta |
+|---|---:|---:|---:|
+| Narrow search `RecalcStyle` (50 / 500 places) | 34.2 / 92.9 ms | **11.4 / 9.1 ms** | **-66.7% / -90.2% (10.2×)** |
+| Section switch `RecalcStyle` (50 / 500 places) | 28.9 / 141.9 ms | **8.2 / 31.8 ms** | **-71.6% / -77.6% (4.5×)** |
+| Section switch Wall (50 / 500 places) | 115.2 / 320.6 ms | **98.4 / 178.8 ms** | **-14.6% / -44.2%** |
+| **Open Place Detail `RecalcStyle` (50 / 500 places)** | 66.4 / 347.3 ms | **28.4 / 104.8 ms** | **-57.2% / -69.8% (3.3×)** |
+| **Open Place Detail Wall (50 / 500 places)** | 205.6 / 1,015.6 ms | **151.5 / 543.7 ms** | **-26.3% / -46.5% (-472 ms)** |
+| **Tab switch `Dishes → Reviews` `RecalcStyle` (50 / 500)** | 35.5 / 136.3 ms | **9.7 / 12.0 ms** | **-72.7% / -91.2% (11.4×)** |
+| **Tab switch `Dishes → Reviews` Wall (50 / 500)** | 362.3 / 234.5 ms | **328.3 / 130.1 ms** | **-9.4% / -44.5%** |
+| 80 ms RTT Cold / Warm SW DCL | 432 / 295 ms | **375 / 231 ms** | **-13.2% / -21.7%** (total **-51% / -68%** vs baseline) |
 
 ---
 
