@@ -573,7 +573,7 @@ __MODULE_PRELOADS__
               <button type="button" class="viewer-action viewer-action--danger" data-gallery-remove aria-label="Move to Trash" title="Move this photo to Trash" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Move to Trash</span></button>
             </div>
           </div>
-          <div class="gallery-viewport" tabindex="0" aria-label="Photo. Double-tap or pinch to zoom."><p class="gallery-loading" data-gallery-loading role="status" hidden>Loading photo…</p><img class="shared-gallery-image" src="/icons/foodlog-portrait-192.png" alt="" width="640" height="480" loading="lazy" draggable="false" /></div>
+          <div class="gallery-viewport" tabindex="0" aria-label="Photo. Double-tap or pinch to zoom."><p class="gallery-loading" data-gallery-loading role="status" hidden>Loading photo…</p><img class="shared-gallery-image" src="/icons/foodlog-portrait-192.png" alt="" width="640" height="480" loading="lazy" fetchpriority="low" draggable="false" /></div>
           <button type="button" class="viewer-nav viewer-nav--prev" data-gallery-prev aria-label="Previous photo" title="Previous photo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>
           <button type="button" class="viewer-nav viewer-nav--next" data-gallery-next aria-label="Next photo" title="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button>
           <p class="photo-viewer-error" data-gallery-error role="alert" hidden></p>
@@ -1463,7 +1463,7 @@ __MODULE_PRELOADS__
 
     <dialog class="photo-lightbox" id="photoLightbox" aria-label="Expanded food photo">
       <button class="lightbox-close" id="closePhotoLightbox" type="button" aria-label="Close photo"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
-      <img id="lightboxImage" src="/icons/foodlog-portrait-192.png" alt="Expanded food photo" width="1600" height="1200" loading="lazy" />
+      <img id="lightboxImage" src="/icons/foodlog-portrait-192.png" alt="Expanded food photo" width="1600" height="1200" loading="lazy" fetchpriority="low" />
     </dialog>
 
     <script defer src="config.js?v=__BUILD_ID__"></script>

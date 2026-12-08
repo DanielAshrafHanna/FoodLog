@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildLookupCatalog, canonicalLookupValue, exactLookupEntry } from "../lib/lookup-catalog.js";
 import { findSimilarRestaurants } from "../lib/foodlog-core.js";
+import { computeMenuTransformOrigin } from "../lib/overlay-motion.js";
 import { restaurantRowFingerprint } from "../lib/render-list.js";
+import { computeFabSheetMetrics } from "../lib/trigger-motion.js";
 
 const rootDir = resolve(import.meta.dirname, "..");
 const readProjectFile = (relPath) => readFileSync(resolve(rootDir, relPath), "utf8");
@@ -106,5 +108,72 @@ describe("performance guardrails (Waves 1–4)", () => {
     const appSrc = readProjectFile("app.js");
     expect(appSrc).toContain("bootPrefetch");
     expect(appSrc).toMatch(/fetchRestaurantCollection\(null,\s*prefetchController\.signal\)/);
+  });
+
+  it("2026 standards: styles.css never puts allow-discrete inside transition shorthand", () => {
+    const css = stripCssComments(readProjectFile("styles.css"));
+    const shorthandMatches = [...css.matchAll(/transition\s*:[^;{}]*\ballow-discrete\b[^;{}]*;/g)];
+    expect(
+      shorthandMatches.map((m) => m[0]),
+      "Use a separate `transition-behavior: allow-discrete;` declaration instead of putting `allow-discrete` inside `transition:` shorthand."
+    ).toEqual([]);
+    expect(css).toContain("transition-behavior: allow-discrete;");
+  });
+
+  it("2026 standards: app.js prioritizes LCP images and avoids blocking window.prompt()", () => {
+    const appSrc = readProjectFile("app.js");
+    const htmlSrc = readProjectFile("index.html");
+    expect(appSrc).toContain('isPrimaryLcp ? \' fetchpriority="high"\' : \' loading="lazy"\'');
+    expect(appSrc).toMatch(/detailHeroMedia[\s\S]{0,400}fetchpriority="high"/);
+    expect(htmlSrc).toMatch(/class="shared-gallery-image"[^>]*fetchpriority="low"/);
+    expect(htmlSrc).toMatch(/id="lightboxImage"[^>]*fetchpriority="low"/);
+    expect(appSrc).not.toMatch(/\b(?:window\.)?prompt\s*\(/);
+  });
+
+  it("2026 standards: anchored menu transform-origin and FAB sheet math clamp cleanly", () => {
+    const rightOrigin = computeMenuTransformOrigin({
+      anchor: { left: 330, width: 44, top: 12, height: 44 },
+      menuLeft: 108,
+      menuTop: 64,
+      menuWidth: 270,
+      menuHeight: 220,
+      placement: "below"
+    });
+    expect(rightOrigin).toEqual({ x: 244, y: 0 });
+
+    const aboveLeftOrigin = computeMenuTransformOrigin({
+      anchor: { left: 16, width: 64, top: 700, height: 36 },
+      menuLeft: 12,
+      menuTop: 460,
+      menuWidth: 240,
+      menuHeight: 232,
+      placement: "above"
+    });
+    expect(aboveLeftOrigin).toEqual({ x: 36, y: 232 });
+
+    expect(computeMenuTransformOrigin({
+      anchor: null,
+      menuLeft: 50,
+      menuTop: 100,
+      menuWidth: 280,
+      menuHeight: 200,
+      placement: "below"
+    })).toEqual({ x: 140, y: 0 });
+
+    const fab = computeFabSheetMetrics(
+      { left: 260, right: 374, top: 760, bottom: 808, width: 114, height: 48 },
+      390,
+      540,
+      390,
+      844
+    );
+    expect(fab).toMatchObject({
+      x: -16,
+      y: -36,
+      inset: "auto 16px 36px 260px"
+    });
+    expect(fab.scaleX).toBeCloseTo(114 / 390, 5);
+    expect(fab.scaleY).toBeCloseTo(48 / 540, 5);
+    expect(computeFabSheetMetrics({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 48 }, 390, 540, 390, 844)).toBeNull();
   });
 });

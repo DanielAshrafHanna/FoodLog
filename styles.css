@@ -3051,8 +3051,9 @@ img.dish-photo {
   transform: translateY(100%);
   transition:
     transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    overlay 0.28s ease allow-discrete,
-    display 0.28s ease allow-discrete;
+    overlay 0.28s ease,
+    display 0.28s ease;
+  transition-behavior: allow-discrete;
 }
 
 .sheet[open] {
@@ -7527,8 +7528,9 @@ h3,
   transition:
     opacity 180ms var(--ease-out),
     transform 180ms var(--ease-out),
-    overlay 180ms var(--ease-out) allow-discrete,
-    display 180ms var(--ease-out) allow-discrete;
+    overlay 180ms var(--ease-out),
+    display 180ms var(--ease-out);
+  transition-behavior: allow-discrete;
 }
 
 .account-menu-panel:popover-open {
@@ -8138,8 +8140,9 @@ textarea,
 .sheet {
   transition:
     transform 220ms var(--ease-drawer),
-    overlay 220ms var(--ease-out) allow-discrete,
-    display 220ms var(--ease-out) allow-discrete;
+    overlay 220ms var(--ease-out),
+    display 220ms var(--ease-out);
+  transition-behavior: allow-discrete;
 }
 
 .sheet-card {
@@ -8192,8 +8195,9 @@ textarea,
     transition:
       opacity 180ms var(--ease-out),
       transform 180ms var(--ease-out),
-      overlay 180ms var(--ease-out) allow-discrete,
-      display 180ms var(--ease-out) allow-discrete;
+      overlay 180ms var(--ease-out),
+      display 180ms var(--ease-out);
+    transition-behavior: allow-discrete;
   }
 
   .place-action-sheet[open] {
@@ -10782,19 +10786,23 @@ html.dark-theme { --overlay-dim: var(--scrim); --overlay-shadow: 0 24px 72px rgb
 @supports (transition-behavior: allow-discrete) {
   html[data-overlay-lifecycle="true"] .t-modal {
     transition: opacity 0s, transform 0s,
-      display var(--modal-close-dur) allow-discrete, overlay var(--modal-close-dur) allow-discrete;
+      display var(--modal-close-dur), overlay var(--modal-close-dur);
+    transition-behavior: allow-discrete;
   }
   html[data-overlay-lifecycle="true"] .t-modal[open] {
     transition: opacity var(--modal-open-dur) var(--modal-ease), transform var(--modal-open-dur) var(--modal-ease),
-      display var(--modal-open-dur) allow-discrete, overlay var(--modal-open-dur) allow-discrete;
+      display var(--modal-open-dur), overlay var(--modal-open-dur);
+    transition-behavior: allow-discrete;
   }
   html[data-overlay-lifecycle="true"] .modal--compact:not([open]) {
     transition: opacity var(--modal-close-dur) var(--modal-ease), transform var(--modal-close-dur) var(--modal-ease),
-      display var(--modal-close-dur) allow-discrete, overlay var(--modal-close-dur) allow-discrete;
+      display var(--modal-close-dur), overlay var(--modal-close-dur);
+    transition-behavior: allow-discrete;
   }
   .t-modal::backdrop, dialog.sheet::backdrop {
     transition: opacity var(--modal-close-dur) var(--ease-out),
-      display var(--modal-close-dur) allow-discrete, overlay var(--modal-close-dur) allow-discrete;
+      display var(--modal-close-dur), overlay var(--modal-close-dur);
+    transition-behavior: allow-discrete;
   }
 }
 @starting-style {
@@ -10933,8 +10941,9 @@ dialog:is(.review-action-sheet, .dish-action-sheet) .place-action-list { gap: 8p
   transition:
     opacity 180ms var(--ease-out),
     transform 180ms var(--ease-out),
-    overlay 180ms var(--ease-out) allow-discrete,
-    display 180ms var(--ease-out) allow-discrete;
+    overlay 180ms var(--ease-out),
+    display 180ms var(--ease-out);
+  transition-behavior: allow-discrete;
 }
 .dish-likes-popover:popover-open {
   opacity: 1;
@@ -11085,6 +11094,15 @@ html[data-overlay-input="keyboard"] :is(.capture-choice-sheet, .dish-likes-popov
 html[data-overlay-input="keyboard"] .capture-choice-sheet::backdrop {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
+}
+
+html[data-overlay-input="keyboard"] :is(
+  .photo-viewer[open] .photo-viewer-shell,
+  .photo-viewer[open] .gallery-viewport,
+  #sharedGallery .gallery-reviews-sheet-backdrop,
+  #sharedGallery .gallery-reviews-sheet-card
+) {
+  animation: none !important;
 }
 
 /* Explicit 44px search clear control with stable input inset across browsers. */
@@ -11989,7 +12007,8 @@ html dialog.place-action-sheet {
   opacity: 0;
   transform: translateY(-4px) scale(.98);
   transform-origin: top right;
-  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), overlay 140ms allow-discrete, display 140ms allow-discrete;
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), overlay 140ms, display 140ms;
+  transition-behavior: allow-discrete;
 }
 html dialog.place-action-sheet[data-placement="above"] { transform-origin: bottom right; }
 html dialog.place-action-sheet[open] { opacity: 1; transform: none; }
@@ -15505,6 +15524,11 @@ body.has-floating-chrome-blocker .detail-floating-fab {
   body:not(.mobile-detail-view) .detail-floating-fab {
     display: none;
   }
+  html:is(.is-detail-swiping, .is-detail-closing) .detail-floating-fab {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms var(--ease-out);
+  }
 }
 body.has-detail-fab .detail-panel {
   padding-bottom: calc(92px + env(safe-area-inset-bottom));
@@ -15796,8 +15820,9 @@ dialog.dish-photos-modal .sheet-handle {
     transition:
       transform 240ms var(--ease-spring),
       opacity 180ms var(--ease-out),
-      overlay 200ms allow-discrete,
-      display 200ms allow-discrete;
+      overlay 200ms,
+      display 200ms;
+    transition-behavior: allow-discrete;
   }
   html #restaurantModal:not([open]),
   html #dishModal:not([open]),
@@ -15855,8 +15880,44 @@ dialog.dish-photos-modal .sheet-handle {
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.7);
-    transition: opacity 200ms var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete;
+    transition: opacity 200ms var(--ease-out), overlay 200ms, display 200ms;
+    transition-behavior: allow-discrete;
   }
+  html #restaurantModal.is-sheet-dragging::backdrop,
+  html #dishModal.is-sheet-dragging::backdrop,
+  html #restaurantRatingModal.is-sheet-dragging::backdrop,
+  html #dishReviewModal.is-sheet-dragging::backdrop,
+  html #photoContributionModal.is-sheet-dragging::backdrop,
+  html #placePhotoConfirmModal.is-sheet-dragging::backdrop,
+  html #confirmDialog.is-sheet-dragging::backdrop {
+    transition-duration: 0s;
+  }
+  html #restaurantModal.is-swipe-dismissing::backdrop,
+  html #dishModal.is-swipe-dismissing::backdrop,
+  html #restaurantRatingModal.is-swipe-dismissing::backdrop,
+  html #dishReviewModal.is-swipe-dismissing::backdrop,
+  html #photoContributionModal.is-swipe-dismissing::backdrop,
+  html #placePhotoConfirmModal.is-swipe-dismissing::backdrop,
+  html #confirmDialog.is-swipe-dismissing::backdrop {
+    opacity: 0;
+  }
+  html #restaurantModal.is-swipe-closing::backdrop,
+  html #dishModal.is-swipe-closing::backdrop,
+  html #restaurantRatingModal.is-swipe-closing::backdrop,
+  html #dishReviewModal.is-swipe-closing::backdrop,
+  html #photoContributionModal.is-swipe-closing::backdrop,
+  html #placePhotoConfirmModal.is-swipe-closing::backdrop,
+  html #confirmDialog.is-swipe-closing::backdrop {
+    opacity: 0;
+    transition-duration: 0s;
+  }
+  html #restaurantModal.is-swipe-closing,
+  html #dishModal.is-swipe-closing,
+  html #restaurantRatingModal.is-swipe-closing,
+  html #dishReviewModal.is-swipe-closing,
+  html #photoContributionModal.is-swipe-closing,
+  html #placePhotoConfirmModal.is-swipe-closing,
+  html #confirmDialog.is-swipe-closing,
   dialog.capture-modal.is-swipe-closing,
   dialog.restaurant-rating-modal.is-swipe-closing,
   dialog.dish-review-modal.is-swipe-closing,
@@ -15900,20 +15961,20 @@ dialog.dish-photos-modal .sheet-handle {
   }
 }
 
-/* The Add button springs into the sheet surface. The native form stays full-size. */
+/* Primary mobile FABs (#dockAddButton and #detailFab) spring into their sheet surface. The native form stays full-size. */
 @media (max-width: 680px) and (prefers-reduced-motion: no-preference) {
-  #restaurantModal[data-add-motion] {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion] {
     --add-sheet-open-dur: 320ms;
     --add-sheet-settle-delay: 110ms;
     --add-sheet-close-dur: 220ms;
     --add-sheet-surface: var(--bg);
   }
 
-  html.dark-theme #restaurantModal[data-add-motion] {
+  html.dark-theme :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion] {
     --add-sheet-surface: var(--panel);
   }
 
-  #restaurantModal[data-add-motion]::before {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion]::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -15925,15 +15986,15 @@ dialog.dish-photos-modal .sheet-handle {
     opacity: 0;
   }
 
-  #restaurantModal[data-add-motion] > .capture-card {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion] > :is(.capture-card, .modal-card) {
     position: relative;
   }
 
-  #restaurantModal[data-add-motion="from-button"][open] {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] {
     transition: none;
   }
 
-  #restaurantModal[data-add-motion="from-button"][open]::before {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open]::before {
     animation:
       restaurant-add-grow 160ms var(--ease-out) backwards,
       restaurant-add-stretch calc(var(--add-sheet-open-dur) - var(--add-sheet-settle-delay)) var(--ease-jelly) var(--add-sheet-settle-delay) backwards,
@@ -15956,12 +16017,12 @@ dialog.dish-photos-modal .sheet-handle {
     animation: restaurant-add-button-handoff 60ms var(--ease-out) backwards;
   }
 
-  #restaurantModal[data-add-motion="from-button"][open] > .capture-card {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] > :is(.capture-card, .modal-card) {
     animation: restaurant-add-form-in var(--add-sheet-open-dur) backwards,
       restaurant-add-form-surface var(--add-sheet-open-dur) steps(1, end) backwards;
   }
 
-  #restaurantModal[data-add-motion="from-button"][open] .capture-header {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] :is(.capture-header, .modal-header) {
     animation: restaurant-add-form-surface var(--add-sheet-open-dur) steps(1, end) backwards;
   }
 
@@ -15993,29 +16054,29 @@ dialog.dish-photos-modal .sheet-handle {
     from { opacity: 1; }
   }
 
-  #restaurantModal[data-add-motion="to-button"]:not([open]) {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="to-button"]:not([open]) {
     transition: none;
   }
 
   @supports (overlay: auto) and (transition-behavior: allow-discrete) {
-    html[data-overlay-lifecycle="true"] #restaurantModal[data-add-motion="to-button"]:not([open]) {
+    html[data-overlay-lifecycle="true"] :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="to-button"]:not([open]) {
       transform: translateY(0);
       opacity: 1;
       transition: display var(--add-sheet-close-dur), overlay var(--add-sheet-close-dur);
       transition-behavior: allow-discrete;
     }
 
-    html[data-overlay-lifecycle="true"] #restaurantModal[data-add-motion="to-button"]:not([open])::before {
+    html[data-overlay-lifecycle="true"] :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="to-button"]:not([open])::before {
       animation: restaurant-add-return var(--add-sheet-close-dur) ease-in-out both;
     }
 
-    html[data-overlay-lifecycle="true"] #restaurantModal[data-add-motion="to-button"]:not([open]) > .capture-card {
+    html[data-overlay-lifecycle="true"] :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="to-button"]:not([open]) > :is(.capture-card, .modal-card) {
       opacity: 0;
       transform: translateY(var(--add-sheet-release-offset, 0px));
       transition: opacity calc(var(--add-sheet-close-dur) / 4) var(--ease-out);
     }
 
-    #restaurantModal[data-add-motion="to-button"]:not([open])::backdrop {
+    :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="to-button"]:not([open])::backdrop {
       opacity: 0;
       pointer-events: none;
       transition-duration: var(--add-sheet-close-dur);
@@ -17326,7 +17387,7 @@ html.dark-theme #sharedGallery .photo-viewer-thumb.is-active {
   color: var(--ink);
   overflow: hidden;
   box-shadow: 0 -16px 48px rgb(0 0 0 / 38%);
-  animation: library-rise 220ms var(--ease-spring, var(--ease-out)) both;
+  animation: library-rise 220ms var(--ease-out) both;
 }
 html.dark-theme #sharedGallery .gallery-reviews-sheet-card {
   background: #1c1b19;
@@ -18869,8 +18930,9 @@ html .detail-tab-indicator[data-spring-indicator="true"] {
     transition:
       transform 240ms var(--ease-spring),
       opacity 180ms var(--ease-out),
-      overlay 200ms allow-discrete,
-      display 200ms allow-discrete;
+      overlay 200ms,
+      display 200ms;
+    transition-behavior: allow-discrete;
   }
 
   html :is(
@@ -18931,7 +18993,48 @@ html .detail-tab-indicator[data-spring-indicator="true"] {
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.7);
-    transition: opacity 200ms var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete;
+    transition: opacity 200ms var(--ease-out), overlay 200ms, display 200ms;
+    transition-behavior: allow-discrete;
+  }
+
+  html :is(
+    #settingsModal,
+    #trashModal,
+    #importPreviewModal,
+    #authModal,
+    #quickMetadataModal,
+    #playlistCreateModal,
+    #playlistManageModal,
+    #dishDetailsModal
+  ).is-sheet-dragging::backdrop {
+    transition-duration: 0s;
+  }
+
+  html :is(
+    #settingsModal,
+    #trashModal,
+    #importPreviewModal,
+    #authModal,
+    #quickMetadataModal,
+    #playlistCreateModal,
+    #playlistManageModal,
+    #dishDetailsModal
+  ).is-swipe-dismissing::backdrop {
+    opacity: 0;
+  }
+
+  html :is(
+    #settingsModal,
+    #trashModal,
+    #importPreviewModal,
+    #authModal,
+    #quickMetadataModal,
+    #playlistCreateModal,
+    #playlistManageModal,
+    #dishDetailsModal
+  ).is-swipe-closing::backdrop {
+    opacity: 0;
+    transition-duration: 0s;
   }
 
   html :is(
@@ -19053,17 +19156,20 @@ html.dark-theme #settingsModal .lookup-management {
   background: #1f1e1c;
 }
 
-/* 4. Crisp pop-in & tactile press across all glass menus & popovers (zero scale overshoot past viewport bounds) */
+/* 4. Crisp trigger-origin pop-in & tactile press across all glass menus & popovers */
 html dialog.place-action-sheet {
+  transform-origin: var(--menu-origin-x, 50%) var(--menu-origin-y, 0%);
   transform: translateY(-6px) scale(0.95);
   transition:
     opacity 150ms var(--ease-out),
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    overlay 170ms allow-discrete,
-    display 170ms allow-discrete;
+    transform 175ms var(--ease-out),
+    overlay 175ms,
+    display 175ms;
+  transition-behavior: allow-discrete;
 }
 
 html dialog.place-action-sheet[data-placement="above"] {
+  transform-origin: var(--menu-origin-x, 50%) var(--menu-origin-y, 100%);
   transform: translateY(6px) scale(0.95);
 }
 
@@ -19086,30 +19192,37 @@ html dialog.place-action-sheet[open] {
 .account-menu-panel,
 .choice-menu,
 .dish-likes-popover {
-  transform-origin: top right;
+  transform-origin: var(--menu-origin-x, 100%) var(--menu-origin-y, 0%);
   transition:
     opacity 150ms var(--ease-out),
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    overlay 170ms allow-discrete,
-    display 170ms allow-discrete;
+    transform 175ms var(--ease-out),
+    overlay 175ms,
+    display 175ms;
+  transition-behavior: allow-discrete;
 }
 
 .choice-menu {
-  transform-origin: top left;
+  transform-origin: var(--menu-origin-x, 0%) var(--menu-origin-y, 0%);
 }
 
 .choice-menu[data-placement="above"] {
-  transform-origin: bottom left;
+  transform-origin: var(--menu-origin-x, 0%) var(--menu-origin-y, 100%);
+}
+
+.dish-likes-popover[data-placement="above"] {
+  transform-origin: var(--menu-origin-x, 100%) var(--menu-origin-y, 100%);
 }
 
 .choice-menu:not(:popover-open),
 .account-menu-panel:not(:popover-open),
 .dish-likes-popover:not(:popover-open) {
   opacity: 0;
+  pointer-events: none;
   transform: translateY(-6px) scale(0.95);
 }
 
-.choice-menu[data-placement="above"]:not(:popover-open) {
+.choice-menu[data-placement="above"]:not(:popover-open),
+.dish-likes-popover[data-placement="above"]:not(:popover-open) {
   transform: translateY(6px) scale(0.95);
 }
 
@@ -19117,6 +19230,7 @@ html dialog.place-action-sheet[open] {
 .account-menu-panel:popover-open,
 .dish-likes-popover:popover-open {
   opacity: 1;
+  pointer-events: auto;
   transform: translateY(0) scale(1);
 }
 
@@ -19127,7 +19241,8 @@ html dialog.place-action-sheet[open] {
     opacity: 0;
     transform: translateY(-6px) scale(0.95);
   }
-  .choice-menu[data-placement="above"]:popover-open {
+  .choice-menu[data-placement="above"]:popover-open,
+  .dish-likes-popover[data-placement="above"]:popover-open {
     opacity: 0;
     transform: translateY(6px) scale(0.95);
   }
@@ -19137,7 +19252,7 @@ html dialog.place-action-sheet[open] {
 .account-menu-item,
 html dialog.place-action-sheet .place-action-item,
 html dialog.place-action-sheet .place-action-tile {
-  transition: transform 200ms var(--ease-jelly), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 
 .choice-menu-item:active,
@@ -19175,6 +19290,15 @@ html[data-overlay-input="keyboard"] :is(
 )::backdrop {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
+}
+
+html[data-overlay-input="keyboard"] :is(
+  .photo-viewer[open] .photo-viewer-shell,
+  .photo-viewer[open] .gallery-viewport,
+  #sharedGallery .gallery-reviews-sheet-backdrop,
+  #sharedGallery .gallery-reviews-sheet-card
+) {
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

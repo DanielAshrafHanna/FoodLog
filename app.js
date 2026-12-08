@@ -2,7 +2,15 @@ import { activeDishLikes, applyDishLike, importedDishLikeNames, likeInitials } f
 import { buildLookupCatalog, canonicalLookupValue, exactLookupEntry, lookupKey, normalizeImportedLookups, sameLookupValue, searchLookupCatalog } from './lib/lookup-catalog.js';
 import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.js';
 import { bindPageZoomLock } from './lib/page-zoom.js';
-import { afterOverlayExit, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
+import { afterOverlayExit, applyMenuTransformOrigin, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
+import {
+  bindFabSheetLifecycle,
+  canReturnFabSheet,
+  clearFabSheetMotion,
+  prepareFabSheetClose,
+  startFabSheetOpen,
+  supportsDiscreteSheetReturn
+} from './lib/trigger-motion.js';
 import { bindSheetSwipe } from './lib/sheet-swipe.js';
 import { animateTabIndicator, bindSegmentedPill, scrubTabIndicator } from './lib/segmented-pill.js';
 import {
@@ -587,6 +595,7 @@ let placeActionReturnFocus = null;
 let placeActionFocusFrame = 0;
 let dishActionDishId = null;
 let dishActionReturnFocus = null;
+let dishActionFocusFrame = 0;
 let dishLongPressTimer = null;
 let dishLongPressOrigin = null;
 let dishReviewsDishId = null;
@@ -1940,6 +1949,9 @@ function showToast(message, action = null) {
   if (!els.toast) return;
   clearTimeout(toastTimer);
   clearTimeout(toastCleanupTimer);
+  els.toast.classList.remove("is-toast-dragging");
+  els.toast.style.removeProperty("--toast-drag-y");
+  els.toast.style.removeProperty("--toast-drag-opacity");
   els.toast.onfocusin = null;
   els.toast.onfocusout = null;
   els.toast.textContent = message;
@@ -2762,6 +2774,14 @@ function openAnchoredMenuDialog(dialog, opener, maxWidth) {
     dialog.style.setProperty("--place-menu-left", `${left}px`);
     dialog.style.setProperty("--place-menu-top", `${top}px`);
     dialog.dataset.placement = placement;
+    applyMenuTransformOrigin(dialog, {
+      anchor,
+      menuLeft: left,
+      menuTop: top,
+      menuWidth: width,
+      menuHeight: height,
+      placement
+    });
   };
   const schedule = () => {
     if (frame || !dialog.open) return;
@@ -2785,16 +2805,58 @@ function openAnchoredMenuDialog(dialog, opener, maxWidth) {
   place();
 }
 
+function copyTextFallback(text) {
+  const input = document.createElement("textarea");
+  input.value = text;
+  input.setAttribute("readonly", "");
+  input.style.position = "fixed";
+  input.style.top = "-9999px";
+  input.style.opacity = "0";
+  document.body.appendChild(input);
+  input.focus({ preventScroll: true });
+  input.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  input.remove();
+  // Removing a focused textarea does not fire focusout; resync floating chrome immediately.
+  syncFloatingChromeBlocker();
+  return copied;
+}
+
+function copyShareLink(url) {
+  const onCopied = () => showToast("Link copied");
+  const onFailed = () => {
+    if (copyTextFallback(url)) onCopied();
+    else showToast("Couldn't copy link");
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).then(onCopied, onFailed);
+  } else {
+    onFailed();
+  }
+}
+
 function sharePlace(restaurantId) {
   const restaurant = restaurantById(restaurantId);
   if (!restaurant) return;
   const url = getShareUrl(restaurant.id);
-  const copyRequest = navigator.clipboard?.writeText(url);
-  if (!copyRequest) {
-    prompt("Copy this link:", url);
+  const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  if (isCoarsePointer && typeof navigator.share === "function") {
+    navigator.share({
+      title: restaurant.name || "FoodLog",
+      text: restaurant.name ? `${restaurant.name} on FoodLog` : "FoodLog place",
+      url
+    }).catch((error) => {
+      if (error?.name === "AbortError") return;
+      copyShareLink(url);
+    });
     return;
   }
-  copyRequest.then(() => showToast("Link copied"), () => prompt("Copy this link:", url));
+  copyShareLink(url);
 }
 
 function clearRestaurantLongPress() {
@@ -2847,6 +2909,8 @@ function afterDialogFocusRestore(focus) {
 }
 
 function closeDishActionSheet({ restoreFocus = true } = {}) {
+  cancelAnimationFrame(dishActionFocusFrame);
+  dishActionFocusFrame = 0;
   const dishId = dishActionDishId;
   const returnTarget = dishActionReturnFocus;
   dishActionDishId = null;
@@ -2854,6 +2918,7 @@ function closeDishActionSheet({ restoreFocus = true } = {}) {
   els.dishActionSheet?.close();
   if (!restoreFocus) return;
   afterDialogFocusRestore(() => {
+    if (document.querySelector("dialog[open]")) return;
     const target = liveDishControl(dishId, "open-dish-actions", returnTarget) ?? els.detailPanel?.querySelector('[data-action="add-dish"]');
     target?.focus?.({ preventScroll: true });
   });
@@ -2865,9 +2930,17 @@ function openDishActionMenu(dishId, opener = document.activeElement) {
   dishActionDishId = dishId;
   dishActionReturnFocus = opener;
   if (els.dishActionTitle) els.dishActionTitle.textContent = dish.name;
+  // Give WebKit's native dialog the actual invoker to restore on close.
+  if (!els.dishActionSheet?.open && opener?.isConnected && opener !== document.body) {
+    opener.focus?.({ preventScroll: true });
+  }
   openAnchoredMenuDialog(els.dishActionSheet, opener, 300);
-  requestAnimationFrame(() => {
-    els.dishActionSheet?.querySelector(".place-action-item:not([hidden])")?.focus();
+  cancelAnimationFrame(dishActionFocusFrame);
+  dishActionFocusFrame = requestAnimationFrame(() => {
+    dishActionFocusFrame = 0;
+    if (els.dishActionSheet?.open) {
+      els.dishActionSheet.querySelector(".place-action-item:not([hidden])")?.focus();
+    }
   });
   navigator.vibrate?.(12);
 }
@@ -3312,34 +3385,47 @@ function clearRestaurantReviewDraft() {
   document.querySelector('#discardRestaurantReviewDraft').hidden = true;
 }
 
-function closeRestaurantRatingModal() {
-  if (!els.restaurantRatingModal?.open) return;
+function closeRestaurantRatingModal({ returnToAddButton = false, swipeOffset = 0, saved = false } = {}) {
+  if (!els.restaurantRatingModal?.open || (!saved && state.submitting.has("restaurant-rating"))) return false;
+  const returningToAddButton = canReturnFabSheet(els.restaurantRatingModal, {
+    returnToTrigger: returnToAddButton,
+    phoneLayout: phoneChoiceLayout.matches,
+    reducedMotion: prefersReducedMotion()
+  });
+  if (swipeOffset && !returningToAddButton) return false;
   if (dirtyForms.has(els.restaurantRatingForm)) saveRestaurantReviewDraft();
   restaurantRatingRestaurantId = null;
   dirtyForms.delete(els.restaurantRatingForm);
+  if (returningToAddButton) {
+    prepareFabSheetClose(els.restaurantRatingModal, { swipeOffset });
+  }
   els.restaurantRatingModal.close();
   afterOverlayExit(els.restaurantRatingModal, () => {
+    clearFabSheetMotion(els.restaurantRatingModal);
     els.restaurantRatingForm.reset();
     clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
     setFormPending(els.restaurantRatingForm, false, "");
   });
   if (restaurantReviewsActive()) {
     afterDialogFocusRestore(() => {
-      if (els.restaurantRatingModal.open || !restaurantReviewsActive()) return;
+      if (els.restaurantRatingModal.open || !restaurantReviewsActive() || document.querySelector("dialog[open]")) return;
       const target = (!els.detailFab?.hidden ? els.detailFab : null)
         ?? els.restaurantReviewsBody?.querySelector('[data-own-review] [data-action="review-actions"]')
         ?? els.restaurantReviewsBody?.querySelector('[data-action="write-restaurant-rating"]');
       target?.focus({ preventScroll: true });
     });
   }
+  return true;
 }
 
-function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
+function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id, { addButton = null } = {}) {
   if (!requireEditor()) return;
   const restaurant = restaurantById(restaurantId);
   if (!restaurant) return;
 
   prepareOverlayOpen(els.restaurantRatingModal);
+  const addButtonBounds = addButton?.getBoundingClientRect();
+  clearFabSheetMotion(els.restaurantRatingModal);
   const mine = myRestaurantRatingEntry(restaurant);
   const identity = currentRaterIdentity();
   restaurantRatingRestaurantId = restaurant.id;
@@ -3366,7 +3452,10 @@ function openRestaurantRatingModal(restaurantId = currentRestaurant()?.id) {
   els.trashMyRestaurantRating.hidden = !mine;
   clearFormValidation(els.restaurantRatingForm, els.restaurantRatingErrorSummary);
   setFormPending(els.restaurantRatingForm, false, "");
-  els.restaurantRatingModal.showModal();
+  if (!els.restaurantRatingModal.open) {
+    els.restaurantRatingModal.showModal();
+    startFabSheetOpen(els.restaurantRatingModal, addButtonBounds, addButton);
+  }
   requestAnimationFrame(() => {
     if (els.restaurantRatingModal.open && restaurantRatingRestaurantId === restaurant.id) els.restaurantRatingStarsRow?.focus({ preventScroll: true });
   });
@@ -3443,7 +3532,7 @@ async function saveRestaurantRating(event) {
         render();
       }
       clearRestaurantReviewDraft();
-      closeRestaurantRatingModal();
+      closeRestaurantRatingModal({ saved: true });
       showToast(existing ? "Your review was updated" : isOrderIn ? "Order and review saved" : "Your review was added");
     });
   } catch (error) {
@@ -3461,7 +3550,7 @@ async function trashMyRestaurantRating() {
       await trashOwnReview({ type: 'restaurant', id, email: currentRaterIdentity().email });
 
       clearRestaurantReviewDraft();
-      closeRestaurantRatingModal();
+      closeRestaurantRatingModal({ saved: true });
     });
   } catch (error) {
     els.restaurantRatingErrorSummary.textContent = `Could not move your review to Trash: ${error.message}`;
@@ -3531,6 +3620,9 @@ function openOwnReviewActions(target) {
   const sheet = document.querySelector('#reviewActionSheet');
   reviewActionContext = { ...context, opener: target.closest('[data-own-review]')?.querySelector('.review-more-action') ?? target };
   document.querySelector('#reviewActionTitle').textContent = `Your review · ${found.parent.name}`;
+  if (!sheet?.open && reviewActionContext.opener?.isConnected && reviewActionContext.opener !== document.body) {
+    reviewActionContext.opener.focus?.({ preventScroll: true });
+  }
   openAnchoredMenuDialog(sheet, reviewActionContext.opener, 300);
   document.querySelector('#editOwnReview').focus();
 }
@@ -3541,6 +3633,7 @@ function closeOwnReviewActions({ restoreFocus = true } = {}) {
   reviewActionContext = null;
   if (!restoreFocus) return context;
   afterDialogFocusRestore(() => {
+    if (document.querySelector("dialog[open]")) return;
     const target = context?.opener?.isConnected
       ? context.opener
       : restaurantReviewsActive() && context?.type === 'restaurant'
@@ -6691,10 +6784,17 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
   if (!els.restaurantList.querySelector(".restaurant-row[data-id]")) {
     els.restaurantList.replaceChildren();
   }
+  let primaryLcpId = null;
+  for (const restaurant of restaurants) {
+    if (restaurantPrimaryMedia(restaurant)) {
+      primaryLcpId = restaurant.id;
+      break;
+    }
+  }
   reconcileKeyedChildren(els.restaurantList, restaurants, {
     getKey: (restaurant) => restaurant.id,
-    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id))),
-    update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id))
+    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId })),
+    update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId })
   });
 }
 
@@ -6712,10 +6812,10 @@ function restaurantRowLabel(restaurant) {
   return `${restaurant.name}, ${statusText}${isWantToGo(restaurant) ? ", bookmarked" : ""}`;
 }
 
-function restaurantRowHtml(restaurant, fingerprint) {
+function restaurantRowHtml(restaurant, fingerprint, { isPrimaryLcp = false } = {}) {
   return `
         <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-fingerprint="${escapeHtml(fingerprint)}">
-          ${restaurantRowInnerHtml(restaurant)}
+          ${restaurantRowInnerHtml(restaurant, { isPrimaryLcp })}
         </article>`;
 }
 
@@ -6729,7 +6829,7 @@ function matchedDishHint(restaurant) {
   return names.length ? `<p class="matched-dish-hint">Matching dishes: ${escapeHtml(names.join(', '))}</p>` : '';
 }
 
-function restaurantRowInnerHtml(restaurant) {
+function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
   const isOrderIn = restaurantIsOrderIn(restaurant);
   const locations = restaurantLocations(restaurant);
   const primaryArea = locations[0]?.location || String(restaurant.location ?? "").trim();
@@ -6758,7 +6858,7 @@ function restaurantRowInnerHtml(restaurant) {
   const count = restaurantRatings(restaurant).length;
   return `
           <button type="button" class="restaurant-card-open" aria-label="${escapeHtml(restaurantRowLabel(restaurant))}"></button>
-          ${restaurantTicketMedia(restaurant, { avg, count })}
+          ${restaurantTicketMedia(restaurant, { avg, count, isPrimaryLcp })}
           <div class="restaurant-main">
             <div class="restaurant-row-heading">
               <div class="restaurant-name-line">
@@ -6802,13 +6902,29 @@ function rowFingerprint(restaurant) {
   ]);
 }
 
-function updateRestaurantRow(node, restaurant, fingerprint) {
+function syncRestaurantRowMediaPriority(node, isPrimaryLcp) {
+  const mediaImg = node.querySelector(".restaurant-ticket-media img");
+  if (!mediaImg) return;
+  if (isPrimaryLcp) {
+    if (mediaImg.hasAttribute("loading")) mediaImg.removeAttribute("loading");
+    if (mediaImg.getAttribute("fetchpriority") !== "high") mediaImg.setAttribute("fetchpriority", "high");
+  } else {
+    if (mediaImg.getAttribute("loading") !== "lazy") mediaImg.setAttribute("loading", "lazy");
+    if (mediaImg.hasAttribute("fetchpriority")) mediaImg.removeAttribute("fetchpriority");
+  }
+}
+
+function updateRestaurantRow(node, restaurant, fingerprint, { isPrimaryLcp = false } = {}) {
   node.classList.toggle("active", restaurant.id === state.selectedId);
-  if (node.dataset.fingerprint === fingerprint) return node;
+  if (node.dataset.fingerprint === fingerprint) {
+    syncRestaurantRowMediaPriority(node, isPrimaryLcp);
+    return node;
+  }
   const active = document.activeElement;
   const focusedControl = node.contains(active) ? active : null;
   node.dataset.fingerprint = fingerprint;
-  reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant));
+  reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant, { isPrimaryLcp }));
+  syncRestaurantRowMediaPriority(node, isPrimaryLcp);
   if (focusedControl && !focusedControl.isConnected) {
     node.querySelector(".restaurant-card-open")?.focus({ preventScroll: true });
   }
@@ -6821,7 +6937,7 @@ function updateListSelection() {
   });
 }
 
-function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), count = restaurantRatings(restaurant).length } = {}) {
+function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), count = restaurantRatings(restaurant).length, isPrimaryLcp = false } = {}) {
   const media = restaurantPrimaryMedia(restaurant);
   const canQuickPhoto = state.canEdit || !canUseSupabase;
   const bookmarked = isWantToGo(restaurant);
@@ -6842,7 +6958,7 @@ function restaurantTicketMedia(restaurant, { avg = averageRating(restaurant), co
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
     return `<div class="restaurant-ticket-media">
-      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360" loading="lazy" decoding="async" />
+      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="(max-width: 980px) calc(100vw - 32px), (max-width: 1200px) 22vw, 280px"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
       <div class="card-media-scrim" aria-hidden="true"></div>
       <div class="card-media-top">${visitOverlay}${bookmarkOverlay}</div>
       ${ratingOverlay ? `<div class="card-media-bottom">${ratingOverlay}</div>` : ""}
@@ -7338,7 +7454,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   }
 
   const detailHeroMedia = primaryMedia
-    ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" decoding="async" />`
+    ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" fetchpriority="high" decoding="async" />`
     : `<div class="detail-hero-placeholder">
         <div class="detail-hero-fallback-badge" aria-hidden="true">${dishPlaceholderIcon}</div>
         <p class="detail-hero-fallback-label">${canContribute ? "No cover photo yet" : escapeHtml(restaurant.name)}</p>
@@ -7796,13 +7912,25 @@ function positionDishLikesPopover(opener) {
   if (!opener?.isConnected || !dishLikesPopover) return;
   const rect = opener.getBoundingClientRect();
   const width = Math.min(340, window.innerWidth - 24);
-  const measuredHeight = dishLikesPopover.getBoundingClientRect().height || 320;
+  const measuredHeight = dishLikesPopover.offsetHeight || dishLikesPopover.getBoundingClientRect().height || 320;
   const preferredTop = rect.bottom + 8;
-  const top = preferredTop + measuredHeight <= window.innerHeight - 12
+  const fitsBelow = preferredTop + measuredHeight <= window.innerHeight - 12;
+  const top = Math.round(fitsBelow
     ? preferredTop
-    : Math.max(12, Math.min(window.innerHeight - measuredHeight - 12, rect.top - measuredHeight - 8));
-  dishLikesPopover.style.setProperty('--likes-left', `${Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width))}px`);
-  dishLikesPopover.style.setProperty('--likes-top', `${Math.round(top)}px`);
+    : Math.max(12, Math.min(window.innerHeight - measuredHeight - 12, rect.top - measuredHeight - 8)));
+  const left = Math.round(Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width)));
+  const placement = fitsBelow ? "below" : "above";
+  dishLikesPopover.style.setProperty('--likes-left', `${left}px`);
+  dishLikesPopover.style.setProperty('--likes-top', `${top}px`);
+  dishLikesPopover.dataset.placement = placement;
+  applyMenuTransformOrigin(dishLikesPopover, {
+    anchor: rect,
+    menuLeft: left,
+    menuTop: top,
+    menuWidth: width,
+    menuHeight: measuredHeight,
+    placement
+  });
 }
 function openDishLikes(dishId, opener) {
   const dish = dishById(dishId);
@@ -8941,9 +9069,7 @@ function openRestaurantModal(id = null, options = {}) {
   }
   prepareOverlayOpen(els.restaurantModal);
   const addButtonBounds = options.addButton?.getBoundingClientRect();
-  delete els.restaurantModal.dataset.addMotion;
-  els.restaurantModal.style.removeProperty("--add-button-transform");
-  els.restaurantModal.style.removeProperty("--add-button-inset");
+  clearFabSheetMotion(els.restaurantModal);
   restaurantGuide.reset();
   const photoOwner = id || 'new';
   if (restaurantQueueOwner !== photoOwner) releasePhotoQueue(restaurantPhotoQueue);
@@ -9061,17 +9187,8 @@ function openRestaurantModal(id = null, options = {}) {
   syncRestaurantFormSectionUI();
   renderRestaurantDuplicateWarning();
   els.restaurantModal.showModal();
-  if (addButtonBounds?.width && addButtonBounds.height) {
-    // Measure the settled layout once. The entry transform never moves the form's hit targets.
-    const { offsetWidth, offsetHeight } = els.restaurantModal;
-    const x = addButtonBounds.right - window.innerWidth;
-    const y = addButtonBounds.bottom - window.innerHeight;
-    const scaleX = addButtonBounds.width / offsetWidth;
-    const scaleY = addButtonBounds.height / offsetHeight;
-    els.restaurantModal.style.setProperty("--add-button-transform", `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`);
-    els.restaurantModal.style.setProperty("--add-button-inset", `auto ${-x}px ${-y}px ${addButtonBounds.left}px`);
-    els.restaurantModal.dataset.addMotion = "from-button";
-  }
+  // Measure the settled layout once. The entry transform never moves the form's hit targets.
+  startFabSheetOpen(els.restaurantModal, addButtonBounds, options.addButton);
   els.restaurantEditorBody.scrollTop = 0;
   syncSegmentedPills(["captureSection", "captureIntent"], { immediate: true });
   if (!restaurant && initialSection === "dine_in" && els.mapsInput.value) scheduleMapsResolution();
@@ -9108,18 +9225,13 @@ function openRestaurantModal(id = null, options = {}) {
   });
 }
 
-function finishRestaurantAddEntrance() {
-  if (els.restaurantModal.dataset.addMotion === "from-button") {
-    els.restaurantModal.dataset.addMotion = "ready";
-  }
-}
-
 function closeRestaurantModal({ clearDraft = false, returnToAddButton = false, swipeOffset = 0 } = {}) {
   if (!els.restaurantModal.open) return false;
-  const visibleViewport = window.visualViewport;
-  const viewportIsReduced = visibleViewport && Math.ceil(visibleViewport.height) < window.innerHeight;
-  const returningToAddButton = returnToAddButton && els.restaurantModal.dataset.addMotion
-    && phoneChoiceLayout.matches && !viewportIsReduced && !prefersReducedMotion();
+  const returningToAddButton = canReturnFabSheet(els.restaurantModal, {
+    returnToTrigger: returnToAddButton,
+    phoneLayout: phoneChoiceLayout.matches,
+    reducedMotion: prefersReducedMotion()
+  });
   if (swipeOffset && !returningToAddButton) return false;
   captureChoiceSheet.close();
   if (!clearDraft && !state.editingRestaurantId) {
@@ -9133,15 +9245,11 @@ function closeRestaurantModal({ clearDraft = false, returnToAddButton = false, s
   dirtyForms.delete(els.restaurantForm);
   state.editingRestaurantId = null;
   if (returningToAddButton) {
-    if (swipeOffset) els.restaurantModal.style.setProperty("--add-sheet-release-offset", `${swipeOffset}px`);
-    els.restaurantModal.dataset.addMotion = "to-button";
+    prepareFabSheetClose(els.restaurantModal, { swipeOffset });
   }
   els.restaurantModal.close();
   afterOverlayExit(els.restaurantModal, () => {
-    delete els.restaurantModal.dataset.addMotion;
-    els.restaurantModal.style.removeProperty("--add-button-transform");
-    els.restaurantModal.style.removeProperty("--add-button-inset");
-    els.restaurantModal.style.removeProperty("--add-sheet-release-offset");
+    clearFabSheetMotion(els.restaurantModal);
     els.restaurantForm.reset();
     els.restaurantDuplicateWarning.hidden = true;
     els.restaurantDuplicateList.replaceChildren();
@@ -9818,7 +9926,7 @@ async function saveDishDetails(event) {
   } catch (error) { summary.textContent = `Could not save details: ${error.message}`; summary.hidden = false; summary.focus(); }
 }
 
-function openDishModal(id = null, { fresh = false, restaurantId = currentRestaurant()?.id } = {}) {
+function openDishModal(id = null, { fresh = false, restaurantId = currentRestaurant()?.id, addButton = null } = {}) {
   if (!requireEditor()) return;
   const restaurant = restaurantById(restaurantId);
   if (!restaurant) return;
@@ -9837,6 +9945,8 @@ function openDishModal(id = null, { fresh = false, restaurantId = currentRestaur
     return;
   }
   prepareOverlayOpen(els.dishModal);
+  const addButtonBounds = addButton?.getBoundingClientRect();
+  clearFabSheetMotion(els.dishModal);
   dishGuide.reset();
   els.saveDishButton.textContent = "Save dish";
   updatePhotoUploadProgress(document.querySelector('#dishUploadProgress'));
@@ -9892,6 +10002,7 @@ function openDishModal(id = null, { fresh = false, restaurantId = currentRestaur
   renderDishDuplicateWarning();
   renderPhotoPreview();
   els.dishModal.showModal();
+  startFabSheetOpen(els.dishModal, addButtonBounds, addButton);
   syncSegmentedPills(["dishVerdict"], { immediate: true });
   void hydrateQueuedPhotos(
     dishPhotoQueue,
@@ -9921,8 +10032,14 @@ function openDishModal(id = null, { fresh = false, restaurantId = currentRestaur
   });
 }
 
-function closeDishModal({ clearDraft = false } = {}) {
-  if (!els.dishModal.open) return;
+function closeDishModal({ clearDraft = false, returnToAddButton = false, swipeOffset = 0 } = {}) {
+  if (!els.dishModal.open) return false;
+  const returningToAddButton = canReturnFabSheet(els.dishModal, {
+    returnToTrigger: returnToAddButton,
+    phoneLayout: phoneChoiceLayout.matches,
+    reducedMotion: prefersReducedMotion()
+  });
+  if (swipeOffset && !returningToAddButton) return false;
   if (!clearDraft && !state.editingDishId) saveDishDraft();
   if (clearDraft) clearDishDraft();
   clearTimeout(dishDuplicateWarningTimer);
@@ -9934,12 +10051,17 @@ function closeDishModal({ clearDraft = false } = {}) {
   state.pendingPhotoFile = null;
   dishDuplicateWarningSignature = "";
   state.dishDuplicateMatches = [];
+  if (returningToAddButton) {
+    prepareFabSheetClose(els.dishModal, { swipeOffset });
+  }
   els.dishModal.close();
   afterOverlayExit(els.dishModal, () => {
+    clearFabSheetMotion(els.dishModal);
     els.dishForm.reset();
     clearFormValidation(els.dishForm, els.dishErrorSummary);
     setFormPending(els.dishForm, false, "");
   });
+  return true;
 }
 
 els.dishModal.addEventListener("cancel", (event) => {
@@ -11548,10 +11670,9 @@ document.querySelector("#createPhotoThumbsButton")?.addEventListener("click", ()
 document.querySelector("#closeRestaurantModal").addEventListener("click", (event) => {
   closeRestaurantModal({ returnToAddButton: event.detail > 0 });
 });
-els.restaurantModal.addEventListener("pointerdown", finishRestaurantAddEntrance);
-els.restaurantModal.addEventListener("animationend", (event) => {
-  if (event.target === els.restaurantModal && event.animationName === "restaurant-add-surface-in") finishRestaurantAddEntrance();
-});
+bindFabSheetLifecycle(els.restaurantModal);
+bindFabSheetLifecycle(els.dishModal);
+bindFabSheetLifecycle(els.restaurantRatingModal);
 document.querySelector("#deleteRestaurantButton").addEventListener("click", deleteRestaurant);
 // Theme choices stay open so the change is visible, like a segmented control.
 els.accountMenu?.addEventListener("click", (event) => {
@@ -11592,14 +11713,18 @@ els.accountMenu?.addEventListener("keydown", (event) => {
 document.querySelector('#dishDetailsForm').addEventListener('submit', saveDishDetails);
 document.querySelector('#closeDishDetails').addEventListener('click', closeDishDetails);
 document.querySelector('#dishDetailsModal').addEventListener('cancel', event => { event.preventDefault(); closeDishDetails(); });
-document.querySelector('#dishDetailsModal').addEventListener('click', event => { if (event.target === event.currentTarget) closeDishDetails(); });
+bindBackdropDismiss(document.querySelector('#dishDetailsModal'), closeDishDetails);
 document.querySelector('#dishDetailsName').addEventListener('input', () => {
   document.querySelector('#dishDetailsSeparate').checked = false;
   document.querySelector('#dishDetailsDuplicate').hidden = true;
 });
-document.querySelector("#closeDishModal").addEventListener("click", closeDishModal);
+document.querySelector("#closeDishModal").addEventListener("click", (event) => {
+  closeDishModal({ returnToAddButton: event.detail > 0 });
+});
 document.querySelector("#deleteDishButton").addEventListener("click", deleteDish);
-document.querySelector("#closeRestaurantRatingModal")?.addEventListener("click", closeRestaurantRatingModal);
+document.querySelector("#closeRestaurantRatingModal")?.addEventListener("click", (event) => {
+  closeRestaurantRatingModal({ returnToAddButton: event.detail > 0 });
+});
 els.restaurantRatingForm?.addEventListener("submit", saveRestaurantRating);
 els.restaurantRatingForm?.addEventListener('input', saveRestaurantReviewDraft);
 els.restaurantRatingForm?.addEventListener('change', saveRestaurantReviewDraft);
@@ -11614,20 +11739,20 @@ reviewActionSheet.addEventListener('cancel', event => { event.preventDefault(); 
 bindBackdropDismiss(reviewActionSheet, closeOwnReviewActions);
 document.querySelector('#cancelReviewActions').addEventListener('click', closeOwnReviewActions);
 document.querySelector('#editOwnReview').addEventListener('click', () => {
-  const context = closeOwnReviewActions();
+  const context = closeOwnReviewActions({ restoreFocus: false });
   if (!ownReviewRecord(context)) return;
   if (context.type === 'dish') openDishReviewModal(context.id);
   else openRestaurantRatingModal(context.id);
 });
 document.querySelector('#trashOwnReview').addEventListener('click', async event => {
   const context = reviewActionContext;
+  if (!context) return;
   const button = event.currentTarget;
   button.disabled = true;
   try {
     await trashOwnReview(context);
     if (context.type === 'dish') closeDishReviewsSheet({ restoreFocus: false });
-
-    closeOwnReviewActions();
+    if (reviewActionSheet.open) closeOwnReviewActions();
     const key = context.type === 'dish' ? dishReviewDraftKey(context.id, context.email) : `foodlog-restaurant-review-draft-v1:${context.email.toLowerCase()}:${context.id}`;
     sessionStorage.removeItem(key);
   } catch (error) { showToast(`Could not move your review to Trash: ${error.message}`); }
@@ -12232,7 +12357,11 @@ els.discardQueuedPhotosButton?.addEventListener("click", async () => {
     message: `Discard ${count} saved photo selection${count === 1 ? "" : "s"} from this device?`,
     confirmLabel: "Discard photos"
   }))) return;
-  await Promise.all(discardable.map((item) => photoQueueStore.remove(item.id)));
+  try {
+    await Promise.all(discardable.map((item) => photoQueueStore.remove(item.id)));
+  } catch (error) {
+    console.warn("Could not discard saved photos", error.message);
+  }
   for (const pending of volatile) volatilePhotoQueue.delete(pending.id);
   releasePhotoQueue(restaurantPhotoQueue);
   releasePhotoQueue(dishPhotoQueue);
@@ -12298,8 +12427,7 @@ bindSheetSwipe(els.restaurantModal, {
   scrollSelector: "#restaurantEditorBody",
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("restaurant"),
   onDismissRelease: (offset, height) => offset < height
-    && document.documentElement.dataset.overlayLifecycle === "true"
-    && CSS.supports("overlay", "auto") && CSS.supports("transition-behavior", "allow-discrete")
+    && supportsDiscreteSheetReturn()
     && closeRestaurantModal({ returnToAddButton: true, swipeOffset: offset }),
   onDismiss: () => closeRestaurantModal()
 });
@@ -12308,12 +12436,18 @@ bindSheetSwipe(els.dishModal, {
   surfaceSelector: ".capture-card",
   scrollSelector: "#dishForm .capture-scroll",
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish"),
+  onDismissRelease: (offset, height) => offset < height
+    && supportsDiscreteSheetReturn()
+    && closeDishModal({ returnToAddButton: true, swipeOffset: offset }),
   onDismiss: () => closeDishModal()
 });
 bindSheetSwipe(els.restaurantRatingModal, {
   handleSelector: ".sheet-handle, .modal-header",
   surfaceSelector: ".modal-card",
   enabled: () => window.innerWidth <= 680 && !state.submitting.has("restaurant-rating"),
+  onDismissRelease: (offset, height) => offset < height
+    && supportsDiscreteSheetReturn()
+    && closeRestaurantRatingModal({ returnToAddButton: true, swipeOffset: offset }),
   onDismiss: () => closeRestaurantRatingModal()
 });
 bindSheetSwipe(els.dishReviewModal, {
@@ -12325,7 +12459,7 @@ bindSheetSwipe(els.dishReviewModal, {
 bindSheetSwipe(document.querySelector("#photoContributionModal"), {
   handleSelector: ".sheet-handle, .modal-header",
   surfaceSelector: ".modal-card",
-  enabled: () => window.innerWidth <= 680 && !state.submitting.has("dish-photos"),
+  enabled: () => window.innerWidth <= 680 && !document.querySelector("#savePhotoContribution")?.disabled,
   onDismiss: () => document.querySelector("#photoContributionModal")?.close()
 });
 bindSheetSwipe(els.settingsModal, {
@@ -12682,30 +12816,32 @@ els.needsDetailsFilter?.addEventListener("change", () => {
   render();
 });
 
-els.mobileSortButton?.addEventListener("click", () => {
-  filterBar?.openFor("sort", els.mobileSortButton, "end");
+els.mobileSortButton?.addEventListener("click", (event) => {
+  filterBar?.openFor("sort", els.mobileSortButton, "end", event);
 });
 
-els.mobileDockFeedButton?.addEventListener("click", () => {
-  if (state.wantToGoFilter) {
-    state.wantToGoFilter = false;
-    browseOrder.accept();
-    saveFilterPrefs();
-    render();
+const mobileTabScrollOffsets = new Map();
+function mobileTabScrollKey(wantToGo = state.wantToGoFilter) {
+  return `${state.section}:${wantToGo ? "saved" : "feed"}`;
+}
+function switchMobileDockTab(targetSaved) {
+  if (targetSaved && !isWantToGoVisible()) return;
+  const alreadyActive = Boolean(state.wantToGoFilter) === Boolean(targetSaved);
+  if (alreadyActive) {
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    return;
   }
-  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-});
+  mobileTabScrollOffsets.set(mobileTabScrollKey(state.wantToGoFilter), window.scrollY || 0);
+  state.wantToGoFilter = Boolean(targetSaved);
+  browseOrder.accept();
+  saveFilterPrefs();
+  render();
+  const savedY = mobileTabScrollOffsets.get(mobileTabScrollKey(state.wantToGoFilter)) ?? 0;
+  window.scrollTo({ top: savedY, behavior: "auto" });
+}
 
-els.mobileDockSavedButton?.addEventListener("click", () => {
-  if (!isWantToGoVisible()) return;
-  if (!state.wantToGoFilter) {
-    state.wantToGoFilter = true;
-    browseOrder.accept();
-    saveFilterPrefs();
-    render();
-  }
-  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-});
+els.mobileDockFeedButton?.addEventListener("click", () => switchMobileDockTab(false));
+els.mobileDockSavedButton?.addEventListener("click", () => switchMobileDockTab(true));
 
 const trackedDialogs = [...document.querySelectorAll("dialog")];
 let floatingChromeBlocked = false;
@@ -12822,19 +12958,22 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
   }
 }
 
-els.detailFab?.addEventListener("click", () => {
+els.detailFab?.addEventListener("click", (event) => {
   const restaurant = currentRestaurant();
   if (!restaurant || !requireEditor()) return;
   const section = els.detailFab.dataset.fabSection || currentDetailSection();
+  const addButton = event.detail > 0 && phoneChoiceLayout.matches && !prefersReducedMotion()
+    ? event.currentTarget
+    : null;
   if (section === "reviews") {
-    openRestaurantRatingModal(restaurant.id);
+    openRestaurantRatingModal(restaurant.id, { addButton });
     return;
   }
   if (section === "photos") {
     document.querySelector("#photoLibraryInput")?.click();
     return;
   }
-  openDishModal();
+  openDishModal(null, { addButton });
 });
 
 const topRailEl = document.querySelector(".top-rail");
@@ -12930,16 +13069,12 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
     );
   }
 });
-els.dishReviewModal?.addEventListener("click", (event) => {
-  if (event.target === els.dishReviewModal) closeDishReviewModal();
-});
+bindBackdropDismiss(els.dishReviewModal, closeDishReviewModal);
 els.dishReviewModal?.addEventListener("cancel", (event) => {
   event.preventDefault();
   closeDishReviewModal();
 });
-els.restaurantRatingModal?.addEventListener("click", (event) => {
-  if (event.target === els.restaurantRatingModal) closeRestaurantRatingModal();
-});
+bindBackdropDismiss(els.restaurantRatingModal, closeRestaurantRatingModal);
 els.restaurantRatingModal?.addEventListener("cancel", (event) => {
   event.preventDefault();
   closeRestaurantRatingModal();
@@ -13271,7 +13406,14 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   }
   updateDetailFab();
 }
-els.detailPanel.addEventListener('scroll', rememberDetailSectionPosition, {passive:true});
+let detailPanelScrollFrame = 0;
+els.detailPanel.addEventListener('scroll', () => {
+  if (detailPanelScrollFrame) return;
+  detailPanelScrollFrame = requestAnimationFrame(() => {
+    detailPanelScrollFrame = 0;
+    rememberDetailSectionPosition();
+  });
+}, { passive: true });
 window.addEventListener('resize', () => {
   updateDetailFab();
   if (detailResizeFrame) return;
@@ -14042,7 +14184,9 @@ function resumeQueuedPhotoUploads({ retryFailed = false } = {}) {
 
 const restaurantCaptureInput = document.querySelector('#restaurantCapturePhotos');
 els.restaurantModal.addEventListener('cancel', event => {
-  if (state.submitting.has('restaurant')) event.preventDefault();
+  event.preventDefault();
+  if (state.submitting.has('restaurant')) return;
+  closeRestaurantModal();
 });
 restaurantCaptureInput.addEventListener('change', async () => {
   await queuePhotos([...restaurantCaptureInput.files], restaurantPhotoQueue, document.querySelector('#restaurantCapturePreview'), {
