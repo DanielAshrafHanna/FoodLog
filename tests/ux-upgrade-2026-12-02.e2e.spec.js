@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const SAMPLE_DATA = [
   {
@@ -340,4 +341,51 @@ test("styled confirm sheet, place photo preview/confirm, desktop / & n shortcuts
   await page.locator("#detail-tab-dishes").click();
   const verdictFontSize = await page.locator(".dish-verdict-badge").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(verdictFontSize).toBeGreaterThanOrEqual(12);
+});
+
+test("photo review fits a narrow phone, changes selection and removes only the displayed photo", async ({page}) => {
+  await page.setViewportSize({width:320, height:568});
+  await boot(page, "dark");
+  const name = "七区 中国穆斯林餐厅 · Alexandria waterfront";
+  await page.evaluate(name => {
+    const data = JSON.parse(localStorage.getItem("plate-log-data-v1"));
+    data.find(item => item.id === "place-hailong").name = name;
+    localStorage.setItem("plate-log-data-v1", JSON.stringify(data));
+  }, name);
+  await page.reload();
+  await page.locator('[data-id="place-hailong"] .restaurant-card-open').click();
+  await page.locator("#detail-tab-photos").click();
+  const buffer = await readFile("tests/fixtures/photography/salad-anna-pelzer.jpg");
+  const file = n => ({name:"shot-"+n+".jpg",mimeType:"image/jpeg",buffer});
+  await page.locator("#photoLibraryInput").setInputFiles([file(1),file(2)]);
+  const dialog = page.getByRole("dialog",{name:"Photos for "+name});
+  await expect(dialog).toBeVisible();
+  await dialog.locator("#placePhotoConfirmMoreInput").setInputFiles({
+    name:"notes.txt",mimeType:"text/plain",buffer:Buffer.from("not a photo")
+  });
+  await expect(dialog.locator("#placePhotoConfirmStatus")).toContainText("Photo 3");
+  await expect(dialog.locator("#submitPlacePhotoConfirm")).toBeDisabled();
+  await dialog.getByRole("button",{name:"Remove photo 3"}).click();
+  await expect(dialog.locator("#submitPlacePhotoConfirm")).toBeEnabled();
+  await expect(dialog.locator("#placePhotoConfirmStatus")).toBeEmpty();
+  await dialog.getByRole("button",{name:"Preview photo 2"}).click();
+  await expect(dialog.locator("#photoReviewImage")).toHaveAttribute("alt","shot-2.jpg");
+  await dialog.locator("#photoReviewFit").click();
+  await expect(dialog.locator("#photoReviewImage")).toHaveCSS("object-fit","contain");
+  await dialog.getByRole("button",{name:"Remove photo 2"}).click();
+  await expect(dialog.locator("#photoReviewImage")).toHaveAttribute("alt","shot-1.jpg");
+  await dialog.getByRole("button",{name:"Remove photo 1"}).click();
+  await expect(dialog.locator("#submitPlacePhotoConfirm")).toBeDisabled();
+  const choose = dialog.getByRole("button",{name:"Choose photos"});
+  await expect(choose).toBeFocused();
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"),choose.click()]);
+  await picker.setFiles(Array.from({length:8},(_,i)=>file(i)));
+  await expect(dialog.locator("#submitPlacePhotoConfirm")).toHaveText("Upload 8 photos");
+  const buttons = await dialog.locator(".confirm-dialog-actions button").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  expect(buttons[0].top).toBeCloseTo(buttons[1].top);
+  expect(buttons[1].right).toBeLessThanOrEqual(320);
+  expect(buttons[1].bottom).toBeLessThanOrEqual(568);
+  await dialog.locator("#cancelPlacePhotoConfirm").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#photoLibrary .library-tile")).toHaveCount(1);
 });

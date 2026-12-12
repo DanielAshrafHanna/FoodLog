@@ -20625,3 +20625,239 @@ html .dish-verdict-badge--must_order::before { content: "✦"; margin-inline-end
   #mobileBrowseMeta .mobile-sort-trigger { min-width: 44px; padding-inline: 4px; }
   #mobileBrowseMeta #mobileSortLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Photo review. Keep the destination and submission controls outside the scrolling filmstrip. */
+#placePhotoConfirmModal #placePhotoConfirmForm {
+  gap: 0;
+  padding: 16px 18px calc(16px + env(safe-area-inset-bottom));
+  max-height: min(90dvh, 780px);
+  overflow-y: auto;
+  background: var(--panel);
+}
+#placePhotoConfirmForm .modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  margin: 0 0 16px;
+  border: 0;
+}
+#placePhotoConfirmForm .photo-review-heading { min-width: 0; }
+#placePhotoConfirmForm #placePhotoConfirmTitle {
+  margin: 0;
+  font: 720 23px/1.22 var(--font-display);
+  letter-spacing: -.035em;
+}
+#placePhotoDestination {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+#placePhotoConfirmForm .photo-review-body { min-width: 0; }
+#placePhotoConfirmForm svg:not(.x-icon) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 19px;
+  height: 19px;
+}
+#placePhotoStage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #121311;
+  aspect-ratio: 3 / 2;
+  max-height: min(38dvh, 330px);
+  width: 100%;
+}
+#photoReviewFit:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: zoom-in;
+}
+#photoReviewImage { width: 100%; height: 100%; object-fit: cover; display: block; }
+#photoReviewFit[aria-pressed=true] { cursor: zoom-out; }
+#photoReviewFit[aria-pressed=true] img { object-fit: contain; }
+#placePhotoStage :is(.pending-photo-remove,#photoReviewPosition,#photoReviewFit svg) {
+  position: absolute;
+  background: rgb(14 18 17 / 76%);
+  color: white;
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(255 255 255 / 18%);
+}
+#placePhotoStage .pending-photo-remove {
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  height: 44px;
+  width: 44px;
+  cursor: pointer;
+}
+#placePhotoStage #photoReviewFit svg {
+  bottom: 12px;
+  right: 12px;
+  padding: 8px;
+  width: 34px;
+  height: 34px;
+}
+#photoReviewPosition { bottom: 12px; left: 12px; padding: 5px 11px; font: 650 13px/1.4 var(--font-display); font-variant-numeric: tabular-nums; pointer-events: none; }
+#photoReviewPosition:empty, #placePhotoConfirmStatus:empty { display: none; }
+#placePhotoConfirmPreview:not([hidden]) {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: 12px 0 2px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+#placePhotoConfirmPreview .pending-photo-item {
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  background: none;
+  cursor: pointer;
+}
+#placePhotoConfirmPreview .pending-photo-item[aria-pressed=true] { border-color: var(--accent-text); }
+#placePhotoConfirmPreview img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block; }
+.photo-review-meta, .photo-review-meta > :is(span,button) { display: flex; align-items: center; gap: 7px; }
+.photo-review-meta { justify-content: space-between; margin-block: 6px 10px; flex-wrap: wrap; }
+#placePhotoConfirmSubtitle { color: var(--muted); font-size: 14px; }
+#addPlacePhotos { background: none; color: var(--accent-text); font-weight: 700; font-size: 15px; border: none; min-height: 44px; padding: 0 4px; cursor: pointer; }
+#placePhotoConfirmStatus { margin: 0 0 12px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+#placePhotoConfirmForm .confirm-dialog-actions {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) minmax(0, 1.9fr);
+  gap: 10px;
+  padding: 0;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  box-shadow: 0 12px var(--panel), 0 -6px var(--panel);
+}
+#placePhotoConfirmForm .confirm-dialog-actions button {
+  width: 100%;
+  grid-column: auto;
+  border-radius: 15px;
+  margin: 0;
+  min-height: 50px;
+  padding: 8px;
+  font-size: 16px;
+}
+#cancelPlacePhotoConfirm { background: var(--panel-soft); color: var(--ink); border: none; }
+#placePhotoConfirmForm :is(#photoReviewFit,.pending-photo-item):focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; }
+@media (max-width: 680px) {
+  html #placePhotoConfirmModal { max-height: 90dvh; }
+  #placePhotoConfirmModal #placePhotoConfirmForm { padding-top: 8px; }
+  #placePhotoConfirmForm .sheet-handle { margin: 6px auto 16px; }
+}
+@media (max-height: 570px) {
+  #placePhotoStage { max-height: 30dvh; }
+  #placePhotoConfirmForm .modal-header { margin-bottom: 8px; }
+  #placePhotoConfirmForm .sheet-handle { margin-bottom: 8px; }
+}
+
+/* Give contextual menus a recognizable subject and a common action rhythm. */
+html #accountMenu, html dialog.place-action-sheet > .sheet-card, html #filterChoiceMenu {
+  padding: 8px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  box-shadow: var(--menu-shadow), inset 0 0 0 1px var(--menu-glass-line);
+}
+html #accountMenu .account-menu-heading,
+html dialog.place-action-sheet .sheet-header {
+  gap: 11px;
+  padding: 6px 4px 12px 8px;
+  border-bottom: 1px solid var(--separator);
+  align-items: center;
+}
+html dialog.place-action-sheet .sheet-header { margin-bottom: 6px; }
+.action-menu-photo { flex: none; border-radius: 13px; object-fit: cover; width: 44px; height: 44px; }
+html dialog.place-action-sheet .place-action-title, html #accountMenu .account-menu-heading strong {
+  color: var(--ink);
+  font: 700 17px/1.3 var(--font-display);
+  letter-spacing: -.02em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  flex: 1;
+  min-width: 0;
+}
+html dialog.place-action-sheet .sheet-header .icon-button {
+  background: var(--panel-soft);
+  border-radius: 50%;
+  color: var(--ink);
+}
+html #accountMenu .account-menu-item strong { font-size: 15px; font-weight: 600; }
+html #accountMenu .account-menu-item,
+html dialog.place-action-sheet .place-action-list .place-action-item,
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) .place-action-tile {
+  min-height: 50px;
+  gap: 12px;
+  padding: 8px 10px;
+}
+html #accountMenu .account-menu-item svg,
+html dialog.place-action-sheet .place-action-list .place-action-item .place-action-item-icon,
+html dialog.place-action-sheet .place-action-quick:not(:has(> :not([hidden]) ~ :not([hidden]))) .place-action-tile .place-action-item-icon {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+html dialog.place-action-sheet .place-action-list .place-action-item.danger-action .place-action-item-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+html dialog.place-action-sheet .place-action-meta,
+html #dishActionSheet #dishActionDescription { font-size: 13px; line-height: 1.45; padding: 10px; margin: 4px 0 0; text-align: left; color: var(--muted); }
+html #accountMenu .account-menu-theme { gap: 10px; padding-block: 12px; }
+html #accountMenu .theme-choice-group { border-radius: 14px; }
+html #accountMenu .account-menu-label { font-size: 13px; letter-spacing: 0; }
+html #accountMenu .theme-choice { min-height: 44px; }
+html #photoContributionForm .photo-capture-actions label {
+  background: var(--accent-soft);
+  border: none;
+  color: var(--accent-text);
+  min-height: 52px;
+  border-radius: 14px;
+}
+#photoContributionForm .pending-photo-strip figure { flex-basis: 126px; }
+#photoContributionForm .pending-photo-strip img { width: 126px; height: 108px; border-radius: 14px; }
+#photoContributionForm .pending-photo-strip figcaption { font-size: 13px; color: var(--muted); margin-top: 5px; }
+#photoContributionForm .pending-photo-strip button { min-height: 44px; }
+@media (hover: hover) {
+  #placePhotoStage .pending-photo-remove:hover { background: #992e28; }
+  #addPlacePhotos:hover { text-decoration: underline; }
+}
+#placePhotoConfirmPreview .photo-invalid { color: var(--danger); background: var(--danger-soft); box-shadow: inset 0 0 0 2px var(--danger); }
+#placePhotoStage:has(#photoReviewFit[hidden]) { max-height: 76px; background: var(--danger-soft); }
+#placePhotoConfirmForm:has(.photo-invalid) #placePhotoConfirmStatus { color: var(--danger); }
+#filterChoiceMenu .choice-menu-item[aria-checked=true] { background: var(--accent-soft); color: var(--accent-text); }
+#filterChoiceMenu .choice-menu-item { min-height: 46px; padding: 8px 12px; }
+#filterChoiceMenu .choice-menu-search { top: -8px; margin: -8px -8px 6px; }
+#confirmDialog .confirm-dialog-actions {
+  display: grid;
+  grid-template-columns: minmax(84px,1fr) minmax(0,1.9fr);
+  gap: 10px;
+}
+#confirmDialog .confirm-dialog-actions button { grid-column: auto; width: 100%; min-height: 48px; padding: 8px; border-radius: 14px; }
+#confirmDialog #confirmDialogCancel { background: var(--panel-soft); color: var(--ink); border: 0; }

@@ -2795,13 +2795,29 @@ function closePlaceActionSheet() {
   });
 }
 
+function setActionHeading(title, name, photo) {
+  if (!title) return;
+  title.textContent = name;
+  title.dir = "auto";
+  const header = title.parentElement;
+  header.querySelector(".action-menu-photo")?.remove();
+  const src = displayPhotoSrc(photo);
+  if (!src) return;
+  const image = new Image(44, 44);
+  image.className = "action-menu-photo";
+  image.alt = "";
+  image.onerror = () => image.remove();
+  image.src = src;
+  header.prepend(image);
+}
+
 function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
   const restaurant = restaurantById(restaurantId);
   if (!restaurant) return;
 
   placeActionRestaurantId = restaurantId;
   placeActionReturnFocus = opener;
-  if (els.placeActionTitle) els.placeActionTitle.textContent = restaurant.name;
+  setActionHeading(els.placeActionTitle, restaurant.name, restaurantPrimaryMedia(restaurant));
   const marked = isWantToGo(restaurant);
   if (els.placeActionWantToGo) {
     const headerHasBookmark = opener instanceof Element && Boolean(els.detailPanel?.contains(opener));
@@ -3042,7 +3058,7 @@ function openDishActionMenu(dishId, opener = document.activeElement) {
   if (!dish || !canManageDish(dish)) return;
   dishActionDishId = dishId;
   dishActionReturnFocus = opener;
-  if (els.dishActionTitle) els.dishActionTitle.textContent = dish.name;
+  setActionHeading(els.dishActionTitle, dish.name, galleryPhotos(dish)[0]);
   // Give WebKit's native dialog the actual invoker to restore on close.
   if (!els.dishActionSheet?.open && opener?.isConnected && opener !== document.body) {
     opener.focus?.({ preventScroll: true });
@@ -5093,9 +5109,14 @@ async function syncPendingOperations() {
   return pendingSyncPromise;
 }
 
+function placePhotoIssue(file) {
+  if (!file.type?.startsWith("image/")) return "isn’t an image";
+  if (file.size > 20 * 1024 * 1024) return "exceeds 20 MB";
+  return "";
+}
+
 async function saveRestaurantPhotosRemote(restaurant, files) {
-  if (files.some((file) => !(file.type || '').startsWith('image/'))) throw new Error('Choose image files.');
-  if (files.some((file) => file.size > 20 * 1024 * 1024)) throw new Error('Choose photos smaller than 20 MB.');
+  if (files.some(placePhotoIssue)) throw new Error("Choose images up to 20 MB each.");
   const queue = files.map((file) => ({
       id: crypto.randomUUID(),
       file,
@@ -12988,7 +13009,8 @@ function closePlacePhotoConfirm() {
   placePhotoConfirmDialog.close();
   afterOverlayExit(placePhotoConfirmDialog, () => {
     clearPlacePhotoConfirmItems();
-    document.querySelector("#placePhotoConfirmPreview").replaceChildren();
+    reviewStrip.replaceChildren();
+    reviewImage.removeAttribute("src");
     document.querySelector("#placePhotoConfirmStatus").textContent = "";
   });
   if (opener?.isConnected) afterDialogFocusRestore(() => {
@@ -12996,40 +13018,92 @@ function closePlacePhotoConfirm() {
   });
 }
 
-function renderPlacePhotoConfirmPreview() {
-  const preview = document.querySelector("#placePhotoConfirmPreview");
-  const submitBtn = document.querySelector("#submitPlacePhotoConfirm");
-  if (!preview) return;
-  preview.replaceChildren();
-  placePhotoConfirmItems.forEach((item, index) => {
-    const card = document.createElement("div");
-    card.className = "pending-photo-item";
-    const img = document.createElement("img");
-    img.src = item.url;
-    img.alt = item.file.name || `Selected photo ${index + 1}`;
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "pending-photo-remove";
-    removeBtn.setAttribute("aria-label", `Remove photo ${index + 1}`);
-    removeBtn.textContent = "×";
-    removeBtn.disabled = placePhotoConfirmBusy;
-    removeBtn.addEventListener("click", () => {
-      if (placePhotoConfirmBusy) return;
-      const [removed] = placePhotoConfirmItems.splice(index, 1);
-      if (removed?.url) URL.revokeObjectURL(removed.url);
-      renderPlacePhotoConfirmPreview();
-    });
-    card.append(img, removeBtn);
-    preview.append(card);
-  });
-  if (submitBtn) {
-    const n = placePhotoConfirmItems.length;
-    submitBtn.disabled = placePhotoConfirmBusy || n === 0;
-    submitBtn.textContent = placePhotoConfirmBusy
-      ? "Uploading…"
-      : n === 1 ? "Upload 1 photo" : n > 1 ? `Upload ${n} photos` : "Upload photos";
+const photoStage = document.querySelector("#placePhotoStage");
+const reviewImage = document.querySelector("#photoReviewImage");
+const reviewFit = document.querySelector("#photoReviewFit");
+const reviewRemove = photoStage.querySelector(".pending-photo-remove");
+const reviewStrip = document.querySelector("#placePhotoConfirmPreview");
+const reviewAdd = document.querySelector("#addPlacePhotos");
+const reviewPicker = document.querySelector("#placePhotoConfirmMoreInput");
+let reviewIndex = 0;
+
+function selectReviewPhoto(index) {
+  const count = placePhotoConfirmItems.length;
+  reviewIndex = Math.max(0, Math.min(index, count - 1));
+  const item = placePhotoConfirmItems[reviewIndex];
+  photoStage.hidden = !item;
+  if (!item) {
+    reviewImage.removeAttribute("src");
+    return;
+  }
+  reviewFit.hidden = !item.file.type.startsWith("image/");
+  if (reviewFit.hidden) reviewImage.removeAttribute("src");
+  else if (reviewImage.src !== item.url) {
+    reviewImage.src = item.url;
+    reviewImage.alt = item.file.name || `Selected photo ${reviewIndex + 1}`;
+    reviewFit.setAttribute("aria-pressed", "false");
+  }
+  reviewRemove.setAttribute("aria-label", `Remove photo ${reviewIndex + 1}`);
+  document.querySelector("#photoReviewPosition").textContent = count > 1 ? `${reviewIndex + 1} / ${count}` : "";
+  reviewStrip.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+  const selected = reviewStrip.children[reviewIndex];
+  selected.setAttribute("aria-pressed", "true");
+  if (count > 1) {
+    const left = selected.offsetLeft;
+    if (left < reviewStrip.scrollLeft || left + selected.offsetWidth > reviewStrip.scrollLeft + reviewStrip.clientWidth) {
+      reviewStrip.scrollLeft = left - (reviewStrip.clientWidth - selected.offsetWidth) / 2;
+    }
   }
 }
+
+function renderPlacePhotoConfirmPreview() {
+  const n = placePhotoConfirmItems.length;
+  const invalid = placePhotoConfirmItems.findIndex(item => placePhotoIssue(item.file));
+  const status = document.querySelector("#placePhotoConfirmStatus");
+  if (!placePhotoConfirmBusy) {
+    status.textContent = invalid < 0 ? "" : `Photo ${invalid + 1} ${placePhotoIssue(placePhotoConfirmItems[invalid].file)}. Remove it to continue.`;
+    if (invalid >= 0) reviewIndex = invalid;
+  }
+  reviewStrip.hidden = n < 2;
+  reviewStrip.replaceChildren(...placePhotoConfirmItems.map((item, index) => {
+    const thumb = document.createElement("button");
+    thumb.type = "button";
+    thumb.className = "pending-photo-item";
+    thumb.setAttribute("aria-label", `Preview photo ${index + 1}`);
+    thumb.setAttribute("aria-pressed", "false");
+    const img = new Image(60, 60);
+    img.alt = "";
+    img.loading = "lazy";
+    if (placePhotoIssue(item.file)) thumb.classList.add("photo-invalid");
+    if (item.file.type.startsWith("image/")) {
+      img.src = item.url;
+      thumb.append(img);
+    } else thumb.textContent = "!";
+    thumb.onclick = () => selectReviewPhoto(index);
+    return thumb;
+  }));
+  selectReviewPhoto(reviewIndex);
+  const submit = document.querySelector("#submitPlacePhotoConfirm");
+  submit.disabled = placePhotoConfirmBusy || !n || invalid >= 0;
+  submit.textContent = placePhotoConfirmBusy ? "Uploading…" : n ? `Upload ${n} photo${n === 1 ? "" : "s"}` : "Upload photos";
+  reviewAdd.querySelector("span").textContent = n ? "Add more" : "Choose photos";
+  reviewAdd.setAttribute("aria-label", n ? "Add more photos" : "Choose photos");
+  for (const control of [reviewRemove, reviewAdd, reviewPicker, document.querySelector("#cancelPlacePhotoConfirm"), document.querySelector("#closePlacePhotoConfirm")]) {
+    control.disabled = placePhotoConfirmBusy;
+  }
+}
+
+reviewFit.addEventListener("click", () => {
+  reviewFit.setAttribute("aria-pressed", String(reviewFit.getAttribute("aria-pressed") !== "true"));
+});
+reviewAdd.addEventListener("click", () => reviewPicker.click());
+reviewRemove.addEventListener("click", () => {
+  if (placePhotoConfirmBusy || !placePhotoConfirmItems.length) return;
+  const [removed] = placePhotoConfirmItems.splice(reviewIndex, 1);
+  URL.revokeObjectURL(removed.url);
+  renderPlacePhotoConfirmPreview();
+  (placePhotoConfirmItems.length ? reviewRemove : reviewAdd).focus({ preventScroll: true });
+});
 
 function openPlacePhotoConfirm(files, { restaurantId = null, fromLibrary = false, opener = document.activeElement } = {}) {
   const validFiles = Array.from(files ?? []).filter(Boolean);
@@ -13042,14 +13116,14 @@ function openPlacePhotoConfirm(files, { restaurantId = null, fromLibrary = false
   placePhotoConfirmFromLibrary = fromLibrary;
   placePhotoConfirmOpener = opener instanceof HTMLElement ? opener : null;
   placePhotoConfirmItems = validFiles.map((file) => ({ file, url: URL.createObjectURL(file) }));
-  const titleEl = document.querySelector("#placePhotoConfirmTitle");
-  const subtitleEl = document.querySelector("#placePhotoConfirmSubtitle");
+  reviewIndex = 0;
   const statusEl = document.querySelector("#placePhotoConfirmStatus");
-  if (titleEl) titleEl.textContent = `Photos for ${restaurant.name}`;
-  if (subtitleEl) subtitleEl.textContent = "Review your selection before uploading to the shared journal.";
+  placePhotoConfirmDialog.setAttribute("aria-label", `Photos for ${restaurant.name}`);
+  document.querySelector("#placePhotoDestination").textContent = restaurant.name;
   if (statusEl) statusEl.textContent = "";
   renderPlacePhotoConfirmPreview();
   if (!placePhotoConfirmDialog.open) placePhotoConfirmDialog.showModal();
+  selectReviewPhoto(reviewIndex);
 }
 
 if (placePhotoConfirmDialog) {
@@ -13070,12 +13144,13 @@ if (placePhotoConfirmDialog) {
     const more = Array.from(event.target.files ?? []).filter(Boolean);
     event.target.value = "";
     if (!more.length || placePhotoConfirmBusy) return;
+    reviewIndex = placePhotoConfirmItems.length;
     placePhotoConfirmItems.push(...more.map((file) => ({ file, url: URL.createObjectURL(file) })));
     renderPlacePhotoConfirmPreview();
   });
   document.querySelector("#placePhotoConfirmForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (placePhotoConfirmBusy || !placePhotoConfirmItems.length) return;
+    if (placePhotoConfirmBusy || !placePhotoConfirmItems.length || placePhotoConfirmItems.some(item => placePhotoIssue(item.file))) return;
     const filesToUpload = placePhotoConfirmItems.map((item) => item.file);
     const targetId = placePhotoConfirmRestaurantId;
     const fromLibrary = placePhotoConfirmFromLibrary;
@@ -13096,8 +13171,8 @@ if (placePhotoConfirmDialog) {
       closePlacePhotoConfirm();
     } catch (error) {
       placePhotoConfirmBusy = false;
-      if (statusEl) statusEl.textContent = `Could not upload photos: ${error.message}`;
       renderPlacePhotoConfirmPreview();
+      if (statusEl) statusEl.textContent = `Could not upload photos: ${error.message}`;
     }
   });
 }

@@ -814,3 +814,9 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - When initial refresh fails, a bookmark tap must report that nothing changed. When device storage rejects a restaurant, retain form contents. Retry creates exactly one place. See [restaurant form](tests/restaurant-form.e2e.spec.js).
 - Verify a pending dish edit leaves its prior published name available to guests. Check [dish shortcuts](tests/dish-shortcuts.e2e.spec.js).
 - Cross-section suggestions must predict the destination count under the same filters. Reset stays in Saved. Short queries clear from the field. After returning from a match, recall or forget recent terms. See [browse controls](tests/browse-controls.e2e.spec.js) and [navigation](tests/navigation-actions.e2e.spec.js).
+
+## Menu and photo review · 2026-12-12
+
+- Use disposable images. Check one photo and a selection wider than the phone. Inspect the full frame, change the selected photo, remove it and verify the remaining image and upload count. Removing the last photo must focus Choose photos. Cancel must leave the library unchanged.
+- Mix in a non-image or an image above 20 MB. Identify the invalid item, keep the other photos and disable submission until the selection is valid. At 320px, verify a multilingual destination and both footer buttons fit.
+- Check keyboard focus, contrast, dismissal and viewport bounds in the account, place, dish and filter menus. See [photo review tests](tests/ux-upgrade-2026-12-02.e2e.spec.js) and [menu coverage](tests/menus-and-filters.e2e.spec.js).
