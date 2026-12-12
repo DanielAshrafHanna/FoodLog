@@ -218,7 +218,7 @@ test('place menus open beside their trigger at every width and keep their action
   await page.waitForTimeout(700);
   await page.mouse.up();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'Add to Bookmarks', exact: true })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Add to Saved', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Mark as visited', exact: true })).toBeVisible();
   const rowMenu = await menu.boundingBox();
   expect(Number.isFinite(rowMenu.x)).toBe(true);

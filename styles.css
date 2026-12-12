@@ -16694,23 +16694,6 @@ html.dark-theme #dishReviewsSheet #dishDetailFooter {
   background: var(--panel);
   border: 1px solid var(--line);
 }
-.rating-snapshot-compact-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.rating-snapshot-compact-score .rating-pill-star {
-  color: var(--star-color);
-}
-html.dark-theme .rating-snapshot-compact {
-  background: var(--panel);
-  border-color: var(--line);
-}
-
 /* 5. Refined Calm Tonal Empty-State Cards (replaces wireframe dashed boxes) */
 html .detail-empty-card,
 html .empty-state--saved {
@@ -16840,20 +16823,25 @@ html.dark-theme .primary-nav .primary-nav-item.active {
   #restaurantForm .capture-two-column {
     gap: 12px;
   }
-  #restaurantForm .restaurant-location-fields {
-    padding: 12px 14px;
+  #restaurantForm #restaurantLocationsSection {
+    padding: 0;
     gap: 8px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
   #restaurantForm #mapsHelp {
     display: none;
   }
   #restaurantForm .restaurant-location-actions {
-    padding-top: 4px;
+    margin-top: 0;
+    padding-top: 0;
     border-top: 0;
   }
-  #restaurantForm .location-add {
+  #restaurantForm .restaurant-location-actions .location-add {
     min-height: 44px;
-    padding: 6px 12px;
+    padding: 6px 4px;
+    background: transparent;
   }
 }
 
@@ -20298,4 +20286,156 @@ html .detail-panel .detail-desktop-close,
   html.desktop-split-view .restaurant-row {
     transition: none !important;
   }
+}
+
+/* Table Notes · compact browse and uninterrupted reading */
+@media (max-width: 980px) {
+  html {
+    --journal-rail: calc(68px + env(safe-area-inset-top));
+    scroll-padding-top: var(--journal-rail);
+  }
+  html .app-shell { padding-top: var(--journal-rail); }
+  html .top-rail {
+    grid-template-rows: 52px;
+    gap: 8px;
+    min-height: var(--journal-rail);
+    padding: calc(7px + env(safe-area-inset-top)) 12px 8px;
+  }
+  .brand-wordmark img { width: clamp(66px, 20vw, 94px); }
+  html .top-rail .top-search {
+    grid-area: 1 / 2;
+    padding: 0 2px 0 12px;
+    min-width: 0;
+    background: var(--panel-soft);
+    box-shadow: none;
+  }
+  html .top-search .search-pill:placeholder-shown { padding-right: 0; }
+  html .top-search #filterButton { width: 44px; min-width: 44px; }
+  html .account-menu-panel { top: calc(var(--journal-rail) + 4px); }
+  html .content { padding-top: 4px; }
+  html .list-header { gap: 5px; }
+  html .list-header :is(#visitFilter, #playlistSwitcher)[data-segmented-enhanced="true"] {
+    --seg-pill-bg: var(--accent-soft);
+    --seg-pill-ink: var(--accent-text);
+    --seg-pill-shadow: none;
+    --seg-pill-border: 1px solid color-mix(in oklab, var(--accent) 24%, transparent);
+  }
+  html .list-header :is(#visitFilter, #playlistSwitcher)[data-segmented-enhanced="true"] :is(.visit-chip, .playlist-chip).active,
+  html .list-header #playlistSwitcher .playlist-chip.active .playlist-chip-count {
+    color: var(--accent-text);
+  }
+  html .list-header .playlist-chip:not(.active) { box-shadow: none; }
+  html .detail-panel .detail-mobile-nav .detail-swipe-hint { right: auto; width: fit-content; }
+}
+@media (max-width: 365px) {
+  html .top-rail { padding-inline: 8px; gap: 4px; }
+  html .top-search .search-field-icon { display: none; }
+}
+@media (min-width: 981px) {
+  html.desktop-grid-view .list-header .browse-heading { justify-content: flex-start; }
+  html.desktop-grid-view .browse-heading .filter-bar { flex: 0 1 auto; }
+  html.desktop-split-view .list-header .filter-summary:not(:has(.applied-filter-chip, .playlist-show-all.is-active)) {
+    display: none;
+  }
+  html.desktop-split-view .list-header {
+    --summary-width: clamp(150px, 34%, 230px);
+    margin-bottom: 0;
+  }
+  html.desktop-split-view .list-header .filter-summary {
+    grid-row: 3;
+    justify-self: end;
+    width: var(--summary-width);
+  }
+  html.desktop-split-view .list-header:has(.applied-filter-chip, .playlist-show-all.is-active) .browse-heading {
+    margin-right: calc(var(--summary-width) + 8px);
+  }
+}
+
+/* Keep both sections and the visit switch reachable in the narrow Split pane. */
+@media (981px <= width <= 1199px) {
+  html.desktop-split-view .list-header { grid-template-columns: minmax(0, 1fr) auto; }
+  html.desktop-split-view .journal-section-switch { gap: 14px; }
+  html.desktop-split-view .journal-section-tab svg { display: none; }
+  html.desktop-split-view .list-header .visit-filter .visit-chip {
+    min-width: 44px;
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  html.desktop-split-view .list-header #desktopFilterButton { width: 44px; padding: 0; justify-content: center; }
+  html.desktop-split-view #desktopFilterButton span { display: none; }
+}
+
+.detail-playlists { max-width: 100%; }
+.detail-playlists summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--accent-text);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.detail-playlists summary::-webkit-details-marker { display: none; }
+.detail-playlists summary svg { width: 15px; height: 15px; }
+.detail-playlists summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: -3px 3px 0 2px;
+}
+.detail-playlists[open] summary::after { transform: rotate(225deg); margin-top: 3px; }
+.detail-playlists > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-playlists .detail-chip { max-width: 100%; overflow-wrap: anywhere; }
+.detail-sheet .detail-context-row { margin-top: 6px; gap: 4px 10px; }
+.detail-sheet .detail-good-to-know { margin-top: 8px; padding: 8px 10px; border: 0; }
+.detail-sheet .detail-meta-line { text-wrap: pretty; }
+.detail-meta-line .detail-price { display: inline-block; max-width: 100%; }
+.detail-panel .rating-snapshot-compact {
+  padding: 0;
+  border: none;
+  background: transparent;
+  justify-content: flex-start;
+}
+.detail-panel:has(.detail-primary-cta) .detail-empty-card .dish-empty-cta { background: var(--accent-soft); color: var(--accent-text); }
+#restaurantList > .empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+#restaurantList > .empty-state :is(h3,p,.empty-recovery-actions) { margin: 0; }
+#restaurantList > .empty-state h3 { color: var(--ink); font-size: 18px; }
+#restaurantList > .empty-state p { max-width: 34ch; font-size: 14px; line-height: 1.45; }
+#restaurantList > .empty-state .empty-recovery-actions { margin-top: 8px; }
+
+/* A border belongs to the stationary drawer, outside its scrolling content.
+   The action keeps its existing focus, gesture, and spring origin. */
+body.has-detail-fab .list-layout.mobile-detail-open .detail-panel,
+html:is(.desktop-grid-view, .desktop-split-view) body.has-detail-fab .detail-panel {
+  border-bottom: calc(66px + env(safe-area-inset-bottom)) solid var(--panel);
+  padding-bottom: 16px;
+}
+body.has-detail-fab #detailFab:not([hidden]) {
+  bottom: calc(9px + env(safe-area-inset-bottom));
+  inset-inline: var(--action-start, 0) var(--action-end, 0);
+  margin-inline: auto;
+  width: fit-content;
+  padding-inline: 34px;
+  box-shadow: 0 2px 6px rgb(11 35 40 / 12%);
+}
+@media (min-width: 981px) {
+  html.desktop-grid-view #detailFab { --action-start: calc(100% - min(580px, 56vw)); }
+  html.desktop-split-view #detailFab {
+    --action-end: max(0px, (100vw - 1600px) / 2);
+    --action-start: calc(var(--action-end) + max(440px, min(44vw, 704px)));
+  }
+
 }

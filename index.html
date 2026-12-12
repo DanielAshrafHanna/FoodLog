@@ -105,7 +105,7 @@ __MODULE_PRELOADS__
               name="search"
               class="search-pill"
               type="search"
-              placeholder="Find places or dishes"
+              placeholder="Places or dishes"
               autocomplete="off"
             />
             <button class="search-clear" id="searchClearButton" type="button" aria-label="Clear search" hidden>
@@ -277,9 +277,9 @@ __MODULE_PRELOADS__
             </div>
           </div>
           <div class="playlist-bar">
-            <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show bookmarked places">
+            <button class="visit-chip visit-chip--want-to-go" id="wantToGoFilterButton" type="button" disabled aria-busy="true" aria-pressed="false" aria-label="Show saved places">
               <svg class="visit-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
-              <span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">–</span>
+              <span class="visit-chip-label">Saved</span><span class="visit-chip-count">–</span>
             </button>
             <div class="playlist-bar-head">
               <div class="playlist-bar-title">
@@ -309,8 +309,8 @@ __MODULE_PRELOADS__
             </div>
             <button id="applyBrowseOrder" class="browse-update-action" type="button" disabled aria-label="Apply updated place order" aria-hidden="true">Update order</button>
             <button class="icon-button ghost playlist-create-button" id="createPlaylistButton" type="button" aria-label="Create playlist" aria-haspopup="dialog" title="Create playlist" hidden>
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-              <span class="playlist-create-label">List</span>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h15M3 11h10M3 16h7M17 13v8m-4-4h8" /></svg>
+              <span class="playlist-create-label">Playlist</span>
             </button>
           </div>
           <div class="filter-summary">
@@ -963,7 +963,7 @@ __MODULE_PRELOADS__
               <input id="playlistInput" name="playlists" type="hidden" />
             </fieldset>
             <label class="switch-row restaurant-bookmark">
-              <span><strong>Add to Bookmarks</strong><small>Private. Only you see it.</small></span>
+              <span><strong>Add to Saved</strong><small>Private. Only you see it.</small></span>
               <input id="restaurantWantToGo" name="wantToGo" type="checkbox" checked />
             </label>
             <label class="restaurant-description-field">
@@ -1364,9 +1364,9 @@ __MODULE_PRELOADS__
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header"><h2 class="place-action-title" id="placeActionTitle"></h2><button class="icon-button ghost" id="closePlaceActionSheet" type="button" aria-label="Close place actions"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button></div>
         <div class="place-action-quick">
-          <button class="place-action-item place-action-tile" id="placeActionWantToGo" type="button" aria-label="Add to Bookmarks">
+          <button class="place-action-item place-action-tile" id="placeActionWantToGo" type="button" aria-label="Add to Saved">
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
-            <span id="placeActionWantToGoLabel">Bookmark</span>
+            <span id="placeActionWantToGoLabel">Save</span>
           </button>
           <button class="place-action-item place-action-tile" id="placeActionMarkBeen" type="button" aria-label="Mark as visited">
             <svg class="place-action-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg>

@@ -64,7 +64,7 @@ test('switching status holds review answers through reload and prevents saving t
 test('explicit bookmark choices survive status changes, while untouched choices follow visit intent',async ({page})=>{
   const form=await open(page);
   await more(form);
-  const bookmark=form.getByLabel(/Add to Bookmarks/);
+  const bookmark=form.getByLabel(/Add to Saved/);
   await expect(bookmark).toBeChecked();
   await form.getByRole('radio',{name:'Visited',exact:true}).check();
   await expect(bookmark).not.toBeChecked();

@@ -116,7 +116,7 @@ Rules:
 Don't:
 - Don't imitate aged paper, handwritten notebooks, receipt printers, or novelty restaurant decor.
 - Don't use a generic metric-dashboard hero or equal card grid.
-- Don't hide editing, Bookmarks, reviews, or playlist membership behind long press.
+- Don't hide editing, Saved, reviews, or playlist membership behind long press.
 - Don't animate frequent navigation or keyboard-driven actions.
 - Don't permanently remove shared content or associated media from the interface.
 Do:
@@ -134,3 +134,10 @@ Map: docs/restaurant-header-2026-10-31/IMPLEMENTATION.md
 Map: docs/compact-restaurant-2026-11-01/IMPLEMENTATION.md
 Map: docs/place-tabs-2026-11-01/IMPLEMENTATION.md
 Full: .impeccable/design-full.md (read a section when you need its detail)
+
+
+## Browse and detail polish · 2026-12-12
+
+Keep the Dany’s Palate artwork and the existing light and dark palettes. The mobile header fits the wordmark, search and account button on one line. Tonal playlist and visit selections give the primary actions more emphasis. The list-plus icon creates a playlist. A plain plus adds a place.
+
+On restaurant pages, reserve a 66px action area plus the bottom safe inset when a contribution action is available. Keep that area outside the scrollable content. Use the full rating once above small review sets and show written counts below. The price range stays together where space permits. Multiple playlists expand from their count.

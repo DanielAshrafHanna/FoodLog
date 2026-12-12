@@ -162,7 +162,12 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   // Flush-left playlists and compact content-width visit pill sharing a single row with count + Sort
   const firstPlaylistBox = await page.locator("#playlistSwitcher .playlist-chip").first().boundingBox();
   const searchBox = await page.locator(".top-search").boundingBox();
-  expect(Math.abs(firstPlaylistBox.x - searchBox.x)).toBeLessThanOrEqual(4);
+  const brand = await page.locator(".brand-wordmark").boundingBox();
+  const firstCard = await page.locator(".restaurant-row").first().boundingBox();
+  expect(Math.abs(firstPlaylistBox.x - firstCard.x)).toBeLessThanOrEqual(4);
+  expect(firstCard.y).toBeLessThan(250);
+  expect(brand.x + brand.width).toBeLessThanOrEqual(searchBox.x);
+  expect(Math.abs(brand.y + brand.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(3);
   const visitBox = await page.locator("#visitFilter").boundingBox();
   const sortBox = await page.locator("#mobileSortButton").boundingBox();
   expect(visitBox.width).toBeLessThan(260);
@@ -236,6 +241,19 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
     return hit?.closest("#detailFab")?.id ?? hit?.id ?? hit?.className ?? "";
   });
   expect(fabHitId).toBe("detailFab");
+  const expectClearAction = async () => {
+    const bounds = await page.locator("#detailPanel").evaluate(panel => ({
+      scrollBottom: panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight,
+      actionTop: document.querySelector("#detailFab").getBoundingClientRect().top
+    }));
+    expect(bounds.actionTop).toBeGreaterThanOrEqual(bounds.scrollBottom);
+  };
+  await expectClearAction();
+  const memberships = page.locator(".detail-playlists");
+  await memberships.locator("summary").click();
+  await expect(memberships).toContainText("John's Picks");
+  await expect(memberships.locator(".detail-chip").first()).toBeVisible();
+  await memberships.locator("summary").click();
 
   // Add dish bottom sheet opens visibly at opacity 1
   await detailFab.click();
@@ -249,6 +267,7 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
 
   await page.locator("#detail-tab-reviews").click();
   await expect(detailFab).toContainText("Write review");
+  await expectClearAction();
   await detailFab.click();
   const ratingModal = page.locator("#restaurantRatingModal");
   await expect(ratingModal).toBeVisible();
@@ -258,6 +277,7 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
 
   await page.locator("#detail-tab-photos").click();
   await expect(detailFab).toContainText("Add photos");
+  await expectClearAction();
 });
 
 test("styled confirm sheet, place photo preview/confirm, desktop / & n shortcuts, and 12px badge floor", async ({ page }, testInfo) => {

@@ -1469,7 +1469,7 @@ function isWantToGo(restaurant) {
 }
 
 function wantToGoMarkHtml() {
-  return `<span class="want-to-go-mark" role="img" aria-label="Bookmarked" title="Bookmarked"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path fill="currentColor" d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg></span>`;
+  return `<span class="want-to-go-mark" role="img" aria-label="Saved" title="Saved"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path fill="currentColor" d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg></span>`;
 }
 
 function ratingLabelFor(entry) {
@@ -2615,7 +2615,7 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
         animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
         animateCountBump(els.mobileDockSavedCount, { animate });
       }
-      showToast(want ? "Added to Bookmarks" : "Removed from Bookmarks");
+      showToast(want ? "Added to Saved" : "Removed from Saved");
       void loadRemoteData();
     } else {
       applyWantToGoLocal(restaurant, want);
@@ -2627,7 +2627,7 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
         animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
         animateCountBump(els.mobileDockSavedCount, { animate });
       }
-      showToast(want ? "Added to Bookmarks" : "Removed from Bookmarks");
+      showToast(want ? "Added to Saved" : "Removed from Saved");
     }
   } catch (error) {
     showToast(`Bookmark was not updated: ${error.message}`);
@@ -2722,8 +2722,9 @@ function openPlaceActionMenu(restaurantId, opener = document.activeElement) {
     const headerHasBookmark = opener instanceof Element && Boolean(els.detailPanel?.contains(opener));
     els.placeActionWantToGo.hidden = !isWantToGoVisible() || headerHasBookmark;
     els.placeActionWantToGo.classList.toggle("is-active", marked);
+    els.placeActionWantToGoLabel.textContent = marked ? "Unsave" : "Save";
     els.placeActionWantToGo.setAttribute("aria-pressed", String(marked));
-    els.placeActionWantToGo.setAttribute("aria-label", marked ? "Remove from Bookmarks" : "Add to Bookmarks");
+    els.placeActionWantToGo.setAttribute("aria-label", marked ? "Remove from Saved" : "Add to Saved");
   }
   const canEditPlace = canManageRestaurant(restaurant);
   const canMarkStatus = restaurantIsOrderIn(restaurant) ? (state.canEdit || !canUseSupabase) : canEditPlace;
@@ -3033,7 +3034,6 @@ function renderRatingSnapshotMarkup({ avg, ratings, writtenCount, scopeKey, incl
     const compactSummary = compact
       ? ""
       : `<div class="rating-snapshot-compact">
-          <span class="rating-snapshot-compact-score"><span class="rating-pill-star" aria-hidden="true">★</span><strong>${formatRating(avg)}</strong></span>
           <span class="rating-snapshot-sub">${ratings.length} ratings · ${writtenCount} written</span>
         </div>`;
     return `${compactSummary}<div class="review-filter-pills" role="group" aria-label="Filter reviews">${pills}</div>`;
@@ -5248,8 +5248,9 @@ async function renderMapView() {
   setTimeout(() => mapInstance?.invalidateSize(), 100);
 }
 
-function playlistCounts(section = state.section) {
-  const active = activeSectionRestaurants(section);
+function playlistCounts(section = state.section, savedOnly = false) {
+  const places = activeSectionRestaurants(section);
+  const active = savedOnly ? places.filter(isWantToGo) : places;
   const counts = { all: active.length, __none__: 0 };
   for (const restaurant of active) {
     const names = (restaurant.playlists ?? []).filter(Boolean);
@@ -5593,8 +5594,11 @@ function renderPlaylistFilter(matchingCount) {
 
   const selected = state.playlistFilter || "all";
   const options = mergedLookupOptions("playlist");
-  const counts = playlistCounts();
-  const hasUncategorized = counts.__none__ > 0;
+  // Membership stays shared. Only the totals reflect the private Saved view.
+  const membership = playlistCounts();
+  const savedOnly = state.wantToGoFilter && isWantToGoVisible();
+  const counts = savedOnly ? playlistCounts(state.section, true) : membership;
+  const hasUncategorized = membership.__none__ > 0;
   const totalPlaylistUsage = new Map();
   for (const restaurant of activeRecords(state.data)) {
     for (const name of (restaurant.playlists ?? []).filter(Boolean)) {
@@ -5602,14 +5606,14 @@ function renderPlaylistFilter(matchingCount) {
     }
   }
   const visiblePlaylists = options.filter((value) => {
-    const inSection = counts[value] ?? 0;
+    const inSection = membership[value] ?? 0;
     const total = totalPlaylistUsage.get(value) ?? 0;
     // Show playlists that have places in this section, brand-new empty catalogs, or the active selection.
     return inSection > 0 || total === 0 || value === selected;
   });
 
   const chips = [
-    { value: "all", label: "All places", count: counts.all },
+    { value: "all", label: savedOnly ? "All saved" : "All places", count: counts.all },
     ...visiblePlaylists.map((value) => ({ value, label: value, count: counts[value] ?? 0 })),
     ...(hasUncategorized ? [{ value: "__none__", label: "Unsorted", count: counts.__none__ }] : [])
   ];
@@ -5658,6 +5662,8 @@ function renderPlaylistFilter(matchingCount) {
   const visibleCount = selected === state.playlistFilter ? matchingCount : filteredRestaurants().length;
   const totalCount = activeChip?.count ?? 0;
   const isNarrowed = visibleCount < totalCount;
+  // Reset clears Saved as well, so describe the full destination collection.
+  const resetCount = membership[state.playlistFilter] ?? 0;
   if (els.playlistFilterHint) {
     els.playlistFilterHint.textContent = state.loading ? 'Loading places…' : activeChip
       ? isNarrowed
@@ -5683,8 +5689,8 @@ function renderPlaylistFilter(matchingCount) {
       showAll.setAttribute(
         "aria-label",
         state.playlistFilter === "all"
-          ? `Clear search and filters to show all ${totalCount} places`
-          : `Clear search and filters to show all ${totalCount} places in ${activeChip?.label ?? "this playlist"}`
+          ? `Clear search and filters to show all ${resetCount} places`
+          : `Clear search and filters to show all ${resetCount} places in ${activeChip?.label ?? "this playlist"}`
       );
     } else {
       showAll.removeAttribute("aria-label");
@@ -5701,7 +5707,8 @@ function renderPlaylistFilter(matchingCount) {
 }
 
 function visitCounts(section = state.section) {
-  const active = activeSectionRestaurants(section);
+  const places = activeSectionRestaurants(section);
+  const active = state.wantToGoFilter && isWantToGoVisible() ? places.filter(isWantToGo) : places;
   return {
     all: active.length,
     want: active.filter((restaurant) => restaurantVisitStatus(restaurant) === "want").length,
@@ -5753,7 +5760,7 @@ function renderWantToGoFilter() {
     } else {
       button.classList.toggle("active", isActive);
       button.setAttribute("aria-pressed", String(isActive));
-      button.innerHTML = `<svg class="visit-chip-icon" viewBox="0 0 24 24" fill="${isActive ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span class="visit-chip-label">Bookmarks</span><span class="visit-chip-count">${count}</span>`;
+      button.innerHTML = `<svg class="visit-chip-icon" viewBox="0 0 24 24" fill="${isActive ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span class="visit-chip-label">Saved</span><span class="visit-chip-count">${count}</span>`;
     }
   }
   if (els.mobileDockNav) {
@@ -5837,7 +5844,7 @@ function appliedFilterChips() {
       chips.push({ key: "visit", label, clearLabel: `Remove ${label} filter` });
     }
     if (state.wantToGoFilter && isWantToGoVisible()) {
-      chips.push({ key: "wantgo", label: "Bookmarks", clearLabel: "Remove Bookmarks filter" });
+      chips.push({ key: "wantgo", label: "Saved", clearLabel: "Remove Saved filter" });
     }
   }
   if (state.needsDetailsFilter) {
@@ -6770,7 +6777,7 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
       ? `<div class="empty-state empty-state--section">
           <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></div>
           <h3>No order-in spots yet</h3>
-          <p>Keep delivery spots, cloud kitchens, and fast food separate from dine-in places — with your go-to dishes and 1-tap ordering links.</p>
+          <p>Keep your favorite delivery spots and ordering links here.</p>
           ${canAdd ? `<div class="empty-recovery-actions"><button type="button" class="primary-action compact" data-create-playlist-place>+ Add order-in place</button></div>` : ""}
         </div>`
       : `<div class="empty-state empty-state--section">
@@ -6838,7 +6845,7 @@ function restaurantRowLabel(restaurant) {
   const statusText = restaurantVisitStatus(restaurant) === "been"
     ? (isOrderIn ? "Ordered" : "Visited")
     : (isOrderIn ? "Not ordered" : "Not visited");
-  return `${restaurant.name}, ${statusText}${isWantToGo(restaurant) ? ", bookmarked" : ""}`;
+  return `${restaurant.name}, ${statusText}${isWantToGo(restaurant) ? ", saved" : ""}`;
 }
 
 function restaurantRowHtml(restaurant, fingerprint, { isPrimaryLcp = false } = {}) {
@@ -6879,7 +6886,8 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
         primaryArea ? escapeHtml(primaryArea) : "",
         cuisineTags[0] ? escapeHtml(cuisineTags[0]) : ""
       ].filter(Boolean);
-  const priceMarkup = priceLabel ? `<span class="pill price"><span class="pill-label">${escapeHtml(priceLabel)}</span></span>` : "";
+  const band = RESTAURANT_PRICE_BANDS.find(entry => entry.value === restaurant.price);
+  const priceMarkup = priceLabel ? `<span class="pill price" title="${escapeHtml(priceLabel)}"><span class="pill-label">${escapeHtml(band?.name ?? priceLabel)}${band ? `<span class="visually-hidden"> · ${band.range} EGP</span>` : ""}</span></span>` : "";
   const highlightMarkup = highlightDish
     ? `<p class="card-must-order-line"><span class="card-must-order-tag">Must order</span><span aria-hidden="true">·</span><span class="card-must-order-name">${escapeHtml(highlightDish.name)}</span></p>`
     : "";
@@ -6989,7 +6997,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
   const bookmarked = isWantToGo(restaurant);
   const showBookmark = isWantToGoVisible();
   const bookmarkOverlay = showBookmark
-    ? `<button type="button" class="card-media-bookmark${bookmarked ? " is-active" : ""}" data-action="card-toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? `Remove ${escapeHtml(restaurant.name)} from Bookmarks` : `Bookmark ${escapeHtml(restaurant.name)}`}">
+    ? `<button type="button" class="card-media-bookmark${bookmarked ? " is-active" : ""}" data-action="card-toggle-want" data-restaurant-id="${restaurant.id}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? `Remove ${escapeHtml(restaurant.name)} from Saved` : `Save ${escapeHtml(restaurant.name)}`}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="${bookmarked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
       </button>`
     : "";
@@ -7523,7 +7531,10 @@ function renderDetail({ preserveScroll = false } = {}) {
   }
   if (primaryCuisine) metaParts.push(primaryCuisine);
   const priceLabel = restaurantPriceLabel(restaurant.price);
-  if (priceLabel) metaParts.push(priceLabel);
+  const metaMarkup = [
+    ...metaParts.map(part => escapeHtml(part)),
+    priceLabel ? `<span class="detail-price">${escapeHtml(priceLabel)}</span>` : ""
+  ].filter(Boolean).join(" · ");
 
   // Disambiguated visited-by / ordered-by facepile (distinct from playlists & extra cuisine tags)
   const activityPeople = isOrderIn
@@ -7606,6 +7617,11 @@ function renderDetail({ preserveScroll = false } = {}) {
   if (sectionView && sectionView.dishFilter !== currentDishFilter) sectionView.dishFilter = currentDishFilter;
   const visibleDishes = filterDetailDishes(activeDishes, currentDishFilter);
 
+  const playlists = restaurant.playlists ?? [];
+  const playlistTags = playlists.map(name => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("");
+  const playlistMarkup = playlists.length > 1
+    ? `<details class="detail-playlists"><summary>${PILL_ICONS.playlist}${playlists.length} playlists</summary><div>${playlistTags}</div></details>`
+    : playlistTags;
   const hasSecondaryTags = isFastFood || extraCuisines.length || (restaurant.playlists ?? []).length || quickAdds.length;
 
   const detailMarkup = `
@@ -7615,11 +7631,11 @@ function renderDetail({ preserveScroll = false } = {}) {
         </button>
         <span class="detail-nav-name">${escapeHtml(restaurant.name)}</span>
         <div class="detail-header-actions">
-          ${isWantToGoVisible() ? `<button class="detail-bookmark-action detail-hero-circle" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" title="${isWantToGo(restaurant) ? 'Remove from Bookmarks' : 'Add to Bookmarks'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
+          ${isWantToGoVisible() ? `<button class="detail-bookmark-action detail-hero-circle" type="button" data-action="toggle-want" data-restaurant-id="${restaurant.id}" aria-label="${isWantToGo(restaurant) ? 'Remove from Saved' : 'Add to Saved'}" title="${isWantToGo(restaurant) ? 'Remove from Saved' : 'Add to Saved'}" aria-pressed="${isWantToGo(restaurant)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="${isWantToGo(restaurant) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
           <button class="detail-more-action detail-hero-circle" type="button" data-action="open-place-actions" aria-label="More" title="More restaurant actions" aria-haspopup="dialog" aria-controls="placeActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>
           <button class="detail-desktop-close detail-hero-circle" type="button" data-action="close-desktop-detail" aria-label="Close place details" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         </div>
-        ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe from the left edge to go back</span>' : ""}
+        ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe right to go back</span>' : ""}
       </div>
     <div class="detail-title">
       <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}${heroPhotosPill}</div>
@@ -7630,14 +7646,14 @@ function renderDetail({ preserveScroll = false } = {}) {
         </div>
         <div class="detail-meta-row">
           ${visitPillMarkup}
-          ${metaParts.length ? `<span class="detail-meta-line">${escapeHtml(metaParts.join(" · "))}</span>` : ""}
+          ${metaMarkup ? `<span class="detail-meta-line">${metaMarkup}</span>` : ""}
         </div>
         ${peopleFacepileMarkup || hasSecondaryTags ? `<div class="detail-context-row">
           ${peopleFacepileMarkup}
           ${hasSecondaryTags ? `<div class="detail-chips-row">
             ${isFastFood ? '<span class="detail-chip detail-chip--fast-food">Fast food</span>' : ""}
             ${extraCuisines.map((tag) => `<span class="detail-chip detail-chip--cuisine">${escapeHtml(tag)}</span>`).join("")}
-            ${(restaurant.playlists ?? []).map((name) => `<span class="detail-chip detail-chip--playlist">${PILL_ICONS.playlist}<span>${escapeHtml(name)}</span></span>`).join("")}
+            ${playlistMarkup}
             ${quickAdds.join("")}
           </div>` : ""}
         </div>` : ""}

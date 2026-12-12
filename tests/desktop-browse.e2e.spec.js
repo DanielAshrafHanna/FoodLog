@@ -57,6 +57,13 @@ test("defaults to a responsive photo grid and remembers Split across reloads", a
   await expect(page.getByRole("button", { name: "Close place details" })).toHaveCount(0);
   await page.reload();
   await expect(split).toHaveAttribute("aria-current", "page");
+  for (const width of [981, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    const sections = await page.locator("#journalSectionSwitch").boundingBox();
+    const visits = await page.locator("#visitFilter").boundingBox();
+    expect(sections.x + sections.width).toBeLessThanOrEqual(visits.x);
+    await expect(page.locator("#visitFilter .visit-chip-count").first()).toBeVisible();
+  }
   const splitPhoto = await page.locator(".restaurant-ticket-media").first().boundingBox();
   expect(splitPhoto.width).toBeGreaterThanOrEqual(160);
   const paneScroll = await page.locator(".list-panel").evaluate(list => {

@@ -455,9 +455,12 @@ for (const theme of ['light', 'dark']) {
     await detail.locator('#detail-tab-photos').click();
     await expect(page.locator('#photoLibraryAdd')).toHaveCount(0);
     await expect(page.locator('#detailFab')).toContainText('Add photos');
-    const photoFilterBox = await page.locator('#photoLibrary .photo-library-filter').boundingBox();
-    const photoGridBox = await page.locator('#photoLibrary .photo-library-grid').boundingBox();
-    expect(Math.abs(photoFilterBox.width - photoGridBox.width)).toBeLessThanOrEqual(2);
+    // Sample both boxes in one frame during the tab entrance.
+    const widthDifference = await page.locator('#photoLibrary').evaluate(library => {
+      const width = selector => library.querySelector(selector).getBoundingClientRect().width;
+      return Math.abs(width('.photo-library-filter') - width('.photo-library-grid'));
+    });
+    expect(widthDifference).toBeLessThanOrEqual(2);
     const filterButtons = page.locator('#photoLibrary .photo-library-filter button');
     await expect.poll(() => filterButtons.evaluateAll(buttons => Math.min(...buttons.map(button => button.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#photoLibrary .library-tile')).toHaveCount(3);

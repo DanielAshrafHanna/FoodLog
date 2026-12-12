@@ -124,7 +124,7 @@ test('live filters name their results; empty search recovers locally and matchin
 
 test('direct bookmarks, section links and sticky name stay reachable', async ({ page }, info) => {
   await detail(page);
-  await page.locator('.detail-header-actions').getByRole('button', { name: 'Add to Bookmarks', exact: true }).click();
+  await page.locator('.detail-header-actions').getByRole('button', { name: 'Add to Saved', exact: true }).click();
   await expect(page.locator('.detail-bookmark-action')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('tablist', { name: 'Place sections' }).getByRole('tab', { name: 'Dishes 1', exact: true }).click();
   await expect(page.locator('#detail-tab-dishes')).toBeFocused();

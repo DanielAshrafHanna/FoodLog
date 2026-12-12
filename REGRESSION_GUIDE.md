@@ -419,7 +419,7 @@ Historical picker bug: both manual people fields have since been removed. The st
 
 | | |
 |--|--|
-| **Behavior** | Approved editors (`state.canEdit`, same gate as Edit/Add place) can toggle a private **Bookmark** per restaurant from the selected restaurant's visible More menu. **Press and hold** a list row (or right-click on desktop) remains an optional shortcut to the same place action sheet. Restaurant rows do not repeat Bookmarks or Playlists buttons. When marked, a bookmark mark appears on list cards — **only for the signed-in user who marked it**. Signed-out and pending users see no sheet and no mark. The Places header **Bookmarks** chip filters to that personal set. User-facing copy is **Bookmarks**, not "Want to go", so it stays distinct from shared **Not visited** / **Visited** status. |
+| **Behavior** | Saved is private to the approved editor. The photo bookmark, place header and row menu control the same setting. Guest and waiting accounts have no private controls. Both the phone dock and desktop filter use Saved. Playlist and visit counts in Saved include only saved matches in the section. Keep shared playlists selectable at zero matches. Returning to Feed restores the shared counts. The stored wantgo URL and per-user table remain compatible. |
 | **Migration** | `supabase-migration-restaurant-want-to-go.sql` — `restaurant_want_to_go(restaurant_id, user_email)` with **private SELECT** (`lower(user_email) = lower(jwt email)`); insert/update/delete require the same email match **and** membership in `approved_users`. Unlike ratings, there is **no public read** and no owner moderation policy in v1. Embedded in `loadRemoteData()` as `restaurant_want_to_go(user_email, updated_at)`; parsed as `wantToGo: Boolean(restaurant.restaurant_want_to_go?.length)`. Realtime subscribes to `restaurant_want_to_go`. Requires running the SQL migration in Supabase before deploy. |
 | **Do not regress** | Public SELECT on `restaurant_want_to_go` (would leak other users' bookmarks); showing the pill/button when `!state.canEdit && canUseSupabase`; reading another user's rows client-side; storing want-to-go on the `restaurants` row instead of the per-user table; pairing two "Want to…" labels for visit status and bookmarks |
 
@@ -799,3 +799,11 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - At 320px, Filters has two equally sized stacked actions with the same 48px minimum target and 12px gap. The footer must leave the controls enough room to scroll. Quick-filter focus indicators stay inside the chips at both ends of the rail.
 - At widths just above the split-view breakpoint, review text, scores, and actions stay inside the restaurant detail pane. Dishes, Reviews, and Photos use the same 16px top inset below the tabs.
 - Restaurant and dish capture use the same header, field, and footer insets at each width. Check a short landscape viewport with a long place name and verify the dish dialog still contains its entire footer.
+
+
+## Compact browsing and place actions · 2026-12-12
+
+- At 390 × 844, keep search beside the wordmark, align the playlist rail with the cards and start the first card within 250px on the default editor feed.
+- Check Grid and Split with search and visit filters. Keep the result position stable when applied filters appear. At 981px both journal sections must remain reachable.
+- With multiple memberships, expand the playlist count using the keyboard. Check that the Dishes, Reviews and Photos actions sit below the visible scroll area and retain their focus and motion behavior.
+- Coverage lives in [browse controls](tests/browse-controls.e2e.spec.js), [journal flows](tests/foodlog.e2e.spec.js) and [phone layout](tests/ux-upgrade-2026-12-02.e2e.spec.js).

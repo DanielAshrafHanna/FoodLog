@@ -197,7 +197,7 @@ test("keeps planning actions out of restaurant rows and shows bookmark status", 
   await firstRestaurant.click();
   await expect(page.locator("#detailPanel").getByRole("button", { name: "Playlists", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Manage playlists" })).toHaveCount(0);
-  await clickDetailAction(page, "Add to Bookmarks");
+  await clickDetailAction(page, "Add to Saved");
   if (testInfo.project.name === "mobile-chromium") await page.getByRole("button", { name: "Back to places" }).click();
   await expect(firstRestaurant.locator(".restaurant-ticket-media .card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
   await expect(firstRestaurant.locator(".want-to-go-mark")).toBeHidden();
@@ -332,7 +332,7 @@ test("keeps transition polish semantic and touch-size safe", async ({ page }) =>
   const morePanel = dialog.locator("#restaurantMoreDetailsPanel");
   await expect(moreToggle).toHaveAttribute("aria-expanded", "true");
   await expect(morePanel).toHaveJSProperty("inert", false);
-  await expect(dialog.getByLabel(/Add to Bookmarks/)).toBeVisible();
+  await expect(dialog.getByLabel(/Add to Saved/)).toBeVisible();
   await expect(dialog.getByRole('button', {name: /Plan it|Remember the visit/})).toHaveCount(0);
   await moreToggle.click();
   await expect(moreToggle).toHaveAttribute("aria-expanded", "false");
@@ -340,8 +340,8 @@ test("keeps transition polish semantic and touch-size safe", async ({ page }) =>
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.locator(".restaurant-row").first().click();
-  await clickDetailAction(page, "Add to Bookmarks");
-  await expect(page.locator("#toast")).toHaveText("Added to Bookmarks");
+  await clickDetailAction(page, "Add to Saved");
+  await expect(page.locator("#toast")).toHaveText("Added to Saved");
   await expect(page.locator("#toast")).toBeVisible();
 });
 
@@ -388,7 +388,7 @@ test("uses visited intent, quiet Maps URL capture, and accessible half-star cont
   await page.getByRole("button", { name: "Add restaurant" }).click();
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
   await dialog.getByRole('radio', { name: 'Visited', exact: true }).check();
-  await expect(dialog.getByLabel(/Add to Bookmarks/)).not.toBeChecked();
+  await expect(dialog.getByLabel(/Add to Saved/)).not.toBeChecked();
 
   await dialog.getByLabel("Google Maps link (optional)").fill(
     "https://www.google.com/maps/place/Cafe+Roma/@30.1,31.2,15z"
@@ -1169,16 +1169,16 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
   await expect(page.locator(".restaurant-row").filter({ hasText: "Untried Noodle Bar" }).locator(".visit-status--been")).toBeVisible();
 });
 
-test("filters personal Bookmarks", async ({ page }, testInfo) => {
+test("filters privately saved places", async ({ page }, testInfo) => {
   const isMobile = testInfo.project.name.includes("mobile");
   const wantGoChip = isMobile
     ? page.locator("#mobileDockSavedButton")
-    : page.getByRole("button", { name: "Show bookmarked places" });
+    : page.getByRole("button", { name: "Show saved places" });
   await expect(wantGoChip).toBeVisible();
 
   const silkroad = page.locator(".restaurant-row").filter({ hasText: "Silkroad" });
   await silkroad.click();
-  await clickDetailAction(page, "Add to Bookmarks");
+  await clickDetailAction(page, "Add to Saved");
   const back = page.getByRole("button", { name: "Back to places" });
   if (await back.isVisible()) await back.click();
   await expect(silkroad.locator(".card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
@@ -1187,8 +1187,9 @@ test("filters personal Bookmarks", async ({ page }, testInfo) => {
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
   await expect(silkroad).toBeVisible();
   await expect(page).toHaveURL(/wantgo=1/);
+  await expect(page.locator('[data-playlist="all"] .playlist-chip-count')).toHaveText("1");
   if (!isMobile) {
-    await expect(page.getByRole("button", { name: "Remove Bookmarks filter" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove Saved filter" })).toBeVisible();
   }
 
   await page.locator('#visitFilter [data-visit="want"]').click();
@@ -1200,7 +1201,7 @@ test("filters personal Bookmarks", async ({ page }, testInfo) => {
   if (isMobile) {
     await page.locator("#mobileDockFeedButton").click();
   } else {
-    await page.getByRole("button", { name: "Remove Bookmarks filter" }).click();
+    await page.getByRole("button", { name: "Remove Saved filter" }).click();
   }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
   await expect(page).not.toHaveURL(/wantgo=/);

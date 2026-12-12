@@ -42,7 +42,7 @@ for (const theme of ['light', 'dark']) {
         await expect(page.locator('.list-count')).toHaveCount(1);
         await expect(page.locator('.list-count')).toHaveText('12 places');
         const title = await header.getByRole('heading').boundingBox();
-        const bookmarks = await page.getByRole('button', { name: 'Show bookmarked places', exact: true }).boundingBox();
+        const bookmarks = await page.getByRole('button', { name: 'Show saved places', exact: true }).boundingBox();
         expect(title.x + title.width).toBeLessThanOrEqual(bookmarks.x);
         for (const button of await page.locator('#visitFilter button').all()) {
           const box = await button.boundingBox();
@@ -101,7 +101,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('playlist and Bookmarks remain independent, and Show all retains the chosen collection', async ({ page }, testInfo) => {
+test('playlist and Saved remain independent, and Show all retains the chosen collection', async ({ page }, testInfo) => {
   const isMobile = testInfo.project.name.includes('mobile');
   await boot(page);
   await page.locator('[data-playlist="Asian"]').focus();
@@ -115,13 +115,15 @@ test('playlist and Bookmarks remain independent, and Show all retains the chosen
   await expect(page.locator('.restaurant-row')).toHaveCount(6);
   const bookmarkToggle = isMobile
     ? page.locator('#mobileDockSavedButton')
-    : page.getByRole('button', { name: 'Show bookmarked places', exact: true });
+    : page.getByRole('button', { name: 'Show saved places', exact: true });
   await bookmarkToggle.click();
   await expect(bookmarkToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-playlist="all"] .playlist-chip-label')).toHaveText('All saved');
+  await expect(page.locator('[data-playlist="Asian"] .playlist-chip-count')).toHaveText('0');
   if (isMobile) {
     await page.locator('#mobileDockFeedButton').click();
   } else {
-    await page.getByRole('button', { name: 'Remove Bookmarks filter', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove Saved filter', exact: true }).click();
   }
   await expect(page.locator('.restaurant-row')).toHaveCount(6);
   await expect(page.locator('[data-playlist="Asian"]')).toHaveAttribute('aria-pressed', 'true');
