@@ -200,3 +200,24 @@ test('explicit search clear button clears immediately inside the debounce window
   await expect(search).toHaveValue('Fixture Table 2');
   await expect(clear).toBeVisible();
 });
+
+test('Saved only suggests matching bookmarks and resetting filters stays in Saved', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await boot(page);
+  await page.evaluate(data => localStorage.setItem('plate-log-data-v1', JSON.stringify([
+    {...data[0], wantToGo:true}, {...data[1], name:'Moon Bakery',journalSection:'order_in'},
+    {...data[2],name:'Sun Bakery',journalSection:'order_in',wantToGo:true}
+  ])),fixture);
+  await page.reload();
+  const saved = page.locator('#mobileDockSavedButton');
+  await saved.click();
+  await page.locator('#searchInput').fill('Moon');
+  await expect(page.locator('#restaurantList .empty-state')).toBeVisible();
+  await expect(page.locator('[data-switch-section-search]')).toHaveCount(0);
+  await page.locator('[data-browse-recovery=filters]').click();
+  await expect(saved).toHaveAttribute('aria-pressed','true');
+  await page.locator('#searchInput').fill('Bakery');
+  await page.getByRole('button',{name:'See 1 match in Order in'}).click();
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await expect(page.locator('.restaurant-name-line')).toContainText('Sun Bakery');
+});

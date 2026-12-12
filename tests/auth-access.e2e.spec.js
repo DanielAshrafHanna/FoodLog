@@ -142,3 +142,59 @@ test('mobile restaurant details keep Google sign-in visible and callbacks show a
  await expect(page.locator('#authModal').getByRole('alert')).toContainText('Sign-in cancelled');
  expect(new URL(page.url()).searchParams.has('error')).toBe(false);
 });
+
+test('offline work stays with its owner across partial refresh, sign-out and failed account refresh', async ({page, context}) => {
+  await page.setViewportSize({width:390,height:844});
+  const places = ['Cedar Table', 'Nile Cafe'].map((name, i) => ({
+    name, id:'p'+i, user_id:'signup-user', location:'Maadi', cuisine:'Egyptian',
+    playlists:[], visited:[], restaurant_ratings:[], dishes:[], restaurant_photos:[], updated_at:'2026-12-01T00:00:00Z'
+  }));
+  let owner = true;
+  await page.route('**/vendor/supabase-2.110.8.js', route => route.fulfill({contentType:'text/javascript',body:authMock
+    .replace('on(){return this;}', 'on(t,f,cb){if(f.table==="restaurants")window.emit=()=>cb({eventType:"UPDATE",new:{id:"p0"}});return this;}')
+    .replace('in(){return this;}','in(c,v){if(c==="id")this.ids=v;return this;}')
+    .replace('then(resolve,reject){return Promise.resolve', `then(resolve,reject){
+      if(this.table==='restaurants'){
+        if(!${owner})return Promise.resolve({data:null,error:{message:'Fixture unavailable'}}).then(resolve,reject);
+        window.readCount++;
+        return Promise.resolve({data:window.__publicPlaces.filter(x=>!this.ids||this.ids.includes(x.id)),error:null}).then(resolve,reject);
+      }
+      if(this.table==='restaurant_want_to_go')return Promise.resolve({data:[{restaurant_id:'p0'}],error:null}).then(resolve,reject);
+      return Promise.resolve`) + `
+    window.readCount=0;window.__authApproved=true;window.__publicPlaces=${JSON.stringify(places)};
+    window.__authSession=session();
+    if(!${owner})Object.assign(window.__authSession.user,{id:'other',email:'other@example.com'});
+  `}));
+  await page.reload();
+  await expect(page.locator('[data-id=p0] .card-media-bookmark')).toHaveAttribute('aria-pressed','true');
+  await context.setOffline(true);
+  await page.locator('#dockAddButton').click();
+  await page.fill('#nameInput','Unsynced Cafe');
+  await page.getByRole('button',{name:'Save restaurant',exact:true}).click();
+  await page.getByRole('button',{name:'Back to places'}).click();
+  for (let i=0;i<3;i++) {
+    const before = await page.evaluate(() => {const n=window.readCount;window.emit();return n;});
+    await expect.poll(() => page.evaluate(() => window.readCount)).toBeGreaterThan(before);
+    await expect(page.locator('#mobileBrowseCount')).toHaveText('3');
+  }
+  const pending = () => page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-cloud-cache-v1:editor:signup-user')).pending);
+  expect(await pending()).toHaveLength(1);
+  await page.locator('#accountMenuButton').click();
+  await page.locator('#accountSignOutButton').click();
+  await expect(page.locator('#guestAccess')).toBeVisible();
+  await expect(page.locator('.restaurant-row')).toHaveCount(2);
+  await expect(page.locator('.restaurant-card-open[aria-label*="saved"]')).toHaveCount(0);
+  owner = false;
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator('[data-id=p0] .card-media-bookmark')).toHaveAttribute('aria-pressed','false');
+  await page.locator('[data-id=p1] .card-media-bookmark').click();
+  await expect(page.locator('#toast')).toContainText('Bookmark unchanged');
+  await expect(page.locator('[data-id=p1] .card-media-bookmark')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('.restaurant-row')).toHaveCount(2);
+  expect(await pending()).toHaveLength(1);
+  owner = true;
+  await page.addInitScript(() => Object.defineProperty(navigator,'onLine',{value:false}));
+  await page.reload();
+  await expect(page.locator('.restaurant-row').filter({hasText:'Unsynced Cafe'})).toHaveCount(1);
+});

@@ -144,7 +144,7 @@ Compared to tag `stable-1.0`, stable 2.0 includes:
 
 - **BUILD_ID cache busting** — `build.mjs` writes `build-id.txt`; `build:deploy` stamps `index.html` and `sw.js`; Worker `VERSION` must match latest Git commit after deploy.
 - **Service worker** — `plate-log-cache-{BUILD_ID}`; network-first for HTML/JS/CSS/config; reload once on `controllerchange`.
-- **Cloud offline cache** — `plate-log-cloud-cache-v1` in `localStorage` when Supabase is configured.
+- **Cloud offline cache** — `plate-log-cloud-cache-v1` holds the shared display copy. Before authentication, exclude pending changes and personal Saved flags. Approved editors restore their own `:editor:<user id>` Saved IDs and pending records. The per-account operation queue handles retries. Preserve legacy pending records separately and recover only those with a matching operation. These browser keys separate app views and do not encrypt device storage.
 - **Auth fixes** — deduped boot fetch, case-insensitive approval check, production Google redirect, proper sign-out.
 
 ### UI/UX

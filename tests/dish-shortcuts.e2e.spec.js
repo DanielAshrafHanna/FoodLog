@@ -117,7 +117,9 @@ test('cloud details update only the name, keep errors retryable and sync offline
   for(const request of requests.updates){expect(Object.keys(request.payload).sort()).toEqual(['name','updated_at','updated_by']);expect(request.filters).toContainEqual(['id','focus-dish']);expect(request.filters).toContainEqual(['restaurant_id','focus-place']);}
   expect((await savedDish(page)).ratings).toEqual(before.ratings);
   await context.setOffline(true);await openDetails(page);await dialog.getByLabel('Dish name',{exact:true}).fill('Offline carrots');await dialog.getByRole('button',{name:'Save details'}).click();await expect(dialog).toBeHidden();
-  expect((await savedDish(page)).name).toBe('Offline carrots');expect((await savedDish(page)).pendingSync).toBe(true);
+  const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-cloud-cache-v1:editor:editor-id')).pending);
+  expect(pending[0].dishes[0]).toMatchObject({name:'Offline carrots',pendingSync:true});
+  expect((await savedDish(page)).name).toBe('Cloud glazed carrots');
   const operations=await page.evaluate(()=>JSON.parse(localStorage.getItem('foodlog-pending-operations-v1')));expect(operations).toHaveLength(1);expect(operations[0].kind).toBe('dish-details');
   await context.setOffline(false);await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('foodlog-pending-operations-v1')).length)).toBe(0);
   expect((await savedDish(page)).ratings).toEqual(before.ratings);expect(await page.evaluate(()=>window.__rpcs.filter(call=>/^save|rating|review/.test(call.name)))).toEqual([]);

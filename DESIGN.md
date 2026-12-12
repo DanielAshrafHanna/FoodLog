@@ -2,19 +2,19 @@
 name: FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal
 description: A calm, editorial shared dining journal with stable motion, inset sheets, and direct navigation.
 colors:
-  canvas: "#f7f8f8"
+  canvas: "#f8f7f4"
   surface: "#ffffff"
-  dark-teal: "#073d4a"
+  dark-teal: "#103f47"
   dusty-taupe: "#a78c76"
   turquoise-surf: "#1ea1c2"
   turquoise-text: "#09768f"
-  ink: "#142f38"
-  quiet-ink: "#52676e"
-  hairline: "#dce5e7"
-  selection: "#e5f1f3"
+  ink: "#202321"
+  quiet-ink: "#52635e"
+  hairline: "#e2e5de"
+  selection: "#e5efec"
   warm-surface: "#f4eee9"
   warm-text: "#765c48"
-  dark-canvas: "#090909"
+  dark-canvas: "#141513"
   dark-surface: "#282624"
   dark-surface-soft: "#33312f"
   dark-menu: "#30302f"
@@ -105,7 +105,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal
-Colors: primary: dark-teal #073d4a; secondary: dusty-taupe #a78c76; tertiary: danger #a13e34; neutral: canvas #f7f8f8; primary: turquoise-surf #1ea1c2; primary: dark-accent #7cc4d2 (+15 more in the sidecar)
+Colors: primary: dark-teal #103f47; secondary: dusty-taupe #a78c76; tertiary: danger #a13e34; neutral: canvas #f8f7f4; primary: turquoise-surf #1ea1c2; primary: dark-accent #7cc4d2 (+15 more in the sidecar)
 Fonts: Schibsted Grotesk (display, headline, title); Atkinson Hyperlegible Next (body, label)
 Spacing: xsmall 4px, small 8px, medium 12px, large 16px, xlarge 24px, xxlarge 32px, display 48px
 Radius: small 8px, compact 10px, control 12px, sheet-control 14px, group 16px, surface 18px, sheet 28px, pill 999px
@@ -138,6 +138,10 @@ Full: .impeccable/design-full.md (read a section when you need its detail)
 
 ## Browse and detail polish · 2026-12-12
 
-Keep the Dany’s Palate artwork and the existing light and dark palettes. The mobile header fits the wordmark, search and account button on one line. Tonal playlist and visit selections give the primary actions more emphasis. The list-plus icon creates a playlist. A plain plus adds a place.
+Keep the supplied Dany’s Palate artwork. Use warm porcelain and graphite surfaces, deep teal actions in light mode and ivory actions in dark mode. Amber highlights ratings, recommendations and search matches. Use 18–20px restaurant headings and quiet metadata. A decorative line drawing of a cloche, bowl or cup fills an empty photo slot. The mobile header fits the wordmark, search and account button on one line. Tonal playlist and visit selections give the primary actions more emphasis. The list-plus icon creates a playlist. A plain plus adds a place.
 
 On restaurant pages, reserve a 66px action area plus the bottom safe inset when a contribution action is available. Keep that area outside the scrollable content. Use the full rating once above small review sets and show written counts below. The price range stays together where space permits. Multiple playlists expand from their count.
+
+At 375–980px use two rows below search. Pair section tabs with visit status and the playlist rail with count and sort. At smaller widths keep three rows and full touch targets. Scrolling up a long phone feed reveals controls without displacing cards. Preserve the original image and return position during the cover transition. Respect reduced motion.
+
+Keep short queries in the search field with one clear action. Long queries retain a separate chip for readability. Show up to four recent queries that opened places, only in memory for this page and account.

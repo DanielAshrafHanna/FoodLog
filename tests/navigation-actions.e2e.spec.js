@@ -42,7 +42,8 @@ test('phone return preserves filters, list position, focus and records while kee
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('body')).toHaveClass(/has-mobile-create/);
   await page.locator('#searchInput').fill('Table'); await page.locator('#searchInput').blur();
-  await expect(page.getByRole('button', { name: 'Remove search Table', exact: true })).toBeVisible();
+  await expect(page.locator('#searchClearButton')).toBeVisible();
+  await expect(page.locator('.restaurant-row mark').first()).toHaveText('Table');
   const before = await page.evaluate(() => localStorage.getItem('plate-log-data-v1'));
   const last = page.locator('.restaurant-row').last(); await last.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
@@ -103,4 +104,41 @@ test('compact creation action fits 320px in both themes with readable contrast',
     const failures = await page.evaluate(async () => (await axe.run(document.querySelector('#dockAddButton'))).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id));
     expect(failures).toEqual([]);
   }
+});
+
+test('recent searches only remember opened matches and can be forgotten', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const search = page.locator('#searchInput');
+  await search.fill('Table 12');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await page.locator('.restaurant-card-open').click();
+  await page.getByRole('button',{name:'Back to places'}).click();
+  await page.locator('#searchClearButton').click();
+  await search.blur();
+  await search.focus();
+  const recent = page.locator('#recentSearches');
+  await recent.getByRole('button',{name:'Table 12'}).click();
+  await expect(search).toHaveValue('Table 12');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await page.locator('#searchClearButton').click();
+  await search.blur();
+  await search.focus();
+  await recent.getByRole('button',{name:'Clear',exact:true}).click();
+  await search.blur();
+  await search.focus();
+  await expect(recent).toBeHidden();
+});
+
+test('scrolling back reveals phone controls without moving the cards', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const header = page.locator('.list-header');
+  await page.evaluate(() => scrollTo(0,1200));
+  await expect(header).not.toBeInViewport();
+  const before = await page.locator('.restaurant-row').first().evaluate(n=>n.getBoundingClientRect().top+scrollY);
+  await page.mouse.move(190,370);
+  await page.mouse.wheel(0,-240);
+  await expect(header).toBeInViewport();
+  expect(await page.locator('.restaurant-row').first().evaluate(n=>n.getBoundingClientRect().top+scrollY)).toBeCloseTo(before);
+  await page.mouse.wheel(0,220);
+  await expect(header).not.toBeInViewport();
 });

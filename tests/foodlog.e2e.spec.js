@@ -991,7 +991,7 @@ test("explains stacked playlist filters and can reveal the full playlist", async
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
   await expect(page.getByLabel("Search restaurants")).toHaveValue("featured");
   await expect(page.locator("#playlistFilterHint")).toHaveText("3 of 19 places");
-  const showAll = page.getByRole("button", { name: "Clear search and filters to show all 19 places in Asian" });
+  const showAll = page.locator("#searchClearButton");
   await expect(showAll).toBeVisible();
   const showAllBox = await showAll.boundingBox();
   expect(showAllBox?.height).toBeGreaterThanOrEqual(44);
@@ -1078,14 +1078,14 @@ test("keeps the playlist selector height stable when filters narrow the list", a
   await page.getByLabel("Search restaurants").fill("Silkroad");
   await page.waitForTimeout(220);
 
-  const showAll = page.getByRole("button", { name: /Clear search and filters to show all \d+ places/ });
+  const showAll = page.locator("#searchClearButton");
   await expect(showAll).toBeVisible();
   await expect(showAll).toBeEnabled();
   await expect(page.locator("#playlistFilterHint")).toHaveText(/^1 of \d+ places$/);
   const showAllBox = await showAll.boundingBox();
   expect(showAllBox?.height).toBeGreaterThanOrEqual(44);
   expect(await boxHeight(bar)).toBe(restPlaylistHeight);
-  await expect(page.locator(".list-header #appliedFilters").getByRole("button", { name: "Remove search Silkroad" })).toBeVisible();
+  await expect(page.locator("#appliedFilters [data-clear-filter=q]")).toHaveCount(0);
 
   await showAll.click();
   await expect(showAll).toBeHidden();
@@ -1141,9 +1141,16 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
 
   await page.getByLabel("Search restaurants").fill("Silkroad");
   await page.waitForTimeout(220);
-  await expect(page.getByRole("button", { name: "Remove search Silkroad" })).toBeVisible();
-  await page.getByRole("button", { name: "Remove search Silkroad" }).click();
-  await expect(page.getByLabel("Search restaurants")).toHaveValue("");
+  await expect(page.locator("#searchClearButton")).toBeVisible();
+  await page.locator("#searchClearButton").click();
+  const search = page.getByLabel("Search restaurants");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  if (isMobile) {
+    await expect(page.locator("#dockAddButton")).toBeHidden();
+    await search.blur();
+    await expect(page.locator("#dockAddButton")).toBeVisible();
+  }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
 
   await page.getByRole("button", { name: "Add restaurant" }).click();
@@ -1498,7 +1505,7 @@ test("renders stable ticket media and supports dark and reduced-motion modes", a
     };
   });
   expect(darkPalette).toEqual({
-    background: "#090909",
+    background: "#141513",
     panel: "#282624",
     accent: "#7cc4d2",
     highlight: "#7cc4d2"

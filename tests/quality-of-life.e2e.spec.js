@@ -182,7 +182,7 @@ test('star picker pointercancel reverts, playlist drag cancels hold, and mobile 
     await page.getByRole('button', { name: 'Back to places', exact: true }).click();
     await expect(page.locator('#dockAddButton')).toBeVisible();
     // Trigger a list-level toast (via Reset after filtering) and confirm no overlap with Add restaurant.
-    await page.getByRole('searchbox').fill('Fixture');
+    await page.getByRole('searchbox').fill('Fixture with a long filter');
     await page.locator('#playlistShowAllButton').click();
     await expect(page.locator('#toast')).toHaveClass(/is-open/);
     const [toastBox, addBox] = await Promise.all([

@@ -313,3 +313,25 @@ test('post-save lands on the new restaurant detail where Add cover photo opens t
   await expect(page.locator('#photoLibrary')).toBeVisible();
   await expect(page.locator('#photoLibraryBody .library-tile')).toHaveCount(1);
 });
+
+test('device storage failure keeps the form and allows a single successful retry', async ({page}) => {
+  const form = await open(page,'Quota Kitchen');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key,value) {
+      if (key === 'plate-log-data-v1') {
+        Storage.prototype.setItem = write;
+        throw new DOMException('Fixture storage full','QuotaExceededError');
+      }
+      return write.call(this,key,value);
+    };
+  });
+  const save = form.getByRole('button',{name:'Save restaurant',exact:true});
+  await save.click();
+  await expect(form.locator('#restaurantErrorSummary')).toContainText('storage');
+  await expect(form.locator('#nameInput')).toHaveValue('Quota Kitchen');
+  expect(await saved(page,'Quota Kitchen')).toBeFalsy();
+  await save.click();
+  await expect(form).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')).filter(r=>r.name==='Quota Kitchen'))).toHaveLength(1);
+});

@@ -803,7 +803,14 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 
 ## Compact browsing and place actions · 2026-12-12
 
-- At 390 × 844, keep search beside the wordmark, align the playlist rail with the cards and start the first card within 250px on the default editor feed.
+- At 390 × 844, keep search beside the wordmark, align the playlist rail with the cards and start the first card within 200px on the default editor feed. At 320px retain three rows and keep the sort action beside visit status.
 - Check Grid and Split with search and visit filters. Keep the result position stable when applied filters appear. At 981px both journal sections must remain reachable.
 - With multiple memberships, expand the playlist count using the keyboard. Check that the Dishes, Reviews and Photos actions sit below the visible scroll area and retain their focus and motion behavior.
 - Coverage lives in [browse controls](tests/browse-controls.e2e.spec.js), [journal flows](tests/foodlog.e2e.spec.js) and [phone layout](tests/ux-upgrade-2026-12-02.e2e.spec.js).
+
+## Shared devices and save recovery · 2026-12-12
+
+- Create an offline restaurant in an approved fixture account. Emit three partial updates for another restaurant. Check one pending entry and stable counts. Sign out and refresh as another editor during an outage. Neither guest nor second editor sees the first editor’s private flags or pending work. Return as the original editor and verify recovery. See [account tests](tests/auth-access.e2e.spec.js).
+- When initial refresh fails, a bookmark tap must report that nothing changed. When device storage rejects a restaurant, retain form contents. Retry creates exactly one place. See [restaurant form](tests/restaurant-form.e2e.spec.js).
+- Verify a pending dish edit leaves its prior published name available to guests. Check [dish shortcuts](tests/dish-shortcuts.e2e.spec.js).
+- Cross-section suggestions must predict the destination count under the same filters. Reset stays in Saved. Short queries clear from the field. After returning from a match, recall or forget recent terms. See [browse controls](tests/browse-controls.e2e.spec.js) and [navigation](tests/navigation-actions.e2e.spec.js).

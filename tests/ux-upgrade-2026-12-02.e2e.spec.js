@@ -127,13 +127,18 @@ test("dish tags (Must order / Solid / Skip) render, filter, quick-toggle, and pa
       await expect(detail.locator('.dish-card[data-dish-id="dish-tofu"] .dish-verdict-badge--must_order')).toHaveText("Must order");
     }
 
+    // Measure the visible panel once the sheet exit and drawer dimming settle.
+    await expect(sheet).toBeHidden();
+    await page.evaluate(() => Promise.all(document.getAnimations()
+      .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+      .map(animation => animation.finished.catch(() => {}))));
     // Axe contrast check on badges
     await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
     const violations = await page.evaluate(async () => {
       const results = await window.axe.run(document.querySelector("#detail-dishes-panel"), {
         runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] }
       });
-      return results.violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id);
+      return results.violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => ({ id: v.id, nodes: v.nodes.map(node => [node.target, node.failureSummary]) }));
     });
     expect(violations).toEqual([]);
   }
@@ -159,19 +164,22 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   await expect(page.locator("#filterButton")).toBeVisible();
   await expect(page.locator("#mobileSortButton")).toBeVisible();
 
-  // Flush-left playlists and compact content-width visit pill sharing a single row with count + Sort
+  // Flush-left playlists and count + Sort share row two below section and visit controls
   const firstPlaylistBox = await page.locator("#playlistSwitcher .playlist-chip").first().boundingBox();
   const searchBox = await page.locator(".top-search").boundingBox();
   const brand = await page.locator(".brand-wordmark").boundingBox();
   const firstCard = await page.locator(".restaurant-row").first().boundingBox();
   expect(Math.abs(firstPlaylistBox.x - firstCard.x)).toBeLessThanOrEqual(4);
-  expect(firstCard.y).toBeLessThan(250);
+  expect(firstCard.y).toBeLessThan(200);
   expect(brand.x + brand.width).toBeLessThanOrEqual(searchBox.x);
   expect(Math.abs(brand.y + brand.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(3);
   const visitBox = await page.locator("#visitFilter").boundingBox();
   const sortBox = await page.locator("#mobileSortButton").boundingBox();
   expect(visitBox.width).toBeLessThan(260);
-  expect(Math.abs(visitBox.y - sortBox.y)).toBeLessThanOrEqual(8);
+  const section = await page.locator("#journalSectionSwitch").boundingBox();
+  expect(Math.abs(visitBox.y - section.y)).toBeLessThanOrEqual(8);
+  expect(section.x + section.width).toBeLessThanOrEqual(visitBox.x);
+  expect(Math.abs(firstPlaylistBox.y - sortBox.y)).toBeLessThanOrEqual(8);
 
   // Tapping All / Not visited / Visited on phones causes ZERO layout shift, ZERO redundant chips, and ZERO filter badge
   const listYBefore = (await page.locator("#restaurantList").boundingBox()).y;

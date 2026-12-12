@@ -138,7 +138,10 @@ const PRODUCTION_PROJECT_REF = "lmkkmzpwsdhlpjugrwjr";
 const SUPERUSER_EMAIL = FOODLOG_OWNER_EMAIL;
 const FILTER_PREFS_KEY = "plate-log-filters-v1";
 const SYNC_PANEL_OPEN_KEY = "plate-log-sync-open-v1";
-const RESTAURANT_DRAFT_KEY = "foodlog-restaurant-capture-draft-v1";
+function captureDraftKey(base) {
+  return canUseSupabase ? base + ":editor:" + (state.session?.user?.id ?? "guest") : base;
+}
+function restaurantDraftKey() { return captureDraftKey("foodlog-restaurant-capture-draft-v1"); }
 const DISH_DRAFT_PREFIX = "foodlog-dish-capture-draft-v1:";
 const SHARED_CAPTURE_KEY = "foodlog-shared-restaurant-capture-v1";
 const RECENT_CAPTURE_CHOICES_KEY = "foodlog-recent-capture-choices-v1";
@@ -234,7 +237,7 @@ function applyThemePreference(preference = themePreference()) {
   const isDark = preference === "system" ? Boolean(systemDarkQuery?.matches) : preference === "dark";
   document.documentElement.classList.toggle("dark-theme", isDark);
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090909" : "#F7F8F8");
+  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
   updateThemeControl();
 }
 
@@ -590,6 +593,7 @@ let reviewActionContext = null;
 let restaurantReviewBaseVersion = null;
 let toastCleanupTimer = null;
 let searchDebounceTimer = null;
+let recentSearches = [];
 let playlistLongPressTimer = null;
 let suppressedPlaylistChip = null;
 let playlistLongPressOrigin = null;
@@ -989,6 +993,55 @@ state.mobileDetailOpen = Boolean(initialUrlPlace) && window.innerWidth <= 980;
 state.desktopDetailOpen = Boolean(initialUrlPlace) && window.innerWidth > 980 && state.desktopLayout === "grid";
 loadFilterPrefs();
 
+// Only public records may be painted before authentication. Legacy pending
+// records remain recoverable, but ownership must come from the durable queue.
+function publicRestaurants(rows, previous = []) {
+  const prior = new Map(previous.map(row => [row.id, row]));
+  return rows.flatMap(row => {
+    const published = row.pendingSync ? prior.get(row.id) : row;
+    if (!published || published.pendingSync) return [];
+    const dishes = published.dishes ?? [];
+    if (!dishes.some(dish => dish.pendingSync)) return [{ ...published, wantToGo: false }];
+    const oldDishes = new Map((prior.get(row.id)?.dishes ?? []).map(dish => [dish.id, dish]));
+    return [{ ...published, wantToGo: false, dishes: dishes.map(dish => dish.pendingSync ? oldDishes.get(dish.id) : dish)
+      .filter(dish => dish && !dish.pendingSync) }];
+  });
+}
+
+function privateCacheKey() {
+  return CLOUD_CACHE_KEY + ":editor:" + state.session.user.id;
+}
+
+function hasPendingWork(row) {
+  return row.pendingSync || row.dishes?.some(dish => dish.pendingSync);
+}
+
+function restoreEditorCache() {
+  const saved = localStorage.getItem(privateCacheKey());
+  let overlay;
+  try { overlay = JSON.parse(saved); } catch { return; }
+  if (overlay && (!Array.isArray(overlay.saved) || !Array.isArray(overlay.pending))) return;
+  const ids = new Set(overlay?.saved ?? []);
+  const pending = new Map((overlay?.pending ?? []).map(row => [row.id, row]));
+  const operations = pendingOperations();
+  if (!saved && operations.length) {
+    const legacy = localStorage.getItem(CLOUD_CACHE_KEY + ":legacy") ?? localStorage.getItem(CLOUD_CACHE_KEY);
+    let rows;
+    try { rows = JSON.parse(legacy); } catch { return; }
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!hasPendingWork(row)) continue;
+      const ownsPlace = operations.some(op => op.kind === "restaurant" && op.entityId === row.id);
+      if (row.pendingSync && !ownsPlace) continue;
+      const dishes = (row.dishes ?? []).filter(dish => !dish.pendingSync ||
+        operations.some(op => op.restaurantId === row.id && op.entityId === dish.id));
+      if (ownsPlace || dishes.some(dish => dish.pendingSync)) pending.set(row.id, { ...row, dishes, wantToGo: false });
+    }
+  }
+  const rows = state.data.map(row => ({ ...row, wantToGo: ids.has(row.id) }));
+  state.data = mergePendingRestaurants([...pending.values()], rows).restaurants;
+  state.dataVersion += 1;
+}
+
 function loadLocalData() {
   const key = canUseSupabase ? CLOUD_CACHE_KEY : STORAGE_KEY;
   const stored = localStorage.getItem(key);
@@ -996,12 +1049,14 @@ function loadLocalData() {
 
   try {
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : (canUseSupabase ? [] : seedData);
+    if (!Array.isArray(parsed)) return canUseSupabase ? [] : seedData;
+    return canUseSupabase ? publicRestaurants(parsed) : parsed;
   } catch {
     return canUseSupabase ? [] : seedData;
   }
 }
 
+let legacyCacheChecked = false;
 let localDataRevision = 0;
 const lookupCatalogCache = new Map();
 const searchTextCache = new WeakMap();
@@ -1010,8 +1065,28 @@ let cachedFilterFingerprint = { data: null, dataVersion: -1, localRev: -1, value
 function saveLocalData(serializedData = null) {
   localDataRevision += 1;
   const key = canUseSupabase ? CLOUD_CACHE_KEY : STORAGE_KEY;
-  const payload = typeof serializedData === "string" ? serializedData : JSON.stringify(state.data);
-  const result = safeStorageWrite(localStorage, key, payload);
+  let payload = serializedData;
+  if (canUseSupabase) {
+    const previous = localStorage.getItem(key);
+    let rows = [];
+    if (previous && (!legacyCacheChecked || state.data.some(hasPendingWork))) {
+      try { rows = JSON.parse(previous); } catch { rows = []; }
+      if (!Array.isArray(rows)) rows = [];
+      if (rows.some(hasPendingWork) && !localStorage.getItem(key + ":legacy") &&
+          !safeStorageWrite(localStorage, key + ":legacy", previous).ok) return false;
+      legacyCacheChecked = true;
+    }
+    if (state.canEdit && state.session?.user?.id) {
+      const overlay = { saved: state.data.filter(row => row.wantToGo).map(row => row.id),
+        pending: state.data.filter(hasPendingWork) };
+      if (!safeStorageWrite(localStorage, privateCacheKey(), JSON.stringify(overlay)).ok) {
+        state.cacheError = "Could not update this device’s offline copy.";
+        return false;
+      }
+    }
+    payload = JSON.stringify(publicRestaurants(state.data, rows));
+  }
+  const result = safeStorageWrite(localStorage, key, payload ?? JSON.stringify(state.data));
   if (!result.ok) {
     console.warn("FoodLog could not update its display cache", result.error);
     state.cacheError = "This device could not update its local display cache. Cloud saves are still kept.";
@@ -2603,34 +2678,42 @@ function applyWantToGoLocal(restaurant, want) {
 async function setWantToGo(restaurantId, want, { animate = true } = {}) {
   const restaurant = restaurantById(restaurantId);
   if (!restaurant || !isWantToGoVisible()) return;
-
+  const owner = state.session?.user?.id;
+  const key = `bookmark:${owner}:${restaurantId}`;
+  if (state.submitting.has(key)) return;
+  const escapedId = CSS.escape(restaurant.id);
+  const controls = document.querySelectorAll(`.detail-bookmark-action[data-restaurant-id="${escapedId}"], [data-action="card-toggle-want"][data-restaurant-id="${escapedId}"]`);
+  state.submitting.add(key);
   try {
-    if (state.remoteReady && canUseSupabase) {
+    if (canUseSupabase) {
+      if (!state.remoteReady || restaurant.pendingSync || !navigator.onLine) {
+        showToast("Bookmark unchanged. Reconnect and refresh the log to try again.");
+        return;
+      }
+      controls.forEach(button => button.setAttribute("aria-busy", "true"));
       await saveWantToGoRemote(restaurant.id, want);
-      applyWantToGoLocal(restaurant, want);
-      render();
-      if (want) {
-        const escapedId = CSS.escape(restaurant.id);
-        animateBookmarkPop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${escapedId}"] svg`), { animate });
-        animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
-        animateCountBump(els.mobileDockSavedCount, { animate });
-      }
-      showToast(want ? "Added to Saved" : "Removed from Saved");
-      void loadRemoteData();
-    } else {
-      applyWantToGoLocal(restaurant, want);
-      saveLocalData();
-      render();
-      if (want) {
-        const escapedId = CSS.escape(restaurant.id);
-        animateBookmarkPop(els.detailPanel?.querySelector(`.detail-bookmark-action[data-restaurant-id="${escapedId}"] svg`), { animate });
-        animateBookmarkPop(els.restaurantList?.querySelector(`[data-action="card-toggle-want"][data-restaurant-id="${escapedId}"] svg`), { animate });
-        animateCountBump(els.mobileDockSavedCount, { animate });
-      }
-      showToast(want ? "Added to Saved" : "Removed from Saved");
+      if (state.session?.user?.id !== owner) return;
     }
+    const current = restaurantById(restaurantId);
+    if (!current) return;
+    const previous = { wantToGo: current.wantToGo, wantToGoCount: current.wantToGoCount };
+    applyWantToGoLocal(current, want);
+    if (!saveLocalData() && !canUseSupabase) {
+      Object.assign(current, previous);
+      throw new Error("Free some device storage and retry.");
+    }
+    render();
+    if (want) {
+      controls.forEach(button => animateBookmarkPop(button.querySelector("svg"), { animate }));
+      animateCountBump(els.mobileDockSavedCount, { animate });
+    }
+    showToast(want ? "Added to Saved" : "Removed from Saved");
+    if (canUseSupabase) void loadRemoteData();
   } catch (error) {
-    showToast(`Bookmark was not updated: ${error.message}`);
+    if (state.session?.user?.id === owner) showToast(`Bookmark was not updated: ${error.message}`);
+  } finally {
+    controls.forEach(button => button.removeAttribute("aria-busy"));
+    state.submitting.delete(key);
   }
 }
 
@@ -2642,6 +2725,7 @@ async function markRestaurantBeen(restaurantId) {
 
   const isOrderIn = restaurantIsOrderIn(restaurant);
   const { name } = currentRaterIdentity();
+  const previousUpdatedAt = restaurant.updatedAt;
   const previousList = isOrderIn ? [...restaurantOrderedBy(restaurant)] : [...(restaurant.visited ?? [])];
   const nextList = [...previousList];
   const alreadyNamed = nextList.some((entry) => String(entry).toLowerCase() === String(name).toLowerCase());
@@ -2671,8 +2755,8 @@ async function markRestaurantBeen(restaurantId) {
       } else {
         await saveRestaurantRemote(restaurantToRow(restaurant), restaurant.id, myRatingFor(restaurant));
       }
-    } else {
-      saveLocalData();
+    } else if (canUseSupabase || !saveLocalData()) {
+      throw new Error(canUseSupabase ? "Reconnect and refresh the log to try again." : "Free some device storage and retry.");
     }
     if (state.visitFilter === "want") state.visitFilter = "all";
     saveFilterPrefs();
@@ -2680,6 +2764,7 @@ async function markRestaurantBeen(restaurantId) {
     showToast(isOrderIn ? `Marked ${restaurant.name} as ordered.` : `Marked ${restaurant.name} as visited.`);
     if (state.remoteReady && canUseSupabase) void loadRemoteData();
   } catch (error) {
+    restaurant.updatedAt = previousUpdatedAt;
     if (isOrderIn) restaurant.orderedBy = previousList;
     else restaurant.visited = previousList;
     showToast(`Could not mark as ${isOrderIn ? "ordered" : "visited"}: ${error.message}`);
@@ -4653,7 +4738,7 @@ async function loadRemoteData(options = {}) {
     }
 
     try {
-      const localSnapshot = state.data;
+
       const [restaurantsResult, myWantResult, wantTotalsResult] = await withTimeout(Promise.all([
         activePrefetch?.restaurantsPromise ?? fetchRestaurantCollection(partialIds, controller.signal),
         editorEmail()
@@ -4684,23 +4769,14 @@ async function loadRemoteData(options = {}) {
       const parsedData = await parseRemoteRestaurants(data, myWantIds, wantTotals);
       const listAnchor = reason === 'realtime' || reason === 'manual' ? captureListAnchor() : null;
 
-      const beforeData = JSON.stringify(state.data);
-      if (partialIds) {
-        const returned = new Set(parsedData.map((restaurant) => restaurant.id));
-        const kept = state.data.filter((restaurant) => !partialIds.includes(restaurant.id) || restaurant.pendingSync);
-        const mergedPartial = mergePendingRestaurants(
-          [...kept, ...localSnapshot.filter((restaurant) => partialIds.includes(restaurant.id))],
-          parsedData
-        );
-        const next = [
-          ...mergedPartial.restaurants.filter((restaurant) => returned.has(restaurant.id) || restaurant.pendingSync),
-          ...kept.filter((restaurant) => !returned.has(restaurant.id))
-        ];
-        state.data = next;
-      } else {
-        const merged = mergePendingRestaurants(localSnapshot, parsedData);
-        state.data = merged.restaurants;
+      if (loadGeneration !== remoteLoadGeneration || sessionId !== (state.session?.user?.id ?? "")) {
+        return { ok: false, reason: "stale" };
       }
+      const beforeData = JSON.stringify(state.data);
+      const affected = partialIds ? new Set([...partialIds, ...parsedData.map(row => row.id)]) : null;
+      const localSnapshot = affected ? state.data.filter(row => affected.has(row.id)) : state.data;
+      const merged = mergePendingRestaurants(localSnapshot, parsedData).restaurants;
+      state.data = affected ? [...merged, ...state.data.filter(row => !affected.has(row.id))] : merged;
       const afterData = JSON.stringify(state.data);
       const dataChanged = afterData !== beforeData;
       if (dataChanged) {
@@ -4991,11 +5067,14 @@ async function syncPendingOperations() {
   if (!client || !state.session || !state.canEdit || !navigator.onLine) return;
   const operations = pendingOperations();
   if (!operations.length) return;
+  const owner = state.session.user.id;
   pendingSyncPromise = (async () => {
     let synced = 0;
     for (const operation of operations) {
       try {
+        if (state.session?.user?.id !== owner || !state.canEdit) break;
         await executeReliableSave(operation);
+        if (state.session?.user?.id !== owner) break;
         acknowledgeReliableSave(operation);
         synced += 1;
       } catch (error) {
@@ -5079,13 +5158,13 @@ function crossSectionSearchMatches() {
   const query = els.searchInput.value.trim().toLowerCase();
   if (!query) return { otherSection: state.section === "order_in" ? "dine_in" : "order_in", count: 0 };
   const otherSection = state.section === "order_in" ? "dine_in" : "order_in";
-  const count = activeSectionRestaurants(otherSection).filter((restaurant) => restaurantMatchesSearch(restaurant, query)).length;
+  const count = filteredRestaurants(otherSection).length;
   return { otherSection, count };
 }
 
-function filteredRestaurants() {
+function filteredRestaurants(section = state.section) {
   const query = els.searchInput.value.trim().toLowerCase();
-  const isOrderInSection = state.section === "order_in";
+  const isOrderInSection = section === "order_in";
   const location = isOrderInSection ? "all" : els.locationFilter.value;
   const cuisine = els.cuisineFilter.value;
   const price = els.priceFilter.value;
@@ -5093,7 +5172,7 @@ function filteredRestaurants() {
   const playlist = state.playlistFilter ?? "all";
 
   const catalogs = { location: lookupCatalog("location"), cuisine: lookupCatalog("cuisine") };
-  const filtered = activeSectionRestaurants(state.section).filter((restaurant) => {
+  const filtered = activeSectionRestaurants(section).filter((restaurant) => {
     const playlistsValue = (restaurant.playlists ?? []).filter(Boolean);
     const locations = restaurantLocations(restaurant);
     const playlistMatch =
@@ -5300,7 +5379,6 @@ function clearNarrowingBrowseFilters() {
   els.priceFilter.value = "all";
   els.ratingFilter.value = "0";
   state.visitFilter = "all";
-  state.wantToGoFilter = false;
   state.fastFoodFilter = false;
   if (els.fastFoodFilter) els.fastFoodFilter.checked = false;
   state.needsDetailsFilter = false;
@@ -5662,8 +5740,7 @@ function renderPlaylistFilter(matchingCount) {
   const visibleCount = selected === state.playlistFilter ? matchingCount : filteredRestaurants().length;
   const totalCount = activeChip?.count ?? 0;
   const isNarrowed = visibleCount < totalCount;
-  // Reset clears Saved as well, so describe the full destination collection.
-  const resetCount = membership[state.playlistFilter] ?? 0;
+  const resetCount = totalCount;
   if (els.playlistFilterHint) {
     els.playlistFilterHint.textContent = state.loading ? 'Loading places…' : activeChip
       ? isNarrowed
@@ -5795,7 +5872,8 @@ function appliedFilterChips() {
   const chips = [];
   const isOrderInSection = state.section === "order_in";
   const search = els.searchInput?.value.trim() ?? "";
-  if (search) {
+  // The search field already has a clear action. Keep a full label for long queries.
+  if (search.length > 16) {
     chips.push({ key: "q", label: `Search: ${search}`, clearLabel: `Remove search ${search}` });
   }
   if (!isOrderInSection && els.locationFilter?.value && els.locationFilter.value !== "all") {
@@ -6627,7 +6705,11 @@ function renderAuth() {
   if (els.accountMenuIdentity) els.accountMenuIdentity.textContent = accountName;
   const accountStatus = state.session ? "Signed in" : canUseSupabase ? "Browsing" : "On this device";
   if (els.accountTriggerStatus) els.accountTriggerStatus.textContent = accountStatus;
-  if (els.accountMenuStatus) els.accountMenuStatus.textContent = state.session?.user?.email || accountStatus;
+  const queued = state.canEdit && canUseSupabase ? pendingOperations().length : 0;
+  const syncNotice = !canUseSupabase || !state.canEdit ? "" : state.syncError ? "Sync needs attention"
+    : !navigator.onLine ? "Offline" : queued ? `${queued} pending` : "";
+  els.accountAvatar?.toggleAttribute("data-sync-notice", Boolean(syncNotice));
+  if (els.accountMenuStatus) els.accountMenuStatus.textContent = [state.session?.user?.email || accountStatus, syncNotice].filter(Boolean).join(" · ");
   if (els.accountSignOutButton) els.accountSignOutButton.hidden = els.signOutButton.hidden;
   document.documentElement.classList.toggle("can-edit-journal", canAddPlace);
   if (els.refreshLogButton) els.refreshLogButton.disabled = state.refreshing;
@@ -6677,7 +6759,6 @@ function renderAuth() {
     const cachedAt = state.lastSyncedAt
       ? new Date(state.lastSyncedAt).toLocaleString()
       : "unknown time";
-    const queued = state.session ? pendingOperations().length : 0;
     const queuedText = queued ? ` ${queued} ${queued === 1 ? "save is" : "saves are"} safely waiting on this device.` : "";
     setSync("Offline Mode", `Viewing cached data from ${cachedAt}.${queuedText} Sync resumes when online.`);
     return;
@@ -6720,7 +6801,7 @@ function renderAuth() {
   }
 
   if (!state.loading) {
-    const pendingCount = pendingOperations().length;
+    const pendingCount = queued;
     if (pendingCount) {
       setSync(
         "Finishing saved changes",
@@ -6822,7 +6903,7 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
   }
   let primaryLcpId = null;
   for (const restaurant of restaurants) {
-    if (restaurantPrimaryMedia(restaurant)) {
+    if (browseMedia(restaurant)) {
       primaryLcpId = restaurant.id;
       break;
     }
@@ -6860,9 +6941,25 @@ function matchingDishes(restaurant) {
   return query ? activeRecords(restaurant.dishes ?? []).filter(dish => dish.name.toLowerCase().includes(query)) : [];
 }
 
+function highlightSearch(value) {
+  const text = String(value ?? "");
+  const term = els.searchInput.value.trim();
+  const start = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (start < 0) return escapeHtml(text);
+  const end = start + term.length;
+  return escapeHtml(text.slice(0, start)) + "<mark>" + escapeHtml(text.slice(start, end)) + "</mark>" + escapeHtml(text.slice(end));
+}
+
+function browseMedia(restaurant) {
+  const match = matchingDishes(restaurant).find(dish => galleryPhotos(dish).length);
+  if (!match) return restaurantPrimaryMedia(restaurant);
+  const photo = galleryPhotos(match)[0];
+  return { src: photo.photo, photo: photo.photo, thumb: photo.thumb || photo.photo, source: "dish" };
+}
+
 function matchedDishHint(restaurant) {
   const names = matchingDishes(restaurant).map(dish => dish.name);
-  return names.length ? `<p class="matched-dish-hint">Matching dishes: ${escapeHtml(names.join(', '))}</p>` : '';
+  return names.length ? `<p class="matched-dish-hint">Matching dishes: ${names.map(highlightSearch).join(', ')}</p>` : '';
 }
 
 function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
@@ -6905,7 +7002,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
             <div class="restaurant-row-heading">
               <div class="restaurant-name-line">
                 ${isWantToGo(restaurant) ? wantToGoMarkHtml() : ""}
-                <h3>${escapeHtml(restaurant.name)}</h3>
+                <h3>${highlightSearch(restaurant.name)}</h3>
                 ${isFastFood ? '<span class="fast-food-badge">Fast food</span>' : ""}
                 ${branchExtra ? `<span class="restaurant-branch-pill" aria-label="${locations.length} locations">+${branchExtra}</span>` : ""}
                 ${restaurantNeedsDetails(restaurant) ? '<span class="needs-details-badge">Needs details</span>' : ""}
@@ -6927,10 +7024,12 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
 }
 
 function rowFingerprint(restaurant) {
-  const media = restaurantPrimaryMedia(restaurant);
+  const media = browseMedia(restaurant);
   const highlight = restaurantIsOrderIn(restaurant) ? highlightedOrderDish(restaurant) : null;
   const matched = matchingDishes(restaurant);
+  const query = els.searchInput.value.trim().toLowerCase();
   return paintFingerprint([
+    query && (matched.length || restaurant.name?.toLowerCase().includes(query)) ? query : "",
     matched.length ? matched.map(dish => dish.name).join("\u001e") : "",
     state.canEdit || !canUseSupabase,
     isWantToGoVisible(),
@@ -6991,8 +7090,18 @@ function updateListSelection() {
   });
 }
 
+// A small family of original, decorative line drawings for unphotographed places.
+function placeIllustration(cuisine) {
+  const path = /coffee|caf[eé]|bakery|dessert|pastry/i.test(cuisine)
+    ? "M19 31h35v8c0 13-7 18-17 18S19 50 19 39z M54 34h4a7 7 0 0 1 0 14h-6 M13 59q25 7 51 0 M33 23c-7-8 6-9 0-16 M43 23c-6-6 5-8 1-13"
+    : /asian|japanese|thai|korean|chinese|ramen|vietnam/i.test(cuisine)
+    ? "M12 36h56Q63 57 40 57T12 36Z M32 57v4h16v-4 M19 36q6-16 16 0m-8 0q8-21 18 0m-7 0q8-17 17 0 M43 29L67 9M49 30l22-15"
+    : "M12 47h56l-6 6H18z M17 47a23 23 0 0 1 46 0 M36 24a4 4 0 1 1 8 0 M25 39q2-6 9-8 M23 59h34";
+  return `<svg viewBox="0 0 80 72" width="80" height="72" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
 function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
-  const media = restaurantPrimaryMedia(restaurant);
+  const media = browseMedia(restaurant);
   const canQuickPhoto = state.canEdit || !canUseSupabase;
   const bookmarked = isWantToGo(restaurant);
   const showBookmark = isWantToGoVisible();
@@ -7010,7 +7119,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
   }
   return `<div class="restaurant-ticket-media restaurant-ticket-media--empty">
     <div class="restaurant-ticket-placeholder" aria-hidden="true">
-      <span class="placeholder-utensil-badge">${dishPlaceholderIcon}</span>
+      <span class="place-illustration">${placeIllustration(restaurant.cuisine)}</span>
     </div>
     ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">+ Add photo</button>` : ""}
@@ -7499,7 +7608,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   const detailHeroMedia = primaryMedia
     ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" fetchpriority="high" decoding="async" />`
     : `<div class="detail-hero-placeholder">
-        <div class="detail-hero-fallback-badge" aria-hidden="true">${dishPlaceholderIcon}</div>
+        <div class="detail-hero-fallback-badge" aria-hidden="true">${placeIllustration(restaurant.cuisine)}</div>
         <p class="detail-hero-fallback-label">${canContribute ? "No cover photo yet" : escapeHtml(restaurant.name)}</p>
         ${canContribute ? `<button class="detail-hero-add-photo" type="button" data-action="add-cover-photo">+ Add cover photo</button>` : ""}
       </div>`;
@@ -8250,6 +8359,34 @@ function setActiveSurface(surface) {
   }, { transition: changed });
 }
 
+// Bound motion work to the leading cards and skip remote/background updates.
+function captureBrowsePositions() {
+  const positions = new Map();
+  for (let node = els.restaurantList.firstElementChild; node && positions.size < 8; node = node.nextElementSibling) {
+    if (!node.classList.contains("restaurant-row")) break;
+    const rect = node.getBoundingClientRect();
+    if (rect.top > window.innerHeight) break;
+    positions.set(node, rect);
+  }
+  return positions;
+}
+
+function settleBrowsePositions(positions) {
+  const moves = [];
+  for (const [node, before] of positions) {
+    if (!node.isConnected) continue;
+    const after = node.getBoundingClientRect();
+    const dx = before.left - after.left;
+    const dy = before.top - after.top;
+    if (Math.abs(dx) + Math.abs(dy) < 2 || after.bottom < 0) continue;
+    moves.push({ node, dx, dy });
+  }
+  for (const { node, dx, dy } of moves) {
+    node.animate([{ translate: `${Math.sign(dx) * Math.min(14, Math.abs(dx))}px ${Math.sign(dy) * Math.min(14, Math.abs(dy))}px` },
+      { translate: "0 0" }], { duration: 160, easing: "cubic-bezier(.2,.7,.2,1)" });
+  }
+}
+
 function render() {
   // Reuse the viewport width so the detail check cannot force layout after the list changes.
   const viewportWidth = window.innerWidth;
@@ -8431,7 +8568,11 @@ function render() {
   let detailPainted = false;
   if (showPlaces) {
     if (fingerprints.list !== lastPaintFingerprint.list || fingerprints.surface !== lastPaintFingerprint.surface) {
+      const positions = lastPaintFingerprint.browseQuery && browseQuery !== lastPaintFingerprint.browseQuery
+        && !focusedMobileDetail && !prefersReducedMotion() && els.restaurantList.animate
+        ? captureBrowsePositions() : null;
       renderList(restaurants, rowFingerprints, narrowLayout);
+      if (positions) settleBrowsePositions(positions);
     } else if (fingerprints.selection !== lastPaintFingerprint.selection) {
       updateListSelection();
     }
@@ -8798,22 +8939,22 @@ function saveRestaurantDraft() {
     draft.playlists.length ||
     draft.price
   );
-  if (hasContent) sessionStorage.setItem(RESTAURANT_DRAFT_KEY, JSON.stringify(draft));
-  else sessionStorage.removeItem(RESTAURANT_DRAFT_KEY);
+  if (hasContent) sessionStorage.setItem(restaurantDraftKey(), JSON.stringify(draft));
+  else sessionStorage.removeItem(restaurantDraftKey());
 }
 
 function clearRestaurantDraft() {
-  sessionStorage.removeItem(RESTAURANT_DRAFT_KEY);
+  sessionStorage.removeItem(restaurantDraftKey());
   hideDraftStatus(els.restaurantDraftStatus);
   els.discardRestaurantDraft.hidden = true;
 }
 
 function readRestaurantDraft() {
   try {
-    const value = JSON.parse(sessionStorage.getItem(RESTAURANT_DRAFT_KEY) ?? "null");
+    const value = JSON.parse(sessionStorage.getItem(restaurantDraftKey()) ?? "null");
     return value && typeof value === "object" ? value : null;
   } catch {
-    sessionStorage.removeItem(RESTAURANT_DRAFT_KEY);
+    sessionStorage.removeItem(restaurantDraftKey());
     return null;
   }
 }
@@ -9579,6 +9720,7 @@ async function saveRestaurant(event) {
         restaurantSaved = true;
         savedToCloud = true;
       } else if (existing) {
+        const previous = structuredClone(existing);
         Object.assign(existing, payload, canUseSupabase ? {
           pendingSync: true,
           pendingSyncMode: existing.pendingSyncMode === "create" ? "create" : "edit"
@@ -9593,8 +9735,11 @@ async function saveRestaurant(event) {
           ratingNotes,
           wantToGo: existing.wantToGo ?? false
         });
+        if (!saveLocalData() && !canUseSupabase) {
+          state.data[state.data.indexOf(existing)] = previous;
+          throw new Error("Couldn’t save changes. Free some device storage and retry.");
+        }
         state.lastSavedRestaurantId = existing.id;
-        saveLocalData();
         savedOnlyOnDevice = canUseSupabase;
         restaurantSaved = true;
       } else {
@@ -9620,10 +9765,13 @@ async function saveRestaurant(event) {
           wantToGo
         });
         state.data.unshift(restaurant);
+        if (!saveLocalData() && !canUseSupabase) {
+          state.data.shift();
+          throw new Error("Free some device storage and retry. Your entry is still here.");
+        }
         state.selectedId = restaurant.id;
         state.lastSavedRestaurantId = restaurant.id;
         recordLocalActivity("create", "restaurant", restaurant.id, { intent: restaurantIntentValue(), wantToGo });
-        saveLocalData();
         savedOnlyOnDevice = canUseSupabase;
         restaurantSaved = true;
       }
@@ -9698,7 +9846,7 @@ async function saveRestaurant(event) {
     saveRestaurantDraft();
     if (restaurantSaved && state.lastSavedRestaurantId && restaurantPhotoQueue.length) {
       restaurantQueueOwner = state.lastSavedRestaurantId;
-      sessionStorage.setItem(RESTAURANT_DRAFT_KEY, JSON.stringify({ ...restaurantDraftPayload(), savedRestaurantId:state.lastSavedRestaurantId }));
+      sessionStorage.setItem(restaurantDraftKey(), JSON.stringify({ ...restaurantDraftPayload(), savedRestaurantId:state.lastSavedRestaurantId }));
     }
     if (restaurantSaved && restaurantPhotoQueue.length) {
       const photoLabel = restaurantPhotoQueue.length === 1 ? "photo" : "photos";
@@ -9711,6 +9859,7 @@ async function saveRestaurant(event) {
     } else if (error.parentSaved) {
       els.restaurantErrorSummary.innerHTML = `<strong>Place saved; review waiting</strong><p>${escapeHtml(error.message)} Your review is kept on this device and will retry when connected.${restaurantPhotoQueue.length ? " Selected photos remain in this form." : ""}</p>`;
     } else {
+      setFormPending(els.restaurantForm, false);
       els.restaurantErrorSummary.innerHTML = `<strong>Could not save this place</strong><p>${escapeHtml(error.message)}</p>`;
     }
     els.restaurantErrorSummary.hidden = false;
@@ -9756,7 +9905,7 @@ async function deleteRestaurant() {
 }
 
 function dishDraftKey() {
-  return `${DISH_DRAFT_PREFIX}${state.dishEditorContext?.restaurantId ?? "unknown"}`;
+  return captureDraftKey(`${DISH_DRAFT_PREFIX}${state.dishEditorContext?.restaurantId ?? "unknown"}`);
 }
 
 function setVerdictPickerValue(picker, input, value) {
@@ -10378,6 +10527,7 @@ async function saveDish(event) {
       return;
     }
 
+    const previousDish = existing && structuredClone(existing);
     if (existing) {
       Object.assign(existing, payload, canUseSupabase ? {
         pendingSync: true,
@@ -10394,12 +10544,10 @@ async function saveDish(event) {
       };
       applyMyDishRatingLocal(dish, ratingValue, reviewNotes);
       restaurant.dishes.unshift(dish);
-      state.editingDishId = dish.id;
-      recordLocalActivity("create", "dish", dish.id, { restaurantId: restaurant.id });
+
     }
 
     const pendingDish = existing ?? restaurant.dishes[0];
-    dishAndReviewSaved = true;
     queueReliableSave({
       kind: "dish",
       restaurantId: restaurant.id,
@@ -10409,10 +10557,18 @@ async function saveDish(event) {
       rating: ratingValue,
       reviewNotes
     });
-    if (existing) recordLocalActivity("edit", "dish", existing.id, { restaurantId: restaurant.id });
-    const queuedPhotos = await queueSavedPhotosInBackground(dishPhotoQueue, restaurant, pendingDish);
+    const previousTime = restaurant.updatedAt;
     restaurant.updatedAt = Date.now();
-    saveLocalData();
+    if (!saveLocalData() && !canUseSupabase) {
+      restaurant.updatedAt = previousTime;
+      if (existing) restaurant.dishes[restaurant.dishes.indexOf(existing)] = previousDish;
+      else restaurant.dishes.shift();
+      throw new Error("Couldn’t save this dish. Free some device storage and retry.");
+    }
+    dishAndReviewSaved = true;
+    state.editingDishId = pendingDish.id;
+    recordLocalActivity(existing ? "edit" : "create", "dish", pendingDish.id, { restaurantId: restaurant.id });
+    const queuedPhotos = await queueSavedPhotosInBackground(dishPhotoQueue, restaurant, pendingDish);
     render();
     clearDishDraft();
     if (!existing && saveMode === "another") {
@@ -11507,7 +11663,20 @@ async function refreshAccess(session) {
   const previousCanEdit = state.canEdit;
   const nextEmail = session?.user?.email?.toLowerCase() ?? "";
   const accessUserId = session?.user?.id ?? "";
-  const keepVerifiedAccess = previousCanEdit && previousEmail === nextEmail;
+  const changedAccount = (state.session?.user?.id ?? "") !== accessUserId || previousEmail !== nextEmail;
+  const keepVerifiedAccess = previousCanEdit && !changedAccount;
+  if (changedAccount && canUseSupabase) {
+    recentSearches = [];
+    hideRecentSearches();
+    state.remoteReady = false;
+    state.data = loadLocalData();
+    state.dataVersion += 1;
+    state.pendingApprovals = [];
+    if (!state.data.some(row => row.id === state.selectedId)) {
+      state.selectedId = null;
+      state.desktopDetailOpen = state.mobileDetailOpen = false;
+    }
+  }
   state.authResolved = true;
   if (previousEmail !== nextEmail) state.accessResolved = false;
   if ((state.session?.user?.id ?? '') !== (session?.user?.id ?? '')) optionalLikesController?.abort();
@@ -11567,10 +11736,15 @@ async function refreshAccess(session) {
   state.lastAccessCheckedAt = Date.now();
   if (data) {
     state.canEdit = true;
+    if (!keepVerifiedAccess && accessUserId) restoreEditorCache();
     void clearPendingApproval(email);
     void upsertEditorProfile(session);
     void syncPendingOperations();
   } else {
+    if (state.canEdit) {
+      state.data = loadLocalData();
+      state.dataVersion += 1;
+    }
     state.canEdit = false;
     void registerPendingApproval(session);
   }
@@ -11791,8 +11965,7 @@ async function boot() {
     initialPlacePending = false;
     const recoveryMessage = await recoverExpiredSession(client.auth, error);
     if (recoveryMessage) {
-      state.session = null;
-      state.canEdit = false;
+      await refreshAccess(null);
       state.remoteReady = false;
       render();
       setSync("Session expired", recoveryMessage);
@@ -12285,7 +12458,8 @@ els.appliedFilters?.addEventListener("click", (event) => {
 els.playlistShowAllButton?.addEventListener("click", () => {
   const needsFocus = document.activeElement === els.playlistShowAllButton;
   const playlistName = state.playlistFilter;
-  const totalCount = playlistCounts()[playlistName] ?? playlistCounts().all;
+  const counts = playlistCounts(state.section, state.wantToGoFilter && isWantToGoVisible());
+  const totalCount = counts[playlistName] ?? counts.all;
   clearNarrowingBrowseFilters();
   saveFilterPrefs();
   render();
@@ -12322,6 +12496,44 @@ filterBar = createFilterBar({
 });
 syncFilterBar();
 
+// Only remember queries that led to a place, in memory until this account leaves.
+const recentPanel = document.querySelector("#recentSearches");
+const searchField = els.searchInput.closest(".search-field");
+function hideRecentSearches() {
+  recentPanel.hidden = true;
+  recentPanel.replaceChildren();
+}
+function showRecentSearches() {
+  if (els.searchInput.value || !recentSearches.length) return;
+  recentPanel.innerHTML = `<div><strong>Recent searches</strong><button type="button" data-forget>Clear</button></div>` +
+    recentSearches.map(term => `<button type="button" data-query>${escapeHtml(term)}</button>`).join("");
+  recentPanel.hidden = false;
+}
+els.searchInput.addEventListener("focus", showRecentSearches);
+els.searchInput.addEventListener("input", hideRecentSearches);
+searchField.addEventListener("focusout", event => {
+  if (!searchField.contains(event.relatedTarget)) hideRecentSearches();
+});
+searchField.addEventListener("keydown", event => {
+  if (recentPanel.hidden || event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  els.searchInput.focus({ preventScroll: true });
+  hideRecentSearches();
+});
+recentPanel.addEventListener("mousedown", event => event.preventDefault());
+recentPanel.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.hasAttribute("data-forget")) recentSearches = [];
+  else {
+    els.searchInput.value = button.textContent;
+    els.searchInput.dispatchEvent(new Event("search"));
+  }
+  els.searchInput.focus({ preventScroll: true });
+  hideRecentSearches();
+});
+
 // Debounce the free-text search so typing doesn't rebuild the whole list on every keystroke.
 els.searchInput?.addEventListener("input", () => {
   syncSearchClearButton();
@@ -12330,7 +12542,7 @@ els.searchInput?.addEventListener("input", () => {
     searchDebounceTimer = null;
     saveFilterPrefs();
     render();
-  }, 160);
+  }, 110);
 });
 els.searchInput?.addEventListener("search", () => {
   syncSearchClearButton();
@@ -13174,9 +13386,29 @@ els.detailFab?.addEventListener("click", (event) => {
 
 const topRailEl = document.querySelector(".top-rail");
 let topRailScrollFrame = 0;
+const browseHeader = document.querySelector(".list-header");
+let previousBrowseY = 0;
+let browseScrollIntentUntil = 0;
+function noteBrowseScroll(event) {
+  if (window.innerWidth > 980 || state.mobileDetailOpen || event.target.closest?.("dialog")) return;
+  browseScrollIntentUntil = performance.now() + 500;
+}
+window.addEventListener("touchmove", noteBrowseScroll, { passive: true });
+window.addEventListener("wheel", noteBrowseScroll, { passive: true });
 function syncTopRailScrolled() {
   topRailScrollFrame = 0;
-  topRailEl?.classList.toggle("is-scrolled", window.scrollY > 18);
+  const y = Math.max(0, window.scrollY);
+  topRailEl?.classList.toggle("is-scrolled", y > 18);
+  // A restored tab or Back position must never trigger the floating controls.
+  if (!y || state.mobileDetailOpen || window.innerWidth > 980) {
+    browseHeader.classList.remove("is-returning");
+    previousBrowseY = y;
+  } else if (Math.abs(y - previousBrowseY) >= 12) {
+    const returning = y < previousBrowseY && performance.now() < browseScrollIntentUntil;
+    browseHeader.classList.toggle("is-returning", returning &&
+      (y > 180 || browseHeader.classList.contains("is-returning")));
+    previousBrowseY = y;
+  }
 }
 window.addEventListener("scroll", () => {
   if (!topRailScrollFrame) topRailScrollFrame = requestAnimationFrame(syncTopRailScrolled);
@@ -13485,15 +13717,45 @@ function resumePendingRestaurantOpen() {
   return true;
 }
 
+// Carry a loaded cover into the incoming sheet without reparenting the list
+// image or delaying navigation. Skip unrelated dish matches and restored scroll.
+function carryCoverIntoDetail(source, from) {
+  const hero = els.detailPanel.querySelector(".detail-hero img");
+  if (!hero || hero.getAttribute("src") !== source.getAttribute("src") || els.detailPanel.scrollTop > 0) return;
+  const target = hero.getBoundingClientRect();
+  const panel = els.detailPanel.getBoundingClientRect();
+  if (!target.width || !target.height || !from.width || !from.height) return;
+  const copy = source.cloneNode(false);
+  copy.alt = "";
+  copy.setAttribute("aria-hidden", "true");
+  copy.className = "opening-cover";
+  Object.assign(copy.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+  document.body.append(copy);
+  const transform = `translate(${target.left - panel.left - from.left}px, ${target.top - from.top}px) scale(${target.width/from.width}, ${target.height/from.height})`;
+  const flight = copy.animate([{ transform: "none", opacity: 1 }, { transform, opacity: 0.9, offset: .78 }, { transform, opacity: 0 }],
+    { duration: 235, easing: "cubic-bezier(.25,.7,.25,1)" });
+  flight.finished.then(() => copy.remove(), () => copy.remove());
+}
+
 function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   pendingRestaurantOpen = null;
   detailRecentlyClosedUntil = 0;
   if (!activeRecords(state.data).some(restaurant => restaurant.id === id)) return;
+  browseHeader.classList.remove("is-returning");
+  browseScrollIntentUntil = 0;
+  const term = els.searchInput.value.trim();
+  if (term && term.length <= 80) {
+    recentSearches = [term, ...recentSearches.filter(value => value.toLowerCase() !== term.toLowerCase())].slice(0, 4);
+  }
+  hideRecentSearches();
   detailNavigation.begin();
   if (!preserveScrollY) mobileListScrollY = window.scrollY;
   const opensMobileDetail = window.innerWidth <= 980;
   state.selectedId = id;
   const match = matchingDishes(currentRestaurant())[0];
+  const cover = opensMobileDetail && !match && !prefersReducedMotion()
+    ? els.restaurantList.querySelector(`[data-id="${CSS.escape(id)}"] .restaurant-ticket-media img`) : null;
+  const from = cover?.naturalWidth && cover.animate ? cover.getBoundingClientRect() : null;
   if (match) detailSectionState().selected = "dishes";
   if (opensMobileDetail || (state.desktopLayout === "grid" && !state.desktopDetailOpen)) {
     // The browse entry retains the selected row for focus return.
@@ -13517,6 +13779,7 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
         restoreDetailViewState(state.selectedId);
         if (match) els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(match.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'auto' });
         playDetailOpenAnimation();
+        if (from && from.top >= 0 && from.bottom <= window.innerHeight) carryCoverIntoDetail(cover, from);
         els.detailPanel.focus({ preventScroll: true });
       }));
     }

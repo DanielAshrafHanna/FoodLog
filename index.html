@@ -15,7 +15,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
     <meta name="foodlog-built-at" content="__BUILT_AT__" />
     <title>FoodLog - Shared restaurant journal</title>
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F7F8F8" />
+    <meta name="theme-color" content="#F8F7F4" />
     <script>
       (() => {
         let savedTheme;
@@ -30,7 +30,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
           document.documentElement.classList.add(desktopLayout === "split" ? "desktop-split-view" : "desktop-grid-view");
         }
         const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090909" : "#F7F8F8");
+        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
       })();
     </script>
 
@@ -111,6 +111,7 @@ __MODULE_PRELOADS__
             <button class="search-clear" id="searchClearButton" type="button" aria-label="Clear search" hidden>
               <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>
             </button>
+            <div id="recentSearches" role="group" aria-label="Recent searches" hidden></div>
             <span class="search-kbd-hint" aria-hidden="true">/</span>
           </div>
           <span class="top-search-divider" aria-hidden="true"></span>
