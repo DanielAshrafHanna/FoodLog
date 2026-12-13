@@ -107,7 +107,7 @@ await esbuild({
   outfile: join(outputRoot, "app.js")
 });
 
-for (const filename of ["offline.html", "manifest.json"]) {
+for (const filename of ["offline.html", "privacy.html", "manifest.json"]) {
   await cp(join(sourceRoot, filename), join(outputRoot, filename));
 }
 

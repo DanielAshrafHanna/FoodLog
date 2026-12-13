@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBrowseOrder, createNavigationController, compareBrowseRestaurants, resolveBrowseSelection } from '../lib/navigation.js';
+import { createBrowseOrder, createNavigationController, compareBrowseRestaurants, detailSwipeSettleDuration, resolveBrowseSelection } from '../lib/navigation.js';
 import { createDetailViewStore, reconcileDetailMarkup } from '../lib/detail-view.js';
 import {mountDishCarousels} from '../lib/photo-gallery.js';
 
@@ -118,6 +118,16 @@ describe('background browse ordering', () => {
     expect(order.present([changed, c, a], 'recent')).toEqual({items:[changed,c,a],pending:false});
     expect(order.present([a, c], 'name')).toEqual({items:[a,c],pending:false});
     expect(order.present([c], 'name')).toEqual({items:[c],pending:false});
+  });
+
+  it('scales mobile detail swipe settle duration to remaining distance and release velocity', () => {
+    const fullSlow = detailSwipeSettleDuration(414, 0);
+    const shortTail = detailSwipeSettleDuration(70, 0.4);
+    const fastFlick = detailSwipeSettleDuration(320, 2.2);
+    expect(shortTail).toBeLessThan(fullSlow);
+    expect(fastFlick).toBeLessThan(fullSlow);
+    expect(shortTail).toBeGreaterThanOrEqual(100);
+    expect(fullSlow).toBeLessThanOrEqual(195);
   });
 });
 

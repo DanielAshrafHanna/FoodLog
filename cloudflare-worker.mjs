@@ -209,9 +209,11 @@ function handleConfig(request, env) {
   if (!new Set(["GET", "HEAD"]).has(request.method)) {
     return jsonResponse({ error: "Method not allowed." }, 405);
   }
+  const googleClientId = String(env.GOOGLE_CLIENT_ID ?? "").trim();
   const config = `window.PLATE_LOG_CONFIG = ${JSON.stringify({
     supabaseUrl: env.SUPABASE_URL,
-    supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY
+    supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY,
+    ...(googleClientId ? { googleClientId } : {})
   })};`;
   return new Response(request.method === "HEAD" ? null : config, {
     headers: {

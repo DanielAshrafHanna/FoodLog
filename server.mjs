@@ -61,11 +61,13 @@ createServer(async (request, response) => {
       response.end("throw new Error('Production Supabase credentials are blocked in local mode.');");
       return;
     }
+    const googleClientId = String(process.env.GOOGLE_CLIENT_ID ?? "").trim();
     const config = {
       ...(supabaseUrl ? { supabaseUrl } : {}),
       ...(process.env.SUPABASE_PUBLISHABLE_KEY
         ? { supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY }
-        : {})
+        : {}),
+      ...(googleClientId ? { googleClientId } : {})
     };
     response.writeHead(200, {
       "Content-Type": "text/javascript; charset=utf-8",

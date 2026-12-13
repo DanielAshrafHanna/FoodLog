@@ -17,13 +17,13 @@ async function authCall(method,args){
  window.__authCalls.push({method,args});
  if(window.__authDelay)await new Promise(resolve=>{window.__finishAuth=resolve;});
  if(window.__authError)return {data:{session:null},error:window.__authError};
- if(method==='signInWithPassword'||(method==='signUp'&&window.__signupSession))window.__authSession=session();
+ if(method==='signInWithPassword'||method==='signInWithIdToken'||(method==='signUp'&&window.__signupSession))window.__authSession=session();
  return {data:{session:window.__authSession,user:method==='signUp'?{id:'signup-user'}:null},error:null};
 }
 const channel={on(){return this;},subscribe(){return this;}};
 window.supabase={createClient:()=>({
  auth:{getSession:()=>Promise.resolve({data:{session:window.__authSession},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
- signUp:args=>authCall('signUp',args),signInWithPassword:args=>authCall('signInWithPassword',args),signInWithOAuth:args=>authCall('signInWithOAuth',args),resend:args=>authCall('resend',args),signOut:()=>Promise.resolve({error:null})},
+ signUp:args=>authCall('signUp',args),signInWithPassword:args=>authCall('signInWithPassword',args),signInWithOAuth:args=>authCall('signInWithOAuth',args),signInWithIdToken:args=>authCall('signInWithIdToken',args),resend:args=>authCall('resend',args),signOut:()=>Promise.resolve({error:null})},
  from:table=>new Query(table),rpc:()=>Promise.resolve({data:[],error:null}),channel:()=>channel,
  storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}
 })};`;
@@ -197,4 +197,57 @@ test('offline work stays with its owner across partial refresh, sign-out and fai
   await page.addInitScript(() => Object.defineProperty(navigator,'onLine',{value:false}));
   await page.reload();
   await expect(page.locator('.restaurant-row').filter({hasText:'Unsynced Cafe'})).toHaveCount(1);
+});
+
+test('native Google Identity Services signs in via signInWithIdToken without OAuth redirect and privacy.html loads cleanly', async ({ page }) => {
+  await page.route('**/config.js*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "window.PLATE_LOG_CONFIG={supabaseUrl:'https://auth-fixture.supabase.co',supabasePublishableKey:'fixture-key',googleClientId:'fixture-client.apps.googleusercontent.com'};"
+    })
+  );
+  await page.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        window.__gsiInit = null;
+        window.google = {
+          accounts: {
+            id: {
+              initialize(opts) { window.__gsiInit = opts; },
+              renderButton(slot) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mock-gsi-btn';
+                btn.textContent = 'Continue with Google (GIS)';
+                btn.onclick = () => window.__gsiInit?.callback?.({ credential: 'fixture-google-id-token' });
+                slot.append(btn);
+              },
+              prompt(cb) { cb?.({ isNotDisplayed: () => true, getNotDisplayedReason: () => 'suppressed' }); },
+              cancel() {}
+            }
+          }
+        };
+      `
+    })
+  );
+
+  await page.goto('/');
+  const gsiBtn = page.locator('#guestGoogleSignInSlot .mock-gsi-btn');
+  await expect(gsiBtn).toBeVisible();
+  await expect(page.locator('#guestGoogleSignInButton')).toBeHidden();
+
+  await gsiBtn.click();
+  await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
+  const calls = await page.evaluate(() => window.__authCalls);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].method).toBe('signInWithIdToken');
+  expect(calls[0].args.provider).toBe('google');
+  expect(calls[0].args.token).toBe('fixture-google-id-token');
+  expect(calls[0].args.nonce).toMatch(/^[0-9a-f]{48}$/);
+
+  const privacyRes = await page.goto('/privacy.html');
+  expect(privacyRes.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Back to Dany’s Palate/ })).toBeVisible();
 });

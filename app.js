@@ -1,4 +1,5 @@
 import { activeDishLikes, applyDishLike, importedDishLikeNames, likeInitials } from './lib/dish-likes.js';
+import { createGoogleSignInController } from './lib/google-auth.js';
 import { buildLookupCatalog, canonicalLookupValue, exactLookupEntry, lookupKey, normalizeImportedLookups, sameLookupValue, searchLookupCatalog } from './lib/lookup-catalog.js';
 import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.js';
 import { bindPageZoomLock } from './lib/page-zoom.js';
@@ -106,6 +107,7 @@ import {
   createNavigationController,
   detailOffscreenX,
   detailSwipeProgress,
+  detailSwipeSettleDuration,
   detailUnderlayPresentation,
   hasOAuthParams,
   paintWithTransition,
@@ -239,6 +241,7 @@ function applyThemePreference(preference = themePreference()) {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
   updateThemeControl();
+  void googleAuth?.refreshButtons?.();
 }
 
 function setThemePreference(preference) {
@@ -349,6 +352,14 @@ const client = canUseSupabase
         autoRefreshToken: true,
         storage: window.localStorage
       }
+    })
+  : null;
+
+const googleAuth = canUseSupabase && config.googleClientId
+  ? createGoogleSignInController({
+      clientId: config.googleClientId,
+      onCredential: ({ token, nonce }) => handleGoogleIdToken(token, nonce),
+      getTheme: () => (document.documentElement.classList.contains("dark-theme") ? "dark" : "light")
     })
   : null;
 
@@ -583,7 +594,7 @@ const browseOrder = createBrowseOrder();
 const detailViews = createDetailViewStore(() => els.detailPanel);
 const detailNavigation = createNavigationController({
   captureView: () => detailViews.capture(),
-  cancelPending: () => { clearDetailSwipeTimers(); applyingHistory = false; }
+  cancelPending: () => { clearDetailSwipeTimers(); clearOpeningCover(); applyingHistory = false; }
 });
 let lastMapFitQuery = null;
 let mapMarkerById = new Map();
@@ -1942,6 +1953,7 @@ function focusSelectedBrowseRow() {
 function restoreBrowsePosition(focus) {
   if (Math.abs(window.scrollY - mobileListScrollY) > 0.5) {
     restoringBrowseScroll = true;
+    markProgrammaticBrowseScroll(200);
     cancelAnimationFrame(restoringBrowseScrollFrame);
     window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
     restoringBrowseScrollFrame = requestAnimationFrame(() => {
@@ -2052,8 +2064,8 @@ function showToast(message, action = null) {
   clearTimeout(toastTimer);
   clearTimeout(toastCleanupTimer);
   els.toast.classList.remove("is-toast-dragging");
-  els.toast.style.removeProperty("--toast-drag-y");
-  els.toast.style.removeProperty("--toast-drag-opacity");
+  els.toast.style.removeProperty("transform");
+  els.toast.style.removeProperty("opacity");
   els.toast.onfocusin = null;
   els.toast.onfocusout = null;
   els.toast.textContent = message;
@@ -3997,11 +4009,62 @@ function moveCancelsDishLongPress(event) {
   return Math.hypot(dx, dy) > RESTAURANT_LONG_PRESS_MOVE_PX;
 }
 
+let activeOpeningCover = null;
+let detailSwipeSettleCleanup = null;
+let detailSwipePaintFrame = 0;
+
+function clearOpeningCover() {
+  const current = activeOpeningCover;
+  activeOpeningCover = null;
+  if (!current) return;
+  try { current.animation?.cancel(); } catch { /* Ignore already finished animation. */ }
+  current.el?.remove();
+}
+
 function clearDetailSwipeTimers() {
   window.clearTimeout(detailSwipeSettleTimer);
   window.clearTimeout(detailSwipeClickTimer);
   detailSwipeSettleTimer = 0;
   detailSwipeClickTimer = 0;
+  if (detailSwipeSettleCleanup) {
+    detailSwipeSettleCleanup();
+    detailSwipeSettleCleanup = null;
+  }
+  if (detailSwipePaintFrame) {
+    cancelAnimationFrame(detailSwipePaintFrame);
+    detailSwipePaintFrame = 0;
+  }
+}
+
+function setDetailSwipeDuration(ms) {
+  const value = ms ? `${Math.round(ms)}ms` : "";
+  [els.detailPanel, els.listHeader, els.listPanel, els.detailUnderlayScrim].forEach((node) => {
+    if (!node) return;
+    if (value) node.style.transitionDuration = value;
+    else node.style.removeProperty("transition-duration");
+  });
+}
+
+function waitForDetailSwipeSettle(intent, durationMs, onDone) {
+  clearDetailSwipeTimers();
+  let finished = false;
+  const complete = () => {
+    if (finished) return;
+    finished = true;
+    clearDetailSwipeTimers();
+    if (!detailNavigation.isCurrent(intent) || detailSwipeGesture) return;
+    onDone();
+  };
+  const onTransitionEnd = (event) => {
+    if (event.target === els.detailPanel && event.propertyName === "transform") {
+      complete();
+    }
+  };
+  els.detailPanel.addEventListener("transitionend", onTransitionEnd);
+  detailSwipeSettleCleanup = () => {
+    els.detailPanel.removeEventListener("transitionend", onTransitionEnd);
+  };
+  detailSwipeSettleTimer = window.setTimeout(complete, Math.max(40, Math.round(durationMs) + 45));
 }
 
 function captureDetailViewState(restaurantId) {
@@ -4049,22 +4112,23 @@ function settleMobileDetailClosed(onComplete, { historyCommitted = false } = {})
   }
 
   clearDetailSwipeGesture();
+  clearOpeningCover();
   const intent = detailNavigation.begin();
   const currentX = readDetailTranslateX();
+  const targetX = detailOffscreenX(lastLayoutWidth);
+  const settleMs = detailSwipeSettleDuration(targetX - currentX, 0, { maxMs: DETAIL_SWIPE_SETTLE_MS });
   clearDetailSwipeTimers();
   setDetailSwipeSettling(false);
   setDetailSwipeDragging(true);
   applyDetailSwipeProgress(currentX);
   void els.detailPanel.offsetWidth;
   setDetailSwipeDragging(false);
+  setDetailSwipeDuration(settleMs);
   setDetailSwipeSettling(true);
   setDetailCloseCommitted(true);
   historyClosingDetail = historyCommitted;
-  applyDetailSwipeProgress(detailOffscreenX(lastLayoutWidth));
-  detailSwipeSettleTimer = window.setTimeout(() => {
-    if (!detailNavigation.isCurrent(intent) || detailSwipeGesture) return;
-    onComplete();
-  }, DETAIL_SWIPE_SETTLE_MS);
+  applyDetailSwipeProgress(targetX);
+  waitForDetailSwipeSettle(intent, settleMs, onComplete);
 }
 
 function isDetailSwipeSettling() {
@@ -4084,10 +4148,12 @@ function readDetailTranslateX() {
 function resetDetailSwipeStyles({ invalidate = true } = {}) {
   const wasClosing = detailCloseCommitted;
   clearDetailSwipeGesture();
+  clearOpeningCover();
   if (invalidate) detailNavigation.invalidate();
   pendingDetailOpenAnimation = false;
   pendingDetailOpenX = null;
   clearDetailSwipeTimers();
+  setDetailSwipeDuration(0);
   suppressDetailPanelClick = false;
   setDetailCloseCommitted(false);
   if (wasClosing && !state.mobileDetailOpen) {
@@ -4171,7 +4237,7 @@ function queueDetailOpenAnimation({ fromCurrent = false } = {}) {
   if (currentX !== null) applyDetailSwipeProgress(currentX);
 }
 
-function playDetailOpenAnimation() {
+function playDetailOpenAnimation({ onStart } = {}) {
   const shouldPlay = pendingDetailOpenAnimation;
   const initialX = pendingDetailOpenX ?? detailOffscreenX(lastLayoutWidth);
   pendingDetailOpenAnimation = false;
@@ -4184,29 +4250,28 @@ function playDetailOpenAnimation() {
   if (!shouldPlay || prefersReducedMotion()) {
     setDetailSwipeDragging(false);
     setDetailSwipeSettling(false);
+    setDetailSwipeDuration(0);
     applyDetailSwipeProgress(0);
     return;
   }
 
   const intent = detailNavigation.current();
+  const settleMs = detailSwipeSettleDuration(initialX, 0, { maxMs: DETAIL_SWIPE_SETTLE_MS });
   applyDetailSwipeProgress(initialX);
   setDetailSwipeDragging(true);
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (!detailNavigation.isCurrent(intent) || !state.mobileDetailOpen || detailSwipeGesture) return;
-      void els.detailPanel.offsetWidth;
-      restoreDetailViewState(state.selectedId);
-      setDetailSwipeDragging(false);
-      setDetailSwipeSettling(true);
-      applyDetailSwipeProgress(0);
-      clearDetailSwipeTimers();
-      detailSwipeSettleTimer = window.setTimeout(() => {
-        if (!detailNavigation.isCurrent(intent) || detailSwipeGesture) return;
-        setDetailSwipeSettling(false);
-        restoreDetailViewState(state.selectedId);
-        flushPendingDetailRender();
-      }, DETAIL_SWIPE_SETTLE_MS);
-    });
+  void els.detailPanel.offsetWidth;
+  if (!detailNavigation.isCurrent(intent) || !state.mobileDetailOpen || detailSwipeGesture) return;
+  restoreDetailViewState(state.selectedId);
+  setDetailSwipeDragging(false);
+  setDetailSwipeDuration(settleMs);
+  setDetailSwipeSettling(true);
+  onStart?.(settleMs);
+  applyDetailSwipeProgress(0);
+  waitForDetailSwipeSettle(intent, settleMs, () => {
+    setDetailSwipeSettling(false);
+    setDetailSwipeDuration(0);
+    restoreDetailViewState(state.selectedId);
+    flushPendingDetailRender();
   });
 }
 
@@ -4387,7 +4452,14 @@ function moveDetailSwipe(event) {
       }
     }
   } else {
-    applyDetailSwipeProgress(gesture.deltaX);
+    if (!detailSwipePaintFrame) {
+      detailSwipePaintFrame = requestAnimationFrame(() => {
+        detailSwipePaintFrame = 0;
+        if (detailSwipeGesture && !detailSwipeGesture.sectionSwipe && detailSwipeGesture.axis === "horizontal") {
+          applyDetailSwipeProgress(detailSwipeGesture.deltaX);
+        }
+      });
+    }
   }
   if (event.cancelable) event.preventDefault();
 }
@@ -4451,11 +4523,20 @@ function finishDetailSwipe(event, cancelled = false) {
     return;
   }
 
+  if (detailSwipePaintFrame) {
+    cancelAnimationFrame(detailSwipePaintFrame);
+    detailSwipePaintFrame = 0;
+  }
   const distanceThreshold = Math.min(140, Math.max(88, window.innerWidth * 0.26));
   const shouldClose = !cancelled
     && (gesture.deltaX >= distanceThreshold || (gesture.deltaX >= 32 && velocity >= DETAIL_SWIPE_VELOCITY_PX_MS));
 
+  applyDetailSwipeProgress(gesture.deltaX);
+  void els.detailPanel.offsetWidth;
   setDetailSwipeDragging(false);
+  const targetX = shouldClose ? detailOffscreenX(lastLayoutWidth) : 0;
+  const settleMs = detailSwipeSettleDuration(targetX - gesture.deltaX, velocity, { maxMs: DETAIL_SWIPE_SETTLE_MS + 15 });
+  setDetailSwipeDuration(settleMs);
   setDetailSwipeSettling(true);
 
   if (shouldClose) {
@@ -4464,22 +4545,22 @@ function finishDetailSwipe(event, cancelled = false) {
       return;
     }
     setDetailCloseCommitted(true);
-    applyDetailSwipeProgress(detailOffscreenX(lastLayoutWidth));
-    detailSwipeSettleTimer = window.setTimeout(detailNavigation.guard(intent, () => {
+    applyDetailSwipeProgress(targetX);
+    waitForDetailSwipeSettle(intent, settleMs, () => {
       closeMobileDetail({ focus: null, transition: false });
-    }), DETAIL_SWIPE_SETTLE_MS);
+    });
   } else {
     applyDetailSwipeProgress(0);
-    detailSwipeSettleTimer = window.setTimeout(detailNavigation.guard(intent, () => {
+    waitForDetailSwipeSettle(intent, settleMs, () => {
       resetDetailSwipeStyles();
       if (state.mobileDetailOpen) applyDetailSwipeProgress(0);
       flushPendingDetailRender();
-    }), DETAIL_SWIPE_SETTLE_MS);
+    });
   }
 
   detailSwipeClickTimer = window.setTimeout(detailNavigation.guard(intent, () => {
     suppressDetailPanelClick = false;
-  }), DETAIL_SWIPE_SETTLE_MS + 40);
+  }), settleMs + 40);
 }
 
 function truncateText(value, maxLength = 72) {
@@ -6763,7 +6844,22 @@ function renderAuth() {
   const waiting = canUseSupabase && state.authResolved && state.accessResolved && state.session && !state.canEdit;
   document.querySelector('#settingsSignInButton').hidden = !guest;
   els.guestAccess.hidden = !guest && !waiting;
-  document.querySelector('#guestGoogleSignInButton').hidden = !guest;
+  const guestGoogleSlot = document.querySelector('#guestGoogleSignInSlot');
+  const guestGoogleBtn = document.querySelector('#guestGoogleSignInButton');
+  if (guest) {
+    if (googleAuth?.isEnabled() && guestGoogleSlot) {
+      if (guestGoogleSlot.hidden) {
+        guestGoogleBtn.hidden = false;
+        void googleAuth.mountButton(guestGoogleSlot, guestGoogleBtn);
+      }
+    } else {
+      if (guestGoogleSlot) guestGoogleSlot.hidden = true;
+      guestGoogleBtn.hidden = false;
+    }
+  } else {
+    if (guestGoogleSlot) guestGoogleSlot.hidden = true;
+    guestGoogleBtn.hidden = true;
+  }
   document.querySelector('#guestEmailSignInButton').hidden = !guest;
   document.querySelector('#guestRefreshAccessButton').hidden = !waiting;
   document.querySelector('#guestRefreshAccessButton').disabled = state.refreshing || state.checkingAccess;
@@ -8257,8 +8353,8 @@ function syncJournalSectionIndicator({ immediate = false } = {}) {
   if (!active || !active.offsetWidth) return;
   const skipMotion = immediate || !journalSectionIndicatorInitialized || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard";
   if (skipMotion) indicator.classList.add("is-immediate");
-  indicator.style.width = `${active.offsetWidth}px`;
-  indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+  const scaleX = Math.max(0.01, active.offsetWidth / 100);
+  indicator.style.transform = `translate3d(${active.offsetLeft}px, 0, 0) scaleX(${scaleX.toFixed(4)})`;
   if (skipMotion) {
     void indicator.offsetWidth;
     indicator.classList.remove("is-immediate");
@@ -11583,6 +11679,10 @@ function openAuthModal() {
   const dialog = document.querySelector('#authModal');
   if (!dialog.open) dialog.showModal();
   syncSegmentedPills(["authMode"], { immediate: true });
+  const modalGoogleSlot = document.querySelector('#googleSignInSlot');
+  if (googleAuth?.isEnabled() && modalGoogleSlot) {
+    void googleAuth.mountButton(modalGoogleSlot, els.googleSignInButton);
+  }
 }
 function closeAuthModal() {
   document.querySelector('#authModal').close();
@@ -11646,9 +11746,45 @@ async function resendConfirmation() {
   } catch (error) { authStatus(friendlyEmailAuthError(error), true); }
   finally { authPending(false); }
 }
+async function handleGoogleIdToken(token, nonce) {
+  if (!client || authBusy || !token) return;
+  const opener = document.querySelector('#authModal').open ? authReturnFocus : document.activeElement;
+  authPending(true);
+  setSync('Signing in with Google', 'Checking your editing access…');
+  authStatus('Signing in with Google…');
+  try {
+    const { data, error } = await withTimeout(
+      client.auth.signInWithIdToken({ provider: 'google', token, nonce }),
+      15000,
+      'Google sign-in timed out. Check your connection and try again.'
+    );
+    if (error) throw error;
+    if (data?.session) {
+      await refreshAccess(data.session);
+      void loadRemoteData();
+      closeAuthModal();
+      showToast(state.canEdit ? 'Signed in. Editing access is ready' : 'Signed in. Waiting for editing approval');
+    } else {
+      throw new Error('Google sign-in did not complete. Please try again.');
+    }
+  } catch (error) {
+    openAuthModal();
+    authReturnFocus = opener;
+    authStatus(error.message || 'Could not sign in with Google. Please try again.', true);
+    document.querySelector('#authStatus').focus();
+  } finally {
+    authPending(false);
+    void googleAuth?.refreshButtons?.({ rotateNonce: true });
+  }
+}
+
 async function signInWithGoogle() {
   if (!client || authBusy) return;
   const opener = document.querySelector('#authModal').open ? authReturnFocus : document.activeElement;
+  if (googleAuth?.isEnabled() && typeof client.auth.signInWithIdToken === 'function') {
+    const prompted = await googleAuth.promptOneTap();
+    if (prompted.handled) return;
+  }
   authPending(true);
   setSync('Opening Google', 'New accounts still need owner approval to edit.');
   authStatus('Opening Google…');
@@ -11674,6 +11810,7 @@ async function signOut() {
     return;
   }
 
+  googleAuth?.resetNonce?.();
   await refreshAccess(null);
   await loadRemoteData();
 }
@@ -13311,6 +13448,8 @@ function switchMobileDockTab(targetSaved) {
   if (targetSaved && !isWantToGoVisible()) return;
   const alreadyActive = Boolean(state.wantToGoFilter) === Boolean(targetSaved);
   if (alreadyActive) {
+    hideReturningBrowseHeader({ immediate: true });
+    markProgrammaticBrowseScroll(prefersReducedMotion() ? 150 : 750);
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     return;
   }
@@ -13319,7 +13458,9 @@ function switchMobileDockTab(targetSaved) {
   browseOrder.accept();
   saveFilterPrefs();
   render();
+  hideReturningBrowseHeader({ immediate: true });
   const savedY = mobileTabScrollOffsets.get(mobileTabScrollKey(state.wantToGoFilter)) ?? 0;
+  markProgrammaticBrowseScroll(180);
   window.scrollTo({ top: savedY, behavior: "auto" });
 }
 
@@ -13463,25 +13604,69 @@ const topRailEl = document.querySelector(".top-rail");
 let topRailScrollFrame = 0;
 const browseHeader = document.querySelector(".list-header");
 let previousBrowseY = 0;
-let browseScrollIntentUntil = 0;
-function noteBrowseScroll(event) {
-  if (window.innerWidth > 980 || state.mobileDetailOpen || event.target.closest?.("dialog")) return;
-  browseScrollIntentUntil = performance.now() + 500;
+let programmaticBrowseScrollUntil = 0;
+let browseHeaderExitTimer = 0;
+
+function markProgrammaticBrowseScroll(durationMs = 180) {
+  programmaticBrowseScrollUntil = Math.max(programmaticBrowseScrollUntil, performance.now() + durationMs);
 }
-window.addEventListener("touchmove", noteBrowseScroll, { passive: true });
-window.addEventListener("wheel", noteBrowseScroll, { passive: true });
+
+function showReturningBrowseHeader() {
+  if (!browseHeader) return;
+  if (browseHeaderExitTimer) {
+    window.clearTimeout(browseHeaderExitTimer);
+    browseHeaderExitTimer = 0;
+  }
+  browseHeader.classList.remove("is-returning-exit");
+  browseHeader.classList.add("is-returning");
+}
+
+function hideReturningBrowseHeader({ immediate = false } = {}) {
+  if (!browseHeader) return;
+  if (browseHeaderExitTimer) {
+    window.clearTimeout(browseHeaderExitTimer);
+    browseHeaderExitTimer = 0;
+  }
+  if (immediate || prefersReducedMotion() || !browseHeader.classList.contains("is-returning")) {
+    browseHeader.classList.remove("is-returning", "is-returning-exit");
+    return;
+  }
+  if (browseHeader.classList.contains("is-returning-exit")) return;
+  browseHeader.classList.add("is-returning-exit");
+  const finish = () => {
+    browseHeader.removeEventListener("animationend", onEnd);
+    window.clearTimeout(browseHeaderExitTimer);
+    browseHeaderExitTimer = 0;
+    browseHeader.classList.remove("is-returning", "is-returning-exit");
+  };
+  const onEnd = (event) => {
+    if (event.target === browseHeader && event.animationName === "hide-browse-controls") finish();
+  };
+  browseHeader.addEventListener("animationend", onEnd);
+  browseHeaderExitTimer = window.setTimeout(finish, 160);
+}
+
 function syncTopRailScrolled() {
   topRailScrollFrame = 0;
   const y = Math.max(0, window.scrollY);
   topRailEl?.classList.toggle("is-scrolled", y > 18);
-  // A restored tab or Back position must never trigger the floating controls.
-  if (!y || state.mobileDetailOpen || window.innerWidth > 980) {
-    browseHeader.classList.remove("is-returning");
+  // A restored tab, scroll-to-top, or Back position must never trigger the floating controls.
+  if (y <= 16 || state.mobileDetailOpen || window.innerWidth > 980) {
+    hideReturningBrowseHeader({ immediate: true });
     previousBrowseY = y;
-  } else if (Math.abs(y - previousBrowseY) >= 12) {
-    const returning = y < previousBrowseY && performance.now() < browseScrollIntentUntil;
-    browseHeader.classList.toggle("is-returning", returning &&
-      (y > 180 || browseHeader.classList.contains("is-returning")));
+    return;
+  }
+  if (restoringBrowseScroll || performance.now() < programmaticBrowseScrollUntil) {
+    previousBrowseY = y;
+    return;
+  }
+  if (Math.abs(y - previousBrowseY) >= 12) {
+    const scrollingUp = y < previousBrowseY;
+    if (scrollingUp && (y > 180 || browseHeader?.classList.contains("is-returning"))) {
+      showReturningBrowseHeader();
+    } else if (!scrollingUp) {
+      hideReturningBrowseHeader();
+    }
     previousBrowseY = y;
   }
 }
@@ -13498,7 +13683,14 @@ els.placeActionSheet?.addEventListener("cancel", (event) => {
 });
 els.closeDishReviewsSheet?.addEventListener("click", closeDishReviewsSheet);
 els.closeDishMiniHeader?.addEventListener("click", closeDishReviewsSheet);
-els.dishReviewsBody?.addEventListener("scroll", syncDishSheetScrollState, { passive: true });
+let dishSheetScrollFrame = 0;
+els.dishReviewsBody?.addEventListener("scroll", () => {
+  if (dishSheetScrollFrame) return;
+  dishSheetScrollFrame = requestAnimationFrame(() => {
+    dishSheetScrollFrame = 0;
+    syncDishSheetScrollState();
+  });
+}, { passive: true });
 els.dishReviewsBody?.addEventListener("scroll", event => {
   const track = event.target;
   if (!track.matches?.(".dish-photo-track")) return;
@@ -13793,8 +13985,10 @@ function resumePendingRestaurantOpen() {
 }
 
 // Carry a loaded cover into the incoming sheet without reparenting the list
-// image or delaying navigation. Skip unrelated dish matches and restored scroll.
-function carryCoverIntoDetail(source, from) {
+// image or delaying navigation. Starts on the exact same frame as the drawer
+// slide and cancels cleanly on any interruption or Back navigation.
+function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS) {
+  clearOpeningCover();
   const hero = els.detailPanel.querySelector(".detail-hero img");
   if (!hero || hero.getAttribute("src") !== source.getAttribute("src") || els.detailPanel.scrollTop > 0) return;
   const target = hero.getBoundingClientRect();
@@ -13804,20 +13998,35 @@ function carryCoverIntoDetail(source, from) {
   copy.alt = "";
   copy.setAttribute("aria-hidden", "true");
   copy.className = "opening-cover";
-  Object.assign(copy.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+  Object.assign(copy.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
   document.body.append(copy);
-  const transform = `translate(${target.left - panel.left - from.left}px, ${target.top - from.top}px) scale(${target.width/from.width}, ${target.height/from.height})`;
-  const flight = copy.animate([{ transform: "none", opacity: 1 }, { transform, opacity: 0.9, offset: .78 }, { transform, opacity: 0 }],
-    { duration: 235, easing: "cubic-bezier(.25,.7,.25,1)" });
-  flight.finished.then(() => copy.remove(), () => copy.remove());
+  const dx = target.left - panel.left - from.left;
+  const dy = target.top - from.top;
+  const sx = target.width / from.width;
+  const sy = target.height / from.height;
+  const transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+  const flight = copy.animate(
+    [
+      { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+      { transform, opacity: 0.92, offset: 0.8 },
+      { transform, opacity: 0 }
+    ],
+    { duration: Math.max(170, Math.round(durationMs + 25)), easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
+  );
+  const entry = { el: copy, animation: flight };
+  activeOpeningCover = entry;
+  const done = () => {
+    if (activeOpeningCover === entry) activeOpeningCover = null;
+    copy.remove();
+  };
+  flight.finished.then(done, done);
 }
 
 function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   pendingRestaurantOpen = null;
   detailRecentlyClosedUntil = 0;
   if (!activeRecords(state.data).some(restaurant => restaurant.id === id)) return;
-  browseHeader.classList.remove("is-returning");
-  browseScrollIntentUntil = 0;
+  hideReturningBrowseHeader({ immediate: true });
   const term = els.searchInput.value.trim();
   if (term && term.length <= 80) {
     recentSearches = [term, ...recentSearches.filter(value => value.toLowerCase() !== term.toLowerCase())].slice(0, 4);
@@ -13853,8 +14062,10 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
         restoreDetailViewState(state.selectedId);
         if (match) els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(match.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'auto' });
-        playDetailOpenAnimation();
-        if (from && from.top >= 0 && from.bottom <= window.innerHeight) carryCoverIntoDetail(cover, from);
+        const coverEligible = Boolean(from && from.top >= 0 && from.bottom <= window.innerHeight);
+        playDetailOpenAnimation({
+          onStart: coverEligible ? (dur) => carryCoverIntoDetail(cover, from, dur) : undefined
+        });
         els.detailPanel.focus({ preventScroll: true });
       }));
     }
@@ -13966,8 +14177,8 @@ function animateDetailSection(panel, fromTransform, fromOpacity = 1, { duration,
   detailSectionAnimation = panel.animate(
     [{ opacity: fromOpacity, transform: fromTransform }, { opacity: 1, transform: "none" }],
     rebound
-      ? { duration: duration ?? 300, easing: "cubic-bezier(0.34, 1.4, 0.64, 1)" }
-      : { duration: duration ?? 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      ? { duration: duration ?? 280, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)" }
+      : { duration: duration ?? 210, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
   );
 }
 function selectDetailSection(section, { opener = null, animate = true, preserveScroll = false, swipeDirection = 0, velocity = 0 } = {}) {
@@ -14001,10 +14212,11 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});
   if (changed && animate) {
     const dir = swipeDirection || Math.sign(DETAIL_SECTIONS.indexOf(section) - DETAIL_SECTIONS.indexOf(previous));
-    const travel = swipeDirection ? 52 : 30;
-    const duration = swipeDirection ? Math.round(Math.max(180, Math.min(250, 250 - velocity * 45))) : 225;
-    const from = dir ? `translateX(${dir * travel}px) scale(0.988)` : 'translateY(4px)';
-    animateDetailSection(panel, from, 0.62, { duration });
+    const travel = swipeDirection ? 48 : 26;
+    const duration = swipeDirection ? Math.round(Math.max(165, Math.min(230, 230 - velocity * 45))) : 205;
+    // Pure horizontal translate avoids scaling around the vertical midpoint of tall scrollable panels.
+    const from = dir ? `translate3d(${dir * travel}px, 0, 0)` : 'translate3d(0, 4px, 0)';
+    animateDetailSection(panel, from, 0.58, { duration });
   }
 }
 function updateActiveDetailSection() { applyDetailSection(); }
@@ -15048,9 +15260,9 @@ function selectPhotoLibraryFilter(filter, { swipeDirection = 0, velocity = 0, an
   }
   const dir = swipeDirection || Math.sign(PHOTO_LIBRARY_FILTERS.indexOf(filter) - PHOTO_LIBRARY_FILTERS.indexOf(prevFilter));
   if (animate && dir && photoLibrary.body?.isConnected) {
-    const travel = swipeDirection ? 48 : 28;
-    const duration = swipeDirection ? Math.round(Math.max(175, Math.min(240, 240 - velocity * 45))) : 215;
-    animateDetailSection(photoLibrary.body, `translateX(${dir * travel}px) scale(0.988)`, 0.62, { duration });
+    const travel = swipeDirection ? 44 : 24;
+    const duration = swipeDirection ? Math.round(Math.max(165, Math.min(225, 225 - velocity * 45))) : 200;
+    animateDetailSection(photoLibrary.body, `translate3d(${dir * travel}px, 0, 0)`, 0.58, { duration });
   }
 }
 

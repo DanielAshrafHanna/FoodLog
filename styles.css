@@ -8500,7 +8500,7 @@ textarea,
   .account-menu-item,
   .place-action-sheet,
   .restaurant-row {
-    transition-duration: 0.001ms !important;
+    transition: none !important;
   }
 
   .restaurant-row:active,
@@ -10898,7 +10898,6 @@ dialog:is(.review-action-sheet, .dish-action-sheet) .place-action-list { gap: 8p
   bottom: calc(20px + env(safe-area-inset-bottom));
   will-change: auto;
 }
-.toast.is-open { will-change: transform, opacity; }
 .toast-undo {
   transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
@@ -17900,11 +17899,13 @@ html.dark-theme .journal-section-tab.active {
   position: absolute;
   left: 0;
   bottom: -1px;
+  width: 100px;
   height: 2.5px;
   border-radius: 2px;
   background: var(--ink);
   pointer-events: none;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 0 50%;
+  transition: transform 220ms var(--ease-out);
 }
 
 .journal-section-indicator.is-immediate,
@@ -18214,7 +18215,6 @@ html.dark-theme .section-choice-card:has(input:checked) {
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
-  transform: translate3d(var(--seg-track-nudge, 0px), 0, 0);
 }
 
 [data-segmented-enhanced="true"] > :not(.seg-pill-thumb):not(.seg-pill-overlay) {
@@ -18241,12 +18241,12 @@ html.dark-theme .section-choice-card:has(input:checked) {
   box-shadow: var(--seg-pill-shadow, 0 1px 4px rgb(7 61 74 / 16%)), var(--seg-pill-rim, inset 0 1px 0 rgb(255 255 255 / 22%));
   transform-origin: center center;
   contain: layout style;
-  will-change: transform, width;
   transition: box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
 }
 
 [data-segmented-enhanced="true"].is-seg-animating > .seg-pill-thumb,
 [data-segmented-enhanced="true"].is-seg-dragging > .seg-pill-thumb {
+  will-change: transform;
   box-shadow: var(--seg-pill-active-shadow, 0 4px 14px rgb(7 61 74 / 24%)), var(--seg-pill-rim, inset 0 1px 0 rgb(255 255 255 / 28%));
 }
 
@@ -18813,8 +18813,7 @@ html .detail-tab-indicator[data-spring-indicator="true"] {
 
 .toast.is-toast-dragging {
   transition: none;
-  transform: translateX(-50%) translateY(var(--toast-drag-y, 0px)) scale(1);
-  opacity: var(--toast-drag-opacity, 1);
+  will-change: transform, opacity;
 }
 
 /* 3. Dynamic-Island FLIP width morphing on #detailFab + tactile spring rebound on primary FABs & chips. */
@@ -18825,6 +18824,7 @@ html .detail-tab-indicator[data-spring-indicator="true"] {
 .detail-floating-fab.is-morphing {
   overflow: hidden;
   white-space: nowrap;
+  contain: layout style;
   transition: none;
 }
 
@@ -19863,29 +19863,32 @@ html .detail-panel .detail-desktop-close,
     position: fixed;
     inset: 0;
     z-index: 44;
-    background: rgb(12 18 22 / 34%);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    background: rgb(12 18 22 / 38%);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 200ms var(--ease-out);
+    transition: opacity 190ms var(--ease-out), display 190ms;
+    transition-behavior: allow-discrete;
   }
 
   html.dark-theme.desktop-grid-view .desktop-detail-scrim {
-    background: rgb(0 0 0 / 54%);
+    background: rgb(0 0 0 / 58%);
   }
 
   html.desktop-grid-view .desktop-detail-scrim[hidden] {
     display: none;
+    opacity: 0;
+    pointer-events: none;
   }
 
-  html.desktop-grid-view.desktop-grid-detail-open .desktop-detail-scrim {
+  html.desktop-grid-view.desktop-grid-detail-open .desktop-detail-scrim:not([hidden]) {
     opacity: 1;
     pointer-events: auto;
+    transition: opacity 220ms var(--ease-out), display 220ms;
+    transition-behavior: allow-discrete;
   }
 
   @starting-style {
-    html.desktop-grid-view.desktop-grid-detail-open .desktop-detail-scrim {
+    html.desktop-grid-view.desktop-grid-detail-open .desktop-detail-scrim:not([hidden]) {
       opacity: 0;
     }
   }
@@ -19911,14 +19914,14 @@ html .detail-panel .detail-desktop-close,
     box-shadow: -18px 0 48px -12px rgb(11 35 40 / 26%);
     overflow-y: auto;
     overscroll-behavior: contain;
-    transform: translateX(104%);
+    transform: translate3d(104%, 0, 0);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition:
-      transform 240ms var(--ease-spring),
-      opacity 180ms var(--ease-out),
-      visibility 240ms;
+      transform 190ms var(--ease-drawer),
+      opacity 150ms var(--ease-out),
+      visibility 0s linear 190ms;
   }
 
   html.dark-theme.desktop-grid-view .detail-panel {
@@ -19926,10 +19929,14 @@ html .detail-panel .detail-desktop-close,
   }
 
   html.desktop-grid-view.desktop-grid-detail-open .detail-panel {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+    transition:
+      transform 240ms var(--ease-drawer),
+      opacity 180ms var(--ease-out),
+      visibility 0s;
   }
 
   html.desktop-grid-view .detail-panel .detail-desktop-close {
@@ -20609,11 +20616,15 @@ html #restaurantForm :is(input,textarea,select):focus-visible {
     box-shadow: 0 0 0 8px var(--bg), 0 9px 14px rgb(24 34 28 / 9%);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .list-header.is-returning { animation: reveal-browse-controls 150ms ease-out; }
+    .list-header.is-returning { animation: reveal-browse-controls 160ms var(--ease-out) both; }
+    .list-header.is-returning.is-returning-exit { animation: hide-browse-controls 130ms var(--ease-out) forwards; pointer-events: none; }
   }
 }
 @keyframes reveal-browse-controls {
-  from { opacity: 0; transform: translateY(-10px); }
+  from { opacity: 0; transform: translate3d(0, -12px, 0); }
+}
+@keyframes hide-browse-controls {
+  to { opacity: 0; transform: translate3d(0, -100%, 0); }
 }
 html .dish-verdict-badge--must_order {
   background: var(--rating-surface);
@@ -20861,3 +20872,31 @@ html #photoContributionForm .photo-capture-actions label {
 }
 #confirmDialog .confirm-dialog-actions button { grid-column: auto; width: 100%; min-height: 48px; padding: 8px; border-radius: 14px; }
 #confirmDialog #confirmDialogCancel { background: var(--panel-soft); color: var(--ink); border: 0; }
+
+/* Native Google Identity Services button slot & quiet privacy links */
+.google-signin-slot:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: 100%;
+}
+.guest-access-actions .google-signin-slot:not([hidden]) {
+  width: auto;
+}
+.guest-privacy-link,
+.auth-privacy-note a {
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guest-privacy-link {
+  display: inline-block;
+  margin-top: 4px;
+}
+.auth-privacy-note {
+  margin: 0;
+  text-align: center;
+}

@@ -142,3 +142,41 @@ test("moving the open place to Trash returns to Grid", async ({ page }) => {
   await expect(page).not.toHaveURL(/place=/);
   await expect(page.locator(".restaurant-row")).toHaveCount(17);
 });
+
+test("Grid drawer opens without right-edge overshoot and fades scrim smoothly on close", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await boot(page);
+  const opener = page.locator('[data-id="grid-1"] .restaurant-card-open');
+  await opener.click();
+  const drawer = page.locator("#detailPanel");
+  await expect(drawer).toHaveAttribute("role", "dialog");
+
+  const minTx = await page.evaluate(() => new Promise(resolve => {
+    let min = Infinity;
+    const end = performance.now() + 280;
+    function tick() {
+      const m = getComputedStyle(document.querySelector("#detailPanel")).transform;
+      if (m && m !== "none") min = Math.min(min, new DOMMatrixReadOnly(m).m41);
+      if (performance.now() < end) requestAnimationFrame(tick);
+      else resolve(min);
+    }
+    requestAnimationFrame(tick);
+  }));
+  // Critically damped drawer easing must never overshoot past x=0 and expose a right-edge gap.
+  expect(minTx).toBeGreaterThanOrEqual(-0.5);
+
+  await page.locator('[data-action="close-desktop-detail"]').click();
+  await expect(page.locator("#desktopDetailScrim")).toHaveAttribute("hidden", "");
+  const scrimStyle = await page.evaluate(() => {
+    const scrim = document.querySelector("#desktopDetailScrim");
+    const cs = getComputedStyle(scrim);
+    return {
+      transitionBehavior: cs.transitionBehavior,
+      backdropFilter: cs.backdropFilter
+    };
+  });
+  expect(scrimStyle.backdropFilter).toBe("none");
+  if (await page.evaluate(() => CSS.supports("transition-behavior", "allow-discrete"))) {
+    expect(scrimStyle.transitionBehavior).toContain("allow-discrete");
+  }
+});

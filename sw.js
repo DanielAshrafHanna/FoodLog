@@ -157,6 +157,8 @@ self.addEventListener("fetch", (event) => {
 
   if (!["http:", "https:"].includes(url.protocol)) return;
   if (url.hostname.endsWith("supabase.co") && !isPublicPlatePhoto(url, event.request)) return;
+  // Never intercept or cache cross-origin identity scripts (e.g. Google Identity Services).
+  if (url.origin !== self.location.origin && !isPublicPlatePhoto(url, event.request)) return;
 
   // OAuth return must hit the network (query or hash) so PKCE exchange can read localStorage.
   const hash = url.hash.replace(/^#/, "");

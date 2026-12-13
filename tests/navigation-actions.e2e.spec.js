@@ -139,6 +139,52 @@ test('scrolling back reveals phone controls without moving the cards', async ({p
   await page.mouse.wheel(0,-240);
   await expect(header).toBeInViewport();
   expect(await page.locator('.restaurant-row').first().evaluate(n=>n.getBoundingClientRect().top+scrollY)).toBeCloseTo(before);
+  // Inertial upward coast (>600ms after the initial input) must keep controls revealed instead of vanishing mid-scroll.
+  await page.waitForTimeout(620);
+  await page.evaluate(() => window.scrollBy(0, -80));
+  await expect(header).toHaveClass(/is-returning/);
+  await expect(header).toBeInViewport();
   await page.mouse.wheel(0,220);
   await expect(header).not.toBeInViewport();
+});
+
+test('mobile cover transition starts in sync with drawer slide and cancels cleanly on Back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await page.evaluate((src) => {
+    const data = JSON.parse(localStorage.getItem('plate-log-data-v1') || '[]');
+    data[0].photo = src;
+    data[0].photos = [{ id: 'p-1', photo: src, thumb: src }];
+    data[0].coverPhotoId = 'p-1';
+    localStorage.setItem('plate-log-data-v1', JSON.stringify(data));
+  }, png);
+  await page.goto('/');
+  await expect(page.locator('.restaurant-row .restaurant-ticket-media img').first()).toBeVisible();
+
+  // Verify opening-cover never starts while #detailPanel is still parked in is-swipe-dragging.
+  const syncCheck = await page.evaluate(() => new Promise(resolve => {
+    let sawCover = false;
+    let coverSyncedWithSlide = false;
+    const observer = new MutationObserver(() => {
+      const cover = document.querySelector('.opening-cover');
+      if (cover && !sawCover) {
+        sawCover = true;
+        const dp = document.querySelector('#detailPanel');
+        coverSyncedWithSlide = dp.classList.contains('is-swipe-settling') && !dp.classList.contains('is-swipe-dragging');
+      }
+    });
+    observer.observe(document.body, { childList: true });
+    document.querySelector('.restaurant-row .restaurant-card-open').click();
+    setTimeout(() => {
+      observer.disconnect();
+      resolve({ sawCover, coverSyncedWithSlide });
+    }, 260);
+  }));
+  expect(syncCheck.sawCover).toBe(true);
+  expect(syncCheck.coverSyncedWithSlide).toBe(true);
+
+  // Interrupting mid-flight via Back must remove any floating .opening-cover immediately.
+  await page.getByRole('button', { name: 'Back to places', exact: true }).click();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await expect(page.locator('.opening-cover')).toHaveCount(0);
 });

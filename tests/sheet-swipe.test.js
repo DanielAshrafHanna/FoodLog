@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bindSheetSwipe, sheetSwipeShouldDismiss, springStep } from "../lib/sheet-swipe.js";
+import { bindSheetSwipe, sheetSettleDuration, sheetSwipeShouldDismiss, springStep } from "../lib/sheet-swipe.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -66,5 +66,40 @@ describe("sheet swipe physics and thresholds", () => {
     button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
     expect(clicks).toHaveBeenCalledTimes(1);
     teardown();
+  });
+
+  it("cancels mouse drags cleanly when buttons drop to 0 without throwing", () => {
+    const dialog = document.createElement("dialog");
+    dialog.open = true;
+    dialog.innerHTML = `<div class="sheet-card"><div class="sheet-handle"></div></div>`;
+    document.body.append(dialog);
+    const surface = dialog.querySelector(".sheet-card");
+    const animate = vi.fn(() => ({ currentTime: 0, cancel() {}, finished: Promise.resolve() }));
+    surface.animate = animate;
+    const handle = dialog.querySelector(".sheet-handle");
+    const onDismiss = vi.fn();
+
+    const teardown = bindSheetSwipe(dialog, { onDismiss });
+    const fire = (type, y, extra = {}) => {
+      const evt = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(evt, { pointerId: 2, button: 0, isPrimary: true, pointerType: "mouse", buttons: 1, clientX: 120, clientY: y, ...extra });
+      handle.dispatchEvent(evt);
+    };
+
+    fire("pointerdown", 100);
+    fire("pointermove", 145);
+    expect(() => fire("pointermove", 155, { buttons: 0 })).not.toThrow();
+    expect(onDismiss).not.toHaveBeenCalled();
+    teardown();
+  });
+
+  it("scales sheet settle duration to remaining distance and flick velocity", () => {
+    const fullSlow = sheetSettleDuration(0, 420, 0);
+    const shortEnd = sheetSettleDuration(350, 420, 0);
+    const fastFlick = sheetSettleDuration(40, 420, 1800);
+    expect(shortEnd).toBeLessThan(fullSlow);
+    expect(fastFlick).toBeLessThan(fullSlow);
+    expect(shortEnd).toBeGreaterThanOrEqual(145);
+    expect(fullSlow).toBeLessThanOrEqual(240);
   });
 });

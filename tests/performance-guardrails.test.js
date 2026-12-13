@@ -176,4 +176,21 @@ describe("performance guardrails (Waves 1–4)", () => {
     expect(fab.scaleY).toBeCloseTo(48 / 540, 5);
     expect(computeFabSheetMetrics({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 48 }, 390, 540, 390, 844)).toBeNull();
   });
+
+  it("motion guardrails: section indicator, pill nudge, toast drag, and desktop drawer stay compositor-only and overshoot-free", () => {
+    const css = stripCssComments(readProjectFile("styles.css"));
+    const indicatorBlock = css.match(/\.journal-section-indicator\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(indicatorBlock).toContain("transform-origin: 0 50%");
+    expect(indicatorBlock).not.toMatch(/\bwidth\s+\d+ms/);
+    expect(css).not.toContain("--seg-track-nudge");
+    expect(css).not.toContain("--toast-drag-y");
+
+    const desktopDrawerBlock = css.match(/html\.desktop-grid-view\s+\.detail-panel\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(desktopDrawerBlock).toContain("var(--ease-drawer)");
+    expect(desktopDrawerBlock).not.toContain("var(--ease-spring)");
+
+    const desktopScrimBlock = css.match(/html\.desktop-grid-view\s+\.desktop-detail-scrim\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(desktopScrimBlock).toContain("transition-behavior: allow-discrete;");
+    expect(desktopScrimBlock).not.toContain("backdrop-filter:");
+  });
 });
