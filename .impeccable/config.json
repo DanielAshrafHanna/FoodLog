@@ -2,7 +2,9 @@
   "buildPath": "code",
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      "plans/**"
+    ],
     "ignoreValues": [
       {
         "rule": "cramped-padding",

@@ -4,9 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F8F7F4" />
     <title>Privacy Policy · Dany’s Palate (FoodLog)</title>
     <link rel="icon" type="image/x-icon" href="icons/foodlog-portrait.ico" />
+    <link rel="preload" href="assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/schibsted-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      (() => {
+        let savedTheme;
+        try {
+          savedTheme = localStorage.getItem("plate-log-theme");
+        } catch { /* Render OS theme when storage is unavailable. */ }
+        const isDark = savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark-theme", isDark);
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
+      })();
+    </script>
     <style>
+      @font-face {
+        font-family: "Atkinson Hyperlegible Next";
+        src: url("assets/fonts/atkinson-hyperlegible-next-latin-variable.woff2") format("woff2");
+        font-weight: 200 800;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Schibsted Grotesk";
+        src: url("assets/fonts/schibsted-grotesk-latin-variable.woff2") format("woff2");
+        font-weight: 400 900;
+        font-style: normal;
+        font-display: swap;
+      }
       :root {
         --bg: #f8f7f4;
         --panel: #ffffff;
@@ -14,16 +43,16 @@
         --muted: #52635e;
         --line: #e2e5de;
         --accent: #09768f;
+        --font-display: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+        --font-body: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #141513;
-          --panel: #282624;
-          --ink: #f8f5f0;
-          --muted: #cbc5bd;
-          --line: #3c3935;
-          --accent: #8fd0dc;
-        }
+      html.dark-theme {
+        --bg: #141513;
+        --panel: #282624;
+        --ink: #f8f5f0;
+        --muted: #cbc5bd;
+        --line: #3c3935;
+        --accent: #8fd0dc;
       }
       * { box-sizing: border-box; }
       body {
@@ -31,30 +60,34 @@
         padding: 32px 18px 56px;
         background: var(--bg);
         color: var(--ink);
-        font: 400 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font: 400 1rem/1.6 var(--font-body);
       }
       main {
         max-width: 680px;
         margin: 0 auto;
         padding: 28px 24px;
         border: 1px solid var(--line);
-        border-radius: 20px;
+        border-radius: 18px;
         background: var(--panel);
       }
       a { color: var(--accent); text-underline-offset: 3px; }
+      a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
       .back {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin-bottom: 18px;
+        min-height: 44px;
+        margin-bottom: 10px;
+        padding: 0 2px;
         font-weight: 600;
         text-decoration: none;
       }
       .back:hover { text-decoration: underline; }
-      h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.025em; }
-      .updated { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
-      h2 { margin: 24px 0 8px; font-size: 18px; line-height: 1.3; }
+      h1 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; }
+      .updated { margin: 0 0 22px; color: var(--muted); font-size: 0.875rem; }
+      h2 { margin: 24px 0 8px; font-family: var(--font-display); font-size: 1.125rem; line-height: 1.3; text-wrap: balance; }
       p, ul { margin: 0 0 12px; }
+      p, li { text-wrap: pretty; }
       ul { padding-left: 20px; }
       li + li { margin-top: 6px; }
     </style>

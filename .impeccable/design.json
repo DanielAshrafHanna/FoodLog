@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-06T18:36:00.000Z",
+  "generatedAt": "2026-12-14T20:11:58.566Z",
   "title": "FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal",
   "extensions": {
     "colorMeta": {
       "canvas": {
         "role": "neutral",
         "displayName": "Canvas",
-        "canonical": "#f7f8f8",
+        "canonical": "#f8f7f4",
         "tonalRamp": [
           "#0b0b0b",
           "#212222",
@@ -37,7 +37,7 @@
       "dark-teal": {
         "role": "primary",
         "displayName": "Dark Teal",
-        "canonical": "#073d4a",
+        "canonical": "#103f47",
         "tonalRamp": [
           "#000f1b",
           "#002734",
@@ -97,7 +97,7 @@
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#142f38",
+        "canonical": "#202321",
         "tonalRamp": [
           "#000e16",
           "#0a252e",
@@ -112,7 +112,7 @@
       "quiet-ink": {
         "role": "neutral",
         "displayName": "Quiet Ink",
-        "canonical": "#52676e",
+        "canonical": "#52635e",
         "tonalRamp": [
           "#000e13",
           "#12252b",
@@ -127,7 +127,7 @@
       "hairline": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#dce5e7",
+        "canonical": "#e2e5de",
         "tonalRamp": [
           "#070c0e",
           "#1c2324",
@@ -142,7 +142,7 @@
       "selection": {
         "role": "neutral",
         "displayName": "Selection",
-        "canonical": "#e5f1f3",
+        "canonical": "#e5efec",
         "tonalRamp": [
           "#050d0e",
           "#1a2325",
@@ -187,9 +187,9 @@
       "dark-canvas": {
         "role": "neutral",
         "displayName": "Dark Canvas",
-        "canonical": "#090909",
+        "canonical": "#141513",
         "tonalRamp": [
-          "#090909",
+          "#141513",
           "#191817",
           "#282624",
           "#3c3a37",
@@ -408,6 +408,36 @@
           "#f7c6bc",
           "#fdeae6"
         ]
+      },
+      "panel-soft": {
+        "role": "neutral",
+        "displayName": "Panel Soft",
+        "canonical": "#f1f2ee",
+        "tonalRamp": [
+          "#0c0d0b",
+          "#222320",
+          "#3a3c38",
+          "#555752",
+          "#72746f",
+          "#90928d",
+          "#c0c2bc",
+          "#f1f2ee"
+        ]
+      },
+      "placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder Ink",
+        "canonical": "#53676c",
+        "tonalRamp": [
+          "#050d0f",
+          "#182427",
+          "#2e3d41",
+          "#46585d",
+          "#53676c",
+          "#74898f",
+          "#a3b9bf",
+          "#d5ebf1"
+        ]
       }
     },
     "typographyMeta": {
@@ -434,6 +464,22 @@
       "detail-nav-name": {
         "displayName": "Restaurant navigation name",
         "purpose": "Phone/tablet detail header: 16px, weight800, right-aligned, 48% max width and single-line ellipsis; Back/sticky geometry unchanged."
+      },
+      "dialog-title": {
+        "displayName": "Dialog Title",
+        "purpose": "Modal and bottom-sheet headings (1.5rem, Schibsted Grotesk)."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Restaurant and dish card headings (1.125rem, Schibsted Grotesk)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Quiet metadata, secondary counts, and helper descriptions (0.8125rem, Atkinson Hyperlegible Next)."
+      },
+      "keycap": {
+        "displayName": "Shortcut Keycap",
+        "purpose": "Desktop keyboard shortcut hints (0.75rem monospace)."
       }
     },
     "shadows": [
@@ -523,7 +569,7 @@
       "refersTo": "button-primary",
       "description": "Primary task action, using the current theme roles.",
       "html": "<button class=\"ds-primary\">Save restaurant</button>",
-      "css": ".ds-primary { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); min-height:48px; border:0; background:var(--accent,#073d4a); color:var(--on-accent,#fff); } .ds-primary:hover { background:var(--primary-hover,#0b5263); } .ds-primary:active { transform:scale(.98); } .ds-primary:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
+      "css": ".ds-primary { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); min-height:48px; border:0; background:var(--accent,#103f47); color:var(--on-accent,#fff); } .ds-primary:hover { background:var(--primary-hover,#0b5263); } .ds-primary:active { transform:scale(.98); } .ds-primary:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
     },
     {
       "name": "Secondary Button",
@@ -531,7 +577,7 @@
       "refersTo": "button-secondary",
       "description": "Supporting action with a visible outline.",
       "html": "<button class=\"ds-secondary\">Open filters</button>",
-      "css": ".ds-secondary { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); border:1px solid var(--input-border,#85a0aa); background:var(--panel,#fff); color:var(--ink,#142f38); } .ds-secondary:hover { background:var(--panel-soft,#f7f8f8); } .ds-secondary:active { transform:scale(.98); } .ds-secondary:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
+      "css": ".ds-secondary { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); border:1px solid var(--input-border,#85a0aa); background:var(--panel,#fff); color:var(--ink,#202321); } .ds-secondary:hover { background:var(--panel-soft,#f8f7f4); } .ds-secondary:active { transform:scale(.98); } .ds-secondary:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
     },
     {
       "name": "Search Field",
@@ -539,14 +585,14 @@
       "refersTo": "input",
       "description": "Labeled search field with a 16px reading value.",
       "html": "<label class=\"ds-field\">Search restaurants<input class=\"ds-input\" type=\"search\" placeholder=\"Places, cuisines, dishes\"></label>",
-      "css": ".ds-field { display:grid; gap:8px; color:var(--ink,#142f38); font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-size:14px; font-weight:650; } .ds-input { min-height:48px; padding:0 12px; border:1px solid var(--input-border,#85a0aa); border-radius:12px; background:var(--panel,#fff); color:var(--ink,#142f38); font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-size:16px; } .ds-input:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
+      "css": ".ds-field { display:grid; gap:8px; color:var(--ink,#202321); font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-size:14px; font-weight:650; } .ds-input { min-height:48px; padding:0 12px; border:1px solid var(--input-border,#85a0aa); border-radius:12px; background:var(--panel,#fff); color:var(--ink,#202321); font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-size:16px; } .ds-input:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
     },
     {
       "name": "Playlist Chip",
       "kind": "chip",
       "description": "Quiet 44px playlist rail, one tonal selected boundary, unboxed membership counts.",
       "html": "<div class=\"ds-chips\"><button class=\"ds-chip active\">All places <strong>2</strong></button><button class=\"ds-chip\">Dinner <strong>2</strong></button></div>",
-      "css": ".ds-chips{display:flex;gap:4px;overflow-x:auto;padding:2px}.ds-chip{flex:none;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted,#52676e);font:600 14px var(--font-body,Arial,sans-serif)}.ds-chip strong{font-size:12px;font-weight:500;color:var(--muted,#52676e)}.ds-chip.active{background:var(--accent-soft,#e5f1f3);border-color:var(--line-strong,#758f99);color:var(--ink,#142f38)}.ds-chip:hover{background:var(--panel-soft,#eef3f4)}.ds-chip:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}"
+      "css": ".ds-chips{display:flex;gap:4px;overflow-x:auto;padding:2px}.ds-chip{flex:none;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted,#52635e);font:600 14px var(--font-body,Arial,sans-serif)}.ds-chip strong{font-size:12px;font-weight:500;color:var(--muted,#52635e)}.ds-chip.active{background:var(--accent-soft,#e5efec);border-color:var(--line-strong,#758f99);color:var(--ink,#202321)}.ds-chip:hover{background:var(--panel-soft,#eef3f4)}.ds-chip:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}"
     },
     {
       "name": "Restaurant List Row",
@@ -554,28 +600,28 @@
       "refersTo": "ticket",
       "description": "Separate 18px photo-led card: 44% desktop media column, full-width 16:9 phone media, consistent initials fallback and retained reading context.",
       "html": "<article class=\"ds-ticket\" tabindex=\"0\"><div class=\"ds-media\" aria-label=\"No photo\">JT</div><div class=\"ds-ticket-copy\"><h3>Juniper Table <span>4 / 5</span></h3><p>Maadi · Italian</p><p>Casual · 450–1,200 EGP</p></div></article>",
-      "css": ".ds-ticket{display:grid;grid-template-columns:44% minmax(0,1fr);min-height:176px;overflow:hidden;border:1px solid var(--line,#dce5e7);border-radius:18px;background:var(--panel,#fff);color:var(--ink,#142f38);font-family:var(--font-body,Arial,sans-serif)}.ds-media{display:grid;place-items:center;min-height:176px;background:var(--restaurant-media,#eee5de);color:var(--accent-text,#073d4a);font:700 40px var(--font-display,Helvetica,Arial,sans-serif)}.ds-ticket-copy{min-width:0;padding:16px}.ds-ticket h3{margin:0;font:700 20px/1.15 var(--font-display,Helvetica,Arial,sans-serif);overflow-wrap:anywhere}.ds-ticket h3 span{font-size:14px;white-space:nowrap}.ds-ticket p{margin:8px 0 0;color:var(--muted,#52676e);font-size:14px}.ds-ticket:hover{border-color:var(--line-strong,#758f99)}.ds-ticket:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}@media(max-width:980px){.ds-ticket{grid-template-columns:minmax(0,1fr)}.ds-media{aspect-ratio:16/9;min-height:0;max-height:320px}}"
+      "css": ".ds-ticket{display:grid;grid-template-columns:44% minmax(0,1fr);min-height:176px;overflow:hidden;border:1px solid var(--line,#e2e5de);border-radius:18px;background:var(--panel,#fff);color:var(--ink,#202321);font-family:var(--font-body,Arial,sans-serif)}.ds-media{display:grid;place-items:center;min-height:176px;background:var(--restaurant-media,#eee5de);color:var(--accent-text,#103f47);font:700 40px var(--font-display,\"Schibsted Grotesk\",ui-sans-serif,system-ui,sans-serif)}.ds-ticket-copy{min-width:0;padding:16px}.ds-ticket h3{margin:0;font:700 20px/1.15 var(--font-display,\"Schibsted Grotesk\",ui-sans-serif,system-ui,sans-serif);overflow-wrap:anywhere}.ds-ticket h3 span{font-size:14px;white-space:nowrap}.ds-ticket p{margin:8px 0 0;color:var(--muted,#52635e);font-size:14px}.ds-ticket:hover{border-color:var(--line-strong,#758f99)}.ds-ticket:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}@media(max-width:980px){.ds-ticket{grid-template-columns:minmax(0,1fr)}.ds-media{aspect-ratio:16/9;min-height:0;max-height:320px}}"
     },
     {
       "name": "Desktop Navigation",
       "kind": "nav",
       "description": "List and Map in the desktop rail; phone navigation uses Back and an authorized floating Add action.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><button class=\"active\" aria-pressed=\"true\">List</button><button aria-pressed=\"false\">Map</button></nav>",
-      "css": ".ds-nav { display:inline-flex; gap:4px; padding:5px; border:1px solid var(--line,#dce5e7); border-radius:12px; background:var(--panel-soft,#f7f8f8); } .ds-nav button { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); border:0; background:transparent; color:var(--muted,#52676e); } .ds-nav button.active { background:var(--accent-soft,#e5f1f3); color:var(--ink,#142f38); box-shadow:inset 0 -2px 0 var(--accent-text,#073d4a); } .ds-nav button:hover { background:var(--accent-soft,#e5f1f3); color:var(--ink,#142f38); } .ds-nav button:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
+      "css": ".ds-nav { display:inline-flex; gap:4px; padding:5px; border:1px solid var(--line,#e2e5de); border-radius:12px; background:var(--panel-soft,#f8f7f4); } .ds-nav button { min-height:44px; padding:0 16px; border-radius:12px; font-family: var(--font-body, \"Atkinson Hyperlegible Next\", system-ui, sans-serif); font-weight:700; transition:background-color 180ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1); border:0; background:transparent; color:var(--muted,#52635e); } .ds-nav button.active { background:var(--accent-soft,#e5efec); color:var(--ink,#202321); box-shadow:inset 0 -2px 0 var(--accent-text,#103f47); } .ds-nav button:hover { background:var(--accent-soft,#e5efec); color:var(--ink,#202321); } .ds-nav button:focus-visible { outline: 3px solid var(--focus-ring, #09768f); outline-offset: 2px; }"
     },
     {
       "name": "Update Order",
       "kind": "button",
       "description": "One reserved 44px feedback strip: anchored count; recovery/order actions and removable filters share native horizontal scrolling. No vertical movement as content changes.",
       "html": "<div class=\"ds-feedback\"><span>2 of 6 places</span><div class=\"ds-feedback-rail\"><button>Show all</button><button>Update order</button><button class=\"ds-filter\">Cuisine: Italian ×</button></div></div>",
-      "css": ".ds-feedback{display:flex;align-items:center;gap:12px;height:44px;color:var(--muted,#52676e);font:13px var(--font-body,Arial,sans-serif)}.ds-feedback>span{flex:none;min-width:88px}.ds-feedback-rail{display:flex;align-items:center;gap:8px;min-width:0;overflow-x:auto;height:44px}.ds-feedback button{flex:none;min-height:44px;padding:0 8px;border:0;background:transparent;color:var(--accent-text,#073d4a);font:600 13px var(--font-body,Arial,sans-serif)}.ds-feedback .ds-filter{border:1px solid var(--line,#dce5e7);border-radius:8px;background:var(--panel-soft,#eef3f4)}.ds-feedback button:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}"
+      "css": ".ds-feedback{display:flex;align-items:center;gap:12px;height:44px;color:var(--muted,#52635e);font:13px var(--font-body,Arial,sans-serif)}.ds-feedback>span{flex:none;min-width:88px}.ds-feedback-rail{display:flex;align-items:center;gap:8px;min-width:0;overflow-x:auto;height:44px}.ds-feedback button{flex:none;min-height:44px;padding:0 8px;border:0;background:transparent;color:var(--accent-text,#103f47);font:600 13px var(--font-body,Arial,sans-serif)}.ds-feedback .ds-filter{border:1px solid var(--line,#e2e5de);border-radius:8px;background:var(--panel-soft,#eef3f4)}.ds-feedback button:focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:-3px}"
     },
     {
       "name": "Compact Task Card",
       "kind": "custom",
       "description": "460px bounded task editor. Save leads; recoverable Trash is separated. Preview only; app uses native dialog focus/lifecycle.",
       "html": "<section class=\"ds-task\" role=\"dialog\" aria-labelledby=\"ds-task-title\"><header><h2 id=\"ds-task-title\">Edit playlist</h2><button class=\"ds-close\" aria-label=\"Close\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m7 7 10 10M17 7 7 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg></button></header><label>Name<input value=\"Weekend tables\"></label><p>2 places use this playlist.</p><button class=\"ds-save\">Save name</button><footer><button class=\"ds-trash\">Move playlist to Trash</button></footer></section>",
-      "css": ".ds-task{width:min(460px,100%);box-sizing:border-box;padding:24px;display:grid;gap:12px;border-radius:20px;background:var(--panel,#fff);color:var(--ink,#142f38);box-shadow:var(--overlay-shadow,0 20px 64px rgb(0 0 0 / .2));font-family:var(--font-body,Arial,sans-serif)}.ds-task header{display:flex;align-items:center;justify-content:space-between;gap:16px}.ds-task h2{margin:0;font:700 24px/1.2 var(--font-display,Helvetica,Arial,sans-serif)}.ds-close{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:24px}.ds-task label{display:grid;gap:8px;font-size:14px;font-weight:600}.ds-task input{box-sizing:border-box;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--input-border,#758f99);border-radius:10px;background:var(--input-bg,#fff);color:inherit;font:16px var(--font-body,Arial,sans-serif)}.ds-task p{margin:0;color:var(--muted,#52676e);font-size:13px}.ds-save{min-height:48px;border:0;border-radius:12px;background:var(--accent,#073d4a);color:var(--on-accent,#fff);font:700 16px var(--font-body,Arial,sans-serif)}.ds-task footer{border-top:1px solid var(--line,#dce5e7);padding-top:8px}.ds-trash{min-height:44px;padding:4px 0;border:0;background:transparent;color:var(--danger,#a13e34);font:600 14px var(--font-body,Arial,sans-serif)}.ds-save:hover{background:var(--primary-hover,#0b5263)}.ds-close:hover{background:var(--panel-soft,#eef3f4)}.ds-trash:hover{text-decoration:underline}.ds-task :is(button,input):focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:2px}@media(max-width:680px){.ds-task{padding:20px}}"
+      "css": ".ds-task{width:min(460px,100%);box-sizing:border-box;padding:24px;display:grid;gap:12px;border-radius:20px;background:var(--panel,#fff);color:var(--ink,#202321);box-shadow:var(--overlay-shadow,0 20px 64px rgb(0 0 0 / .2));font-family:var(--font-body,Arial,sans-serif)}.ds-task header{display:flex;align-items:center;justify-content:space-between;gap:16px}.ds-task h2{margin:0;font:700 24px/1.2 var(--font-display,\"Schibsted Grotesk\",ui-sans-serif,system-ui,sans-serif)}.ds-close{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:24px}.ds-task label{display:grid;gap:8px;font-size:14px;font-weight:600}.ds-task input{box-sizing:border-box;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--input-border,#758f99);border-radius:10px;background:var(--input-bg,#fff);color:inherit;font:16px var(--font-body,Arial,sans-serif)}.ds-task p{margin:0;color:var(--muted,#52635e);font-size:13px}.ds-save{min-height:48px;border:0;border-radius:12px;background:var(--accent,#103f47);color:var(--on-accent,#fff);font:700 16px var(--font-body,Arial,sans-serif)}.ds-task footer{border-top:1px solid var(--line,#e2e5de);padding-top:8px}.ds-trash{min-height:44px;padding:4px 0;border:0;background:transparent;color:var(--danger,#a13e34);font:600 14px var(--font-body,Arial,sans-serif)}.ds-save:hover{background:var(--primary-hover,#0b5263)}.ds-close:hover{background:var(--panel-soft,#eef3f4)}.ds-trash:hover{text-decoration:underline}.ds-task :is(button,input):focus-visible{outline:2px solid var(--focus-ring,#09768f);outline-offset:2px}@media(max-width:680px){.ds-task{padding:20px}}"
     }
   ],
   "narrative": {

@@ -4,12 +4,14 @@ description: A calm, editorial shared dining journal with stable motion, inset s
 colors:
   canvas: "#f8f7f4"
   surface: "#ffffff"
+  panel-soft: "#f1f2ee"
   dark-teal: "#103f47"
   dusty-taupe: "#a78c76"
   turquoise-surf: "#1ea1c2"
   turquoise-text: "#09768f"
   ink: "#202321"
   quiet-ink: "#52635e"
+  placeholder: "#53676c"
   hairline: "#e2e5de"
   selection: "#e5efec"
   warm-surface: "#f4eee9"
@@ -45,6 +47,16 @@ typography:
     fontSize: "1.1875rem"
     fontWeight: 700
     lineHeight: 1.05
+  dialog-title:
+    fontFamily: "Schibsted Grotesk, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.15
+  card-title:
+    fontFamily: "Schibsted Grotesk, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 700
+    lineHeight: 1.15
   body:
     fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
@@ -55,13 +67,25 @@ typography:
     fontSize: "0.875rem"
     fontWeight: 650
     lineHeight: 1.2
+  caption:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    lineHeight: 1.35
+  keycap:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 600
+    lineHeight: 1
 rounded:
+  micro: "6px"
   small: "8px"
   compact: "10px"
   control: "12px"
   sheet-control: "14px"
   group: "16px"
   surface: "18px"
+  modal: "24px"
   sheet: "28px"
   pill: "999px"
 spacing:

@@ -14177,6 +14177,7 @@ function animateDetailSection(panel, fromTransform, fromOpacity = 1, { duration,
   detailSectionAnimation = panel.animate(
     [{ opacity: fromOpacity, transform: fromTransform }, { opacity: 1, transform: "none" }],
     rebound
+      // impeccable-disable-next-line bounce-easing -- approved UI-13 swipe rebound (skipped on reduced-motion/keyboard)
       ? { duration: duration ?? 280, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)" }
       : { duration: duration ?? 210, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
   );
