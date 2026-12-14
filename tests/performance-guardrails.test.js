@@ -108,6 +108,7 @@ describe("performance guardrails (Waves 1–4)", () => {
     const appSrc = readProjectFile("app.js");
     expect(appSrc).toContain("bootPrefetch");
     expect(appSrc).toMatch(/fetchRestaurantCollection\(null,\s*prefetchController\.signal\)/);
+    expect(appSrc).toMatch(/Promise\.resolve\(\s*abortableQuery\(client\.rpc\("get_want_to_go_totals"\),\s*prefetchController\.signal\)\s*\)/);
   });
 
   it("2026 standards: styles.css never puts allow-discrete inside transition shorthand", () => {

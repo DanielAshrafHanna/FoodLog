@@ -114,13 +114,19 @@ test('Wave 4: normal boot overlaps public collection fetch ahead of slow auth se
         contentType: 'text/javascript',
         body: `
           window.__events = [];
-          const rows = [{ id: 'p1', name: 'Prefetch Place', location: 'Maadi', cuisine: 'Egyptian', price: '$$', playlists: [], visited: [], restaurant_ratings: [], restaurant_photos: [], dishes: [], updated_at: '2026-12-08T10:00:00Z' }];
+          const rows = [{
+            id: 'p1', name: 'Prefetch Place', location: 'Maadi', cuisine: 'Egyptian', price: '$$',
+            playlists: [], visited: ['Dany'],
+            restaurant_ratings: [{ rater_name: 'Dany', rating: 4.5, notes: 'Great guest-visible review.', updated_at: '2026-12-08T10:00:00Z' }],
+            restaurant_photos: [], dishes: [], updated_at: '2026-12-08T10:00:00Z'
+          }];
           class Query {
             constructor(table){ this.table = table; }
             select(){ return this; } eq(){ return this; } is(){ return this; } not(){ return this; } order(){ return this; } limit(){ return this; } abortSignal(){ return this; } in(){ return this; }
             maybeSingle(){ return Promise.resolve({ data: null, error: null }); }
             then(resolve, reject){
               if (this.table === 'restaurants') window.__events.push({ name: 'restaurants-start', t: performance.now() });
+              if (this.table === 'rpc:get_want_to_go_totals') window.__events.push({ name: 'want-totals-start', t: performance.now() });
               return Promise.resolve({ data: this.table === 'restaurants' ? rows : [], error: null }).then(resolve, reject);
             }
           }
@@ -137,7 +143,8 @@ test('Wave 4: normal boot overlaps public collection fetch ahead of slow auth se
                 onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } })
               },
               from: table => new Query(table),
-              rpc: async () => ({ data: [], error: null }),
+              // Real @supabase/supabase-js rpc() returns a PostgrestFilterBuilder thenable without .catch().
+              rpc: name => new Query('rpc:' + name),
               channel: () => channel,
               storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) }
             })
@@ -150,11 +157,20 @@ test('Wave 4: normal boot overlaps public collection fetch ahead of slow auth se
 
   await page.goto('/');
   await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await expect(page.locator('#syncStatus')).not.toHaveText('Sign-in failed');
   await expect.poll(() => page.evaluate(() => window.__events.some(e => e.name === 'session-end'))).toBe(true);
   const events = await page.evaluate(() => window.__events);
   const firstFetch = events.find(e => e.name === 'restaurants-start');
+  const wantFetch = events.find(e => e.name === 'want-totals-start');
   const sessionEnd = events.find(e => e.name === 'session-end');
   expect(firstFetch).toBeTruthy();
+  expect(wantFetch).toBeTruthy();
   expect(sessionEnd).toBeTruthy();
   expect(firstFetch.t).toBeLessThan(sessionEnd.t);
+  expect(wantFetch.t).toBeLessThan(sessionEnd.t);
+
+  // Signed-out guest can open the place and read its reviews in read-only mode.
+  await page.locator('.restaurant-row').first().click();
+  await page.locator('#detail-tab-reviews').click();
+  await expect(page.locator('#detailPanel')).toContainText('Great guest-visible review.');
 });

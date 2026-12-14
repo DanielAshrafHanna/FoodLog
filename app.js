@@ -12089,7 +12089,8 @@ async function boot() {
     if (!finishingOAuth) {
       const prefetchController = new AbortController();
       const restaurantsPromise = fetchRestaurantCollection(null, prefetchController.signal);
-      const wantTotalsPromise = abortableQuery(client.rpc("get_want_to_go_totals"), prefetchController.signal);
+      // Wrap Supabase PostgrestFilterBuilder thenable in a real Promise so it starts immediately and supports .catch().
+      const wantTotalsPromise = Promise.resolve(abortableQuery(client.rpc("get_want_to_go_totals"), prefetchController.signal));
       restaurantsPromise.catch(() => {});
       wantTotalsPromise.catch(() => {});
       bootPrefetch = { controller: prefetchController, restaurantsPromise, wantTotalsPromise };
