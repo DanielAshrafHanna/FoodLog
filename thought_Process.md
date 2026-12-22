@@ -31,6 +31,7 @@ FoodLog is Dany and friends' food journal. Anyone can browse; approved people ed
 - **DATA-02 Descriptions and opinions stay separate.** Authored reviews need a rating. Editing one kind of content preserves the others and other people's reviews. Drafts belong to one account and one parent.
 - **DATA-03 Deletion is recoverable.** Trash keeps originals, relationships and files. Own-review Undo lasts ten seconds and pauses while focused. Offline deletion of cloud reviews is blocked. Unknown storage files are not garbage.
 - **DATA-04 Retry without loss or duplicates.** Operations use stable IDs and receipts. Public cache, Saved, pending changes and drafts are separate per editor. Never confirm a save before it persists, and keep failed forms open.
+- **DATA-07 Production data stays on known addresses.** The app blocks the production database unless the page origin exactly matches `PRODUCTION_DATA_ORIGINS` in `app.js`. It holds the live site and, until Design 4.0 is released, its [preview](https://design4-0-food-first-foodlog.danielhanna0001.workers.dev). Never use a wildcard. Edits on the preview are real.
 - **DATA-05 Imports are deliberate.** Preview, duplicate review, explicit destination, safe merge.
 - **DATA-06 Never guess identities.** Likes belong to accounts; typed names stay Earlier likes. Preserve historical visit names exactly. Saved is private.
 

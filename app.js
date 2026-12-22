@@ -138,6 +138,12 @@ const PLAYLIST_STORAGE_KEY = "foodlog-playlists-v1";
 const CLOUD_PLAYLIST_CACHE_KEY = "foodlog-cloud-playlists-v1";
 const PHOTO_BUCKET = "plate-photos";
 const PRODUCTION_URL = "https://food.danyhanna.uk";
+// Exact origins allowed to use the production database. The second is Dany's
+// side-by-side Design 4.0 preview (approved 2026-12-22); remove it after release.
+const PRODUCTION_DATA_ORIGINS = [
+  PRODUCTION_URL,
+  "https://design4-0-food-first-foodlog.danielhanna0001.workers.dev"
+];
 const PRODUCTION_PROJECT_REF = "lmkkmzpwsdhlpjugrwjr";
 const SUPERUSER_EMAIL = FOODLOG_OWNER_EMAIL;
 const FILTER_PREFS_KEY = "plate-log-filters-v1";
@@ -335,7 +341,7 @@ const seedData = [
 
 const config = window.PLATE_LOG_CONFIG ?? {};
 const pointsAtProduction = String(config.supabaseUrl ?? "").includes(PRODUCTION_PROJECT_REF);
-const productionConfigBlocked = pointsAtProduction && window.location.origin !== PRODUCTION_URL;
+const productionConfigBlocked = pointsAtProduction && !PRODUCTION_DATA_ORIGINS.includes(window.location.origin);
 const canUseSupabase = Boolean(
   config.supabaseUrl &&
   config.supabasePublishableKey &&
