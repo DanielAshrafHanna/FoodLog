@@ -26,7 +26,8 @@ The goal is to keep it free, fast, mobile-friendly, and easy to maintain without
 | File | Purpose |
 |------|---------|
 | `index.html` | Page shell, forms, modals, filters, lightbox, PWA hooks |
-| `styles.css` | Layout, dark/light theme, mobile order, galleries |
+| `styles.css` | Design 1-3 styles, shipped inside `@layer legacy` |
+| `design4.css` | Current design; appended unlayered by `build.mjs`, so it wins over `styles.css` |
 | `app.js` | State, rendering, filters, Supabase CRUD, auth, sync |
 | `lib/photo-delivery.js` | Small photo copies, compression, bounded upload pool |
 | `lib/navigation.js` | In-app history snapshots and view transitions |

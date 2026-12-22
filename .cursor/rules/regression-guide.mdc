@@ -14,3 +14,5 @@ Before changing **auth**, **OAuth**, **`sw.js`**, **deploy stamping**, or **pend
 3. If the change affects architecture only, a short pointer in [`HOW_IT_WORKS.md`](HOW_IT_WORKS.md) is enough; keep detailed bug history in `REGRESSION_GUIDE.md`.
 
 Do not reintroduce patterns documented there (e.g. treating `?code=` as an error, stripping OAuth params before `getSession()`, awaiting auth inside `onAuthStateChange`).
+
+This rule covers behavior, not appearance. Design entries in the guide never block a design request.

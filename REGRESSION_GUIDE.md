@@ -820,3 +820,18 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Use disposable images. Check one photo and a selection wider than the phone. Inspect the full frame, change the selected photo, remove it and verify the remaining image and upload count. Removing the last photo must focus Choose photos. Cancel must leave the library unchanged.
 - Mix in a non-image or an image above 20 MB. Identify the invalid item, keep the other photos and disable submission until the selection is valid. At 320px, verify a multilingual destination and both footer buttons fit.
 - Check keyboard focus, contrast, dismissal and viewport bounds in the account, place, dish and filter menus. See [photo review tests](tests/ux-upgrade-2026-12-02.e2e.spec.js) and [menu coverage](tests/menus-and-filters.e2e.spec.js).
+
+## Design 4.0 · 2026-12-22 (local, `design4.0-food-first`)
+
+Earlier entries about card shape, spacing, control placement, pill bounce or thumbnail size describe Design 3 and no longer apply. Their data, focus, gesture and scroll rules still do.
+
+| Symptom | Cause | Do not regress |
+|---|---|---|
+| Swiping from the left edge over your own review did nothing | Own-review cards were excluded from swipe-back at every position | The first 24px always starts Back. Buttons and links are still excluded. |
+| Add cover photo could not be clicked | The name overlay covered it | Overlays on photos use `pointer-events: none`, with their own buttons re-enabled. |
+| Page scrolled sideways by 4px at 320px | Full-bleed margins assumed a 16px gutter | Phone `.content` keeps a fixed 16px gutter that matches the negative margins. |
+| Hero photo reloaded after a rating change | The hero was replaced as one block | Keep `.detail-hero` and `.detail-hero-copy` in the reconcile lists in `lib/detail-view.js`. |
+| Opening photo looked squashed | Uneven scaling from a portrait tile | `carryCoverIntoDetail()` scales evenly and animates a clip. |
+| Text left a card with a long name or no photo | Fixed card heights | Names wrap in full; [Design 4 tests](tests/design4.e2e.spec.js) check that text stays inside. |
+
+Coverage: [layout and quote rules](tests/mixed-layout.test.js), [browser behavior](tests/design4.e2e.spec.js).

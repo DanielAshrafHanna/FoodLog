@@ -1,6 +1,6 @@
 ---
-name: FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal
-description: A calm, editorial shared dining journal with stable motion, inset sheets, and direct navigation.
+name: FoodLog Design 4.0 — Food First
+description: A photo-led dining journal where food leads, friends' words follow, and controls stay quiet.
 colors:
   canvas: "#f8f7f4"
   surface: "#ffffff"
@@ -125,47 +125,55 @@ components:
     padding: "14px"
 ---
 
-# Design System: FoodLog — White, Teal & Taupe
+# FoodLog Design 4.0: food first
 
-<!-- impeccable:design-map -->
-Name: FoodLog — Light Porcelain & Teal / Dark Warm Graphite & Lagoon Teal
-Colors: primary: dark-teal #103f47; secondary: dusty-taupe #a78c76; tertiary: danger #a13e34; neutral: canvas #f8f7f4; primary: turquoise-surf #1ea1c2; primary: dark-accent #7cc4d2 (+15 more in the sidecar)
-Fonts: Schibsted Grotesk (display, headline, title); Atkinson Hyperlegible Next (body, label)
-Spacing: xsmall 4px, small 8px, medium 12px, large 16px, xlarge 24px, xxlarge 32px, display 48px
-Radius: small 8px, compact 10px, control 12px, sheet-control 14px, group 16px, surface 18px, sheet 28px, pill 999px
-North Star: "White, Teal & Taupe"
-Rules:
-- The Menu Voice Rule. Labels state what people can do.
-- The Pass Surface Rule. Card elevation replaces enclosing borders.
-Don't:
-- Don't imitate aged paper, handwritten notebooks, receipt printers, or novelty restaurant decor.
-- Don't use a generic metric-dashboard hero or equal card grid.
-- Don't hide editing, Saved, reviews, or playlist membership behind long press.
-- Don't animate frequent navigation or keyboard-driven actions.
-- Don't permanently remove shared content or associated media from the interface.
-Do:
-- Do show real restaurant and dish photography as the primary visual material.
-- Do keep every existing workflow findable within the redesigned shell.
-- Do reserve turquoise for action/focus and taupe for warmth; retain white reading surfaces and explicit semantic error colors.
-- Do provide complete loading, empty, error, disabled, and permission states.
-- Do keep gesture shortcuts optional and pair them with visible controls.
-Map: docs/UI_UX_AUDIT_2026-10-03.md
-Map: assets/fonts/schibsted-grotesk-latin-variable.woff2
-Map: thought_Process.md
-Map: docs/gallery-reviews-2026-11-01/IMPLEMENTATION.md
-Map: docs/gallery-dismiss-2026-11-01/IMPLEMENTATION.md
-Map: docs/restaurant-header-2026-10-31/IMPLEMENTATION.md
-Map: docs/compact-restaurant-2026-11-01/IMPLEMENTATION.md
-Map: docs/place-tabs-2026-11-01/IMPLEMENTATION.md
-Full: .impeccable/design-full.md (read a section when you need its detail)
+**Intent.** For friends deciding where to eat, FoodLog should feel appetising, calm and certain, so the first thing they notice is the food.
 
+This file describes the current look. It is a default, not a limit: a design request may replace any of it. Only the quality floor and the guarantees in [project memory](thought_Process.md) are fixed.
 
-## Browse and detail polish · 2026-12-12
+## Principles
 
-Keep the supplied Dany’s Palate artwork. Use warm porcelain and graphite surfaces, deep teal actions in light mode and ivory actions in dark mode. Amber highlights ratings, recommendations and search matches. Use 18–20px restaurant headings and quiet metadata. A decorative line drawing of a cloche, bowl or cup fills an empty photo slot. The mobile header fits the wordmark, search and account button on one line. Tonal playlist and visit selections give the primary actions more emphasis. The list-plus icon creates a playlist. A plain plus adds a place.
+1. **Food leads.** The photo is the card. Text sits on it.
+2. **Friends' words come second.** Quote a real note wherever there is room.
+3. **Controls stay quiet.** One row of choices. Fill is for the main action only.
+4. **Vary the rhythm.** One lead, then pairs, then a wide break. Avoid grids of identical cards.
+5. **Show less, larger.** Remove a label, border or badge before shrinking it.
 
-On restaurant pages, reserve a 66px action area plus the bottom safe inset when a contribution action is available. Keep that area outside the scrollable content. Use the full rating once above small review sets and show written counts below. The price range stays together where space permits. Multiple playlists expand from their count.
+## Layout
 
-At 375–980px use two rows below search. Pair section tabs with visit status and the playlist rail with count and sort. At smaller widths keep three rows and full touch targets. Scrolling up a long phone feed reveals controls without displacing cards. Preserve the original image and return position during the cover transition. Respect reduced motion.
+| Surface | Current design |
+|---|---|
+| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. No photo: 104px text row. |
+| Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead. |
+| Desktop Split | List rows beside the place. |
+| Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
+| Dishes | Same rhythm as the feed, 10px gaps, 16px corners. |
+| Map | Fills the window, muted tiles, teal pins. |
 
-Keep short queries in the search field with one clear action. Long queries retain a separate chip for readability. Show up to four recent queries that opened places, only in memory for this page and account.
+## Text on photos
+
+Use `--d4-scrim` behind overlaid text, white names, `--d4-on-photo-quiet` for facts and `--d4-score` for scores. Anchor text to the bottom. Test with a pale photo: the scrim has to carry contrast by itself.
+
+## Type and color
+
+Schibsted Grotesk for names, titles, scores, prices and quotes. Atkinson Hyperlegible Next for everything read or typed; its slashed zero looks like code in prices, so prices use Schibsted. Names are 22px on cards, up to 36px on the phone lead and 48px on the desktop lead.
+
+Warm porcelain or graphite surfaces, deep teal or ivory actions, amber only for ratings and matches. Keep the supplied Dany's Palate artwork. The light wordmark has a white background, so the light header stays solid white.
+
+## Motion
+
+One memorable moment: the tapped photo grows into the place page. Selectors glide without bounce. Likes, bookmarks and stars may spring. Keyboard use and reduced motion skip travel.
+
+## Quality floor
+
+- 4.5:1 text contrast, 3:1 for large text and meaningful graphics.
+- 44px touch targets, visible focus, real labels, keyboard paths.
+- No sideways page scroll from 320px. Long names wrap; they are never cut.
+- Loading, empty, error, disabled and permission states in both themes.
+- Gestures always have a visible alternative.
+
+## Working in the CSS
+
+Write new styles in `design4.css`. The build wraps `styles.css` in `@layer legacy`, so a plain selector in `design4.css` always wins, including over legacy hover and active states. Restate those states when you replace a component. Avoid `!important`: important rules inside a layer beat important rules outside it.
+
+Older detail: [Design 3 rules](docs/history/DESIGN-through-2026-12-22.md) and `.impeccable/design-full.md`. Both are history.
