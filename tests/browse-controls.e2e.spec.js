@@ -143,7 +143,7 @@ test('pending order and filter recovery are keyboard reachable without moving re
   expect((await page.locator('#restaurantList').boundingBox()).y).toBe(before.y);
   await update.focus();
   const remove = page.getByRole('button', { name: 'Remove cuisine filter Egyptian', exact: true });
-  for (const [action, parent] of [[update, '.playlist-bar'], [recovery, '.browse-results'], [remove, '.browse-results']]) {
+  for (const [action, parent] of [[update, '#browseRail'], [recovery, '.browse-results'], [remove, '.browse-results']]) {
     await expect(action).toBeFocused();
     expect((await action.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect.poll(async () => {

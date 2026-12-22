@@ -47,9 +47,9 @@ test('the initial shell reserves playlist and count geometry while scripts load'
  await page.route('**/app.js*',async route=>{await gate;await route.continue();});
  try{
   await page.goto('/',{waitUntil:'commit'});
-  await expect(page.locator('#playlistSwitcher .playlist-chip')).toBeVisible();
+  await expect(page.locator('#visitFilter .visit-chip').first()).toBeVisible();
   await expect(page.locator('#playlistSwitcher .playlist-chip')).toBeDisabled();
-  expect((await page.locator('#playlistSwitcher').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await page.locator('#visitFilter').boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('#visitFilter .visit-chip-count')).toHaveCount(3);
   await expect(page.locator('#wantToGoFilterButton')).toBeDisabled();
   await expect(page.locator('#restaurantList [data-loading]')).toHaveCount(4);
@@ -92,7 +92,7 @@ test('genuine guest access and an empty collection remain available after startu
  await startup(page,{guest:true,empty:true});await expect(page.locator('#guestAccess')).toBeHidden();await expect(page.locator('.hero-panel')).toBeHidden();
  await page.evaluate(()=>window.__releaseSession());await expect(page.locator('#guestAccessTitle')).toHaveText('Browsing as a guest');
  await expect(page.locator('.hero-panel')).toBeHidden();await expect.poll(()=>page.evaluate(()=>window.__readingData)).toBe(true);
- await page.evaluate(()=>window.__releaseData());await expect(page.locator('.hero-panel')).toBeVisible();await expect(page.locator('#guestGoogleSignInButton')).toBeVisible();
+ await page.evaluate(()=>window.__releaseData());await expect(page.locator('.hero-panel')).toBeVisible();await expect(page.locator('#guestEmailSignInButton')).toBeVisible();
 });
 
 for (const missingColumns of [[], ['thumb_path', 'verdict', 'journal_section', 'additional_locations']]) {

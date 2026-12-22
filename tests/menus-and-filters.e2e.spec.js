@@ -213,7 +213,7 @@ test('place menus open beside their trigger at every width and keep their action
   await expect(page.locator('.restaurant-row')).toHaveCount(1);
   const row = page.locator('.restaurant-row').first();
   const rowBox = await row.boundingBox();
-  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + 120);
+  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + rowBox.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();

@@ -281,7 +281,7 @@ test('phone swipes page through restaurant tabs and reserve the left edge for Ba
     await expect(page.locator('#dishReviewsSheet')).toBeHidden();
 
     await detail.locator('#detail-tab-reviews').tap();
-    const y = (await nav.boundingBox()).y + (await nav.boundingBox()).height + 28;
+    const y = (await nav.boundingBox()).y + (await nav.boundingBox()).height + 72;
     await swipe({ x: 12, y }, 170);
     await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
   } finally {
@@ -366,17 +366,20 @@ for (const theme of ['light', 'dark']) {
     await page.locator('.restaurant-row[data-id="yiwan"]').click();
     const detail = page.locator('#detailPanel');
     await expect(detail.locator('.detail-name-row h2')).toHaveText('YIWAN');
-    await expect(detail.locator('.visit-pill--visited')).toContainText('Visited');
+    await expect(detail.locator('.detail-quote')).toBeVisible();
     await expect(detail.locator('.rating-summary-pill')).toContainText('4.7');
     await expect(detail.locator('.detail-meta-line')).toContainText('Chinese');
     await expect(detail.locator('.detail-people-facepile')).toContainText('Visited by Daniel Hanna & Jano');
     await expect(detail.locator('.detail-good-to-know')).toContainText('Credit cards accepted');
-    const heroOverlap = await detail.evaluate(el => {
+    // The name sits on the photo, and the facts start where the photo ends.
+    const heroLayout = await detail.evaluate(el => {
       const img = el.querySelector('.detail-hero > img').getBoundingClientRect();
+      const name = el.querySelector('.detail-name-row h2').getBoundingClientRect();
       const sheet = el.querySelector('.detail-sheet').getBoundingClientRect();
-      return img.bottom - sheet.top;
+      return { nameInside: name.top >= img.top && name.bottom <= img.bottom, gap: Math.abs(sheet.top - img.bottom) };
     });
-    expect(heroOverlap).toBeGreaterThanOrEqual(16);
+    expect(heroLayout.nameInside).toBe(true);
+    expect(heroLayout.gap).toBeLessThanOrEqual(1);
     await expect(detail.locator('.detail-primary-cta')).toHaveCount(0);
     await expect(detail.getByRole('link', { name: 'Open in Maps', exact: true })).toHaveClass(/detail-maps-btn--full/);
     await expect(page.locator('#detailFab')).toContainText('Add dish');
@@ -402,12 +405,13 @@ for (const theme of ['light', 'dark']) {
       await expect(detail).not.toHaveClass(/is-detail-scrolled/);
     }
 
-    // Left-aligned larger dish thumbnail
+    // The dish photo fills its card, with the name laid over it
     const firstDishCard = detail.locator('.dish-card[data-dish-id="d1"]');
     const dishThumb = await firstDishCard.locator('.dish-thumb-wrap').boundingBox();
     const dishContent = await firstDishCard.locator('.dish-compact-content').boundingBox();
-    expect(dishThumb.x + dishThumb.width).toBeLessThanOrEqual(dishContent.x + 1);
-    expect(dishThumb.width).toBeGreaterThanOrEqual(96);
+    expect(dishThumb.width).toBeGreaterThanOrEqual(280);
+    expect(dishContent.y).toBeGreaterThan(dishThumb.y);
+    expect(dishContent.y + dishContent.height).toBeLessThanOrEqual(dishThumb.y + dishThumb.height + 1);
 
     const dishThumbTarget = firstDishCard.locator('.dish-thumb-wrap');
     if (mobile) await dishThumbTarget.tap();

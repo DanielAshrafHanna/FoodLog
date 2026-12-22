@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { featuredReview, mixedLayout } from "../lib/render-list.js";
+
+const plan = (pattern, options) => [...mixedLayout([...pattern].map((kind, id) => ({ id, photo: kind === "p" })), { hasPhoto: item => item.photo, ...options }).values()];
+
+describe("mixed photo layout", () => {
+  it("leads once, then alternates pairs with a wide break", () => {
+    expect(plan("pppppppp")).toEqual(["lead", "tile", "tile", "tile", "tile", "wide", "tile", "tile"]);
+  });
+
+  it("never leaves a hole beside a tile", () => {
+    expect(plan("pp")).toEqual(["lead", "wide"]);
+    expect(plan("pp-ppp")).toEqual(["lead", "wide", "row", "tile", "tile", "wide"]);
+    for (const pattern of ["ppp-p", "-p-p-pp", "pppp-pppp-p", "---", ""]) {
+      let open = 0;
+      for (const layout of plan(pattern)) {
+        if (layout === "tile") open = (open + 1) % 2;
+        else expect(open).toBe(0);
+      }
+      expect(open).toBe(0);
+    }
+  });
+
+  it("keeps search results uniform", () => {
+    expect(plan("pp-p", { uniform: true })).toEqual(["wide", "wide", "row", "wide"]);
+  });
+});
+
+describe("featured review", () => {
+  it("prefers the newest readable note over newer very long or tiny ones", () => {
+    const quote = featuredReview([
+      { notes: "Ok", updatedAt: 9 },
+      { notes: "x".repeat(200), updatedAt: 8 },
+      { notes: "  Calm room,\n kind staff. ", updatedAt: 7 },
+      { notes: "An older readable note.", updatedAt: 1 }
+    ]);
+    expect(quote.text).toBe("Calm room, kind staff.");
+  });
+
+  it("falls back to any note and ignores score-only reviews", () => {
+    expect(featuredReview([{ notes: "Ok", updatedAt: 1 }, { notes: "", updatedAt: 2 }]).text).toBe("Ok");
+    expect(featuredReview([{ notes: "" }])).toBeNull();
+  });
+});
+
+describe("design4.css", () => {
+  it("ships unlayered over the legacy layer and needs no !important", () => {
+    const css = readFileSync(new URL("../design4.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const build = readFileSync(new URL("../build.mjs", import.meta.url), "utf8");
+    expect(css).not.toMatch(/!important/);
+    expect(css).not.toMatch(/(html|body)[^{},]*:has\(/);
+    expect(build).toContain("@layer legacy {");
+  });
+});

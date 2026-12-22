@@ -118,7 +118,7 @@ test('empty playlists can be renamed, trashed and restored without losing other 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plate-log-data-v1')))).toEqual(fixture);
 });
 
-test('creation fits 320px, has accessible light/dark states, and the plus stays outside the scrolling rail', async ({ page }) => {
+test('creation fits 320px, has accessible light/dark states, and the plus stays in view while the rail scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   // Enter the list explicitly; a desktop detail URL correctly opens phone detail.
   await page.goto('/');
@@ -132,9 +132,10 @@ test('creation fits 320px, has accessible light/dark states, and the plus stays 
     const box = await opener.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
-    const scroll = await page.locator('.playlist-bar-scroll').boundingBox();
-    // The compact toolbar keeps creation beside, rather than above, the rail.
-    expect(scroll.x + scroll.width).toBeLessThanOrEqual(box.x);
+    await page.locator('#browseRail').evaluate(rail => { rail.scrollLeft = rail.scrollWidth; });
+    const scrolled = await opener.boundingBox();
+    expect(scrolled.x).toBeGreaterThanOrEqual(0); expect(scrolled.x + scrolled.width).toBeLessThanOrEqual(320);
+    await page.locator('#browseRail').evaluate(rail => { rail.scrollLeft = 0; });
     await opener.click();
     await page.evaluate(async () => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
     const modalBox = await dialog(page).boundingBox();

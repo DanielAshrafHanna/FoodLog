@@ -34,17 +34,23 @@ test.beforeEach(async({page})=>{
  await page.goto('/');
  await expect(page.locator('#guestAccess')).toBeVisible();
 });
+// Phones show one Sign in button; both methods live in the dialog it opens.
+async function googleButton(page,info){
+ if(!info.project.name.includes('mobile'))return page.locator('#guestGoogleSignInButton');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ return page.locator('#googleSignInButton');
+}
 async function emailForm(page,signup=false){
- await page.getByRole('button',{name:'Use email',exact:true}).click();
+ await page.locator('#guestEmailSignInButton').click();
  const modal=page.locator('#authModal');
  if(signup)await modal.locator('#authSignUpMode').click();
  await modal.getByLabel('Email',{exact:true}).fill(' New@example.com ');
  await modal.getByLabel('Password',{exact:true}).fill('long-fixture-password');
  return modal;
 }
-test('Google is directly visible outside Settings and uses the existing OAuth callback',async({page})=>{
+test('Google is one step away on phones, visible on desktop, and uses the existing OAuth callback',async({page},info)=>{
  await expect(page.locator('#settingsModal')).toBeHidden();
- await page.locator('#guestGoogleSignInButton').click();
+ await googleButton(page,info).then(button=>button.click());
  const calls=await page.evaluate(()=>window.__authCalls);
  expect(calls).toHaveLength(1);expect(calls[0].method).toBe('signInWithOAuth');
  expect(calls[0].args.provider).toBe('google');
@@ -107,9 +113,9 @@ test('errors stay beside the form, preserve retry input, and resend unconfirmed 
  await expect(modal).toBeHidden();
  await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');
 });
-test('failed Google opens a clear retry dialog and email signup works at 320px in both themes',async({page})=>{
+test('failed Google opens a clear retry dialog and email signup works at 320px in both themes',async({page},info)=>{
  await page.evaluate(()=>{window.__authError={message:'Google temporarily unavailable'};});
- await page.locator('#guestGoogleSignInButton').click();
+ await googleButton(page,info).then(button=>button.click());
  const modal=page.locator('#authModal');
  await expect(modal).toBeVisible();
  await expect(modal.getByRole('alert')).toContainText('Google temporarily unavailable');
@@ -123,8 +129,10 @@ test('failed Google opens a clear retry dialog and email signup works at 320px i
   expect(violations).toEqual([]);
   const bounds=await modal.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
  }
+ const mobile=info.project.name.includes('mobile');
+ if(!mobile)await page.setViewportSize({width:1280,height:720});
  await modal.getByRole('button',{name:'Close sign in',exact:true}).click();
- await expect(page.locator('#guestGoogleSignInButton')).toBeFocused();
+ await expect(page.locator(mobile?'#guestEmailSignInButton':'#guestGoogleSignInButton')).toBeFocused();
 });
 
 test('mobile restaurant details keep Google sign-in visible and callbacks show a useful error',async({page},testInfo)=>{
@@ -199,7 +207,7 @@ test('offline work stays with its owner across partial refresh, sign-out and fai
   await expect(page.locator('.restaurant-row').filter({hasText:'Unsynced Cafe'})).toHaveCount(1);
 });
 
-test('native Google Identity Services signs in via signInWithIdToken without OAuth redirect and privacy.html loads cleanly', async ({ page }) => {
+test('native Google Identity Services signs in via signInWithIdToken without OAuth redirect and privacy.html loads cleanly', async ({ page }, info) => {
   await page.route('**/config.js*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
@@ -233,9 +241,11 @@ test('native Google Identity Services signs in via signInWithIdToken without OAu
   );
 
   await page.goto('/');
-  const gsiBtn = page.locator('#guestGoogleSignInSlot .mock-gsi-btn');
+  const mobile = info.project.name.includes('mobile');
+  if (mobile) await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const gsiBtn = page.locator(`${mobile ? '#googleSignInSlot' : '#guestGoogleSignInSlot'} .mock-gsi-btn`);
   await expect(gsiBtn).toBeVisible();
-  await expect(page.locator('#guestGoogleSignInButton')).toBeHidden();
+  await expect(page.locator(mobile ? '#googleSignInButton' : '#guestGoogleSignInButton')).toBeHidden();
 
   await gsiBtn.click();
   await expect(page.locator('#guestAccessTitle')).toHaveText('Waiting for approval');

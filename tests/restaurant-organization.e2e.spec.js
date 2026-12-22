@@ -13,7 +13,7 @@ for(const theme of ['light','dark'])test(`${theme} restaurant identity and dish 
  await expect(detail.locator('.detail-header-actions').getByRole('button',{name:'More',exact:true})).toBeVisible();
  await expect(page.getByRole('button', {name:'Add dish',exact:true})).toBeVisible();
  await expect(detail.locator('.map-action')).toHaveCount(0);
- await expect(detail.locator('.detail-meta-row')).toContainText('New Cairo');await expect(detail.locator('.detail-meta-row')).toContainText('450–1,200 EGP');
+ await expect(detail.locator('.detail-meta-line')).toContainText('New Cairo');await expect(detail.locator('.detail-meta-line')).toContainText('450–1,200 EGP');
  await detail.locator('.detail-bookmark-action').click();await expect(detail.locator('.detail-bookmark-action')).toHaveAttribute('aria-pressed','true');
  await expect(card.getByRole('button',{name:'Edit dish details',exact:true})).toHaveCount(0);
  await card.locator('[data-action="open-dish-reviews"]').click();

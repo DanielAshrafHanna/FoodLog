@@ -134,6 +134,8 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     await expect(orderTab).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/section=order-in/);
 
+    // The visit filter drags as a pill on desktop; on phones it is part of a scrolling rail.
+    await page.setViewportSize({ width: 1100, height: 844 });
     // Start dragging #visitFilter from All -> Ordered and inspect mid-drag clipped overlay before release.
     const visitEl = page.locator("#visitFilter");
     const allBtn = visitEl.locator('[data-visit="all"]');
@@ -213,6 +215,10 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     expect(edgePullCheck.leftPullX).toBeLessThan(0);
     await expect(orderedBtn).toHaveAttribute("aria-pressed", "true");
 
+    await page.setViewportSize({ width: 390, height: 844 });
+    const backToFeed = page.getByRole("button", { name: "Back to places", exact: true });
+    if (await backToFeed.isVisible()) await backToFeed.click();
+    await expect(page.locator("#mobileDockFeedButton")).toBeVisible();
     // Drag #mobileDockNav Feed -> Saved and cancel mid-drag: zero commits
     const feedBox = await page.locator("#mobileDockFeedButton").boundingBox();
     const savedBox = await page.locator("#mobileDockSavedButton").boundingBox();
@@ -261,7 +267,7 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
     await expect(page.locator("#mobileDockFeedButton")).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("320px narrow phone keeps visit filter, count, and sort on one row with zero overflow", async ({ page }) => {
+  test("320px narrow phone keeps Sort beside the titles and the rail inside the page", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await seedApp(page);
     await page.locator('#journalSectionSwitch [data-section="order_in"]').click();
@@ -271,17 +277,16 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
       const overflow = document.documentElement.scrollWidth - window.innerWidth;
       const filterRect = document.querySelector("#visitFilter").getBoundingClientRect();
       const sortRect = document.querySelector("#mobileSortButton").getBoundingClientRect();
-      const thumbRect = document.querySelector("#visitFilter .seg-pill-thumb").getBoundingClientRect();
-      const activeRect = document.querySelector("#visitFilter .visit-chip.active").getBoundingClientRect();
+      const titleRect = document.querySelector("#journalSectionSwitch").getBoundingClientRect();
       return {
         overflow,
-        sameRow: Math.abs(filterRect.top - sortRect.top) < 10,
-        thumbAligned: Math.abs(thumbRect.left - activeRect.left) < 2 && Math.abs(thumbRect.width - activeRect.width) < 2
+        sortBesideTitles: sortRect.left >= titleRect.right && Math.abs(sortRect.top - titleRect.top) < 10,
+        railBelow: filterRect.top >= titleRect.bottom - 1
       };
     });
     expect(layout.overflow).toBeLessThanOrEqual(0);
-    expect(layout.sameRow).toBe(true);
-    expect(layout.thumbAligned).toBe(true);
+    expect(layout.sortBesideTitles).toBe(true);
+    expect(layout.railBelow).toBe(true);
   });
 
   test("desktop 1280px: primary nav, account theme selector, and capture form radios glide and commit once", async ({ page }) => {

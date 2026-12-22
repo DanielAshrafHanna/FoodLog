@@ -278,7 +278,6 @@ test.describe("Order in section — desktop & mobile UX", () => {
     await page.locator("#restaurantRatingIncrease").click();
     await page.locator("#restaurantRatingNotesInput").fill("Box arrived spotless.");
     await page.locator('#restaurantRatingForm button[type="submit"]').click();
-    await expect(page.locator("#detailPanel .visit-pill")).toContainText("Ordered");
     await expect(page.locator("#detailPanel .detail-people-text")).toContainText("Ordered by");
   });
 

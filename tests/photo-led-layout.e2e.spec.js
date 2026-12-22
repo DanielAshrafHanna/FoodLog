@@ -129,7 +129,7 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  const geometry=await row.evaluate(el=>{const r=el.getBoundingClientRect(),m=el.querySelector('.restaurant-ticket-media').getBoundingClientRect(),body=el.querySelector('.restaurant-main').getBoundingClientRect();return{row:r.toJSON(),media:m.toJSON(),body:body.toJSON(),fit:getComputedStyle(el.querySelector('img')).objectFit};});
  expect(geometry.fit).toBe('cover');
  await expect(row.locator('img')).toHaveAttribute('srcset',`${thumb} 480w, ${photo} 1200w`);
- if(mobile){expect(geometry.media.width).toBeGreaterThan(geometry.row.width*.95);expect(geometry.body.top).toBeGreaterThanOrEqual(geometry.media.bottom-1);}else{expect(geometry.media.width).toBeGreaterThanOrEqual(160);expect(geometry.body.left).toBeGreaterThanOrEqual(geometry.media.right-1);}
+ if(mobile){expect(geometry.media.width).toBeGreaterThan(geometry.row.width*.95);expect(geometry.media.height).toBeCloseTo(geometry.row.height,0);expect(geometry.body.bottom).toBeLessThanOrEqual(geometry.media.bottom+1);}else{expect(geometry.media.width).toBeGreaterThanOrEqual(160);expect(geometry.body.left).toBeGreaterThanOrEqual(geometry.media.right-1);}
  await capture('browse');await row.click();
  const detail=page.locator('#detailPanel'),card=detail.locator('[data-dish-id=photo-dish]').first();
  const hero=detail.locator('.detail-hero'),heroBox=await hero.boundingBox();
@@ -140,11 +140,11 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  expect(await hero.locator('img').evaluate(el=>getComputedStyle(el).objectFit)).toBe('cover');
  await detail.locator('.detail-section-nav [data-section=dishes]').click();
  const thumbImg=card.locator('.dish-thumb');
- await expect(thumbImg).toHaveAttribute('sizes','112px');
+ await expect(thumbImg).toHaveAttribute('sizes','(max-width: 980px) 100vw, 760px');
  const thumbBox=await thumbImg.boundingBox();
  const contentBox=await card.locator('.dish-compact-content').boundingBox();
- expect(thumbBox.width).toBeGreaterThanOrEqual(96);expect(thumbBox.height).toBeCloseTo(thumbBox.width,1);
- expect(thumbBox.x+thumbBox.width).toBeLessThanOrEqual(contentBox.x+1);
+ expect(thumbBox.width).toBeGreaterThanOrEqual(280);expect(thumbBox.height).toBeGreaterThanOrEqual(200);
+ expect(contentBox.y).toBeGreaterThan(thumbBox.y);expect(contentBox.y+contentBox.height).toBeLessThanOrEqual(thumbBox.y+thumbBox.height+1);
  await expect(card.getByRole('button',{name:'More actions for Garden salad bowl',exact:true})).toBeVisible();
  await capture('dishes');
  // Open the rich Dish Detail sheet to verify full photo carousel, review, and contribution actions
@@ -168,7 +168,7 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
 });
 test('narrow, intermediate and wide lists retain full text and consistent media regions',async({page},info)=>{
  if(info.project.name!=='desktop-chromium')test.skip();await boot(page,'light');
- for(const width of [320,390,515,1024,1440]){await page.setViewportSize({width,height:900});const fit=await page.locator('.restaurant-row[data-id]').evaluateAll(rows=>rows.map(el=>{const name=el.querySelector('h3');return{overflow:el.scrollWidth>el.clientWidth+1,clipped:name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1};}));expect(fit.every(x=>!x.overflow&&!x.clipped)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);const media=await page.locator('.restaurant-row[data-id=photo-none] .restaurant-ticket-media').boundingBox();const photoMedia=await page.locator('.restaurant-row[data-id=photo-table] .restaurant-ticket-media').boundingBox();expect(media.width).toBeCloseTo(photoMedia.width,0);if(width<=980)expect(media.height).toBeCloseTo(photoMedia.height,0);else expect(media.height).toBeGreaterThanOrEqual(114);}
+ for(const width of [320,390,515,1024,1440]){await page.setViewportSize({width,height:900});const fit=await page.locator('.restaurant-row[data-id]').evaluateAll(rows=>rows.map(el=>{const name=el.querySelector('h3');return{overflow:el.scrollWidth>el.clientWidth+1,clipped:name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1};}));expect(fit.every(x=>!x.overflow&&!x.clipped)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);const media=await page.locator('.restaurant-row[data-id=photo-none] .restaurant-ticket-media').boundingBox();const photoMedia=await page.locator('.restaurant-row[data-id=photo-table] .restaurant-ticket-media').boundingBox();if(width<=980){expect(media.width).toBe(72);expect(photoMedia.width).toBeGreaterThanOrEqual(width-2);}else{expect(media.width).toBeCloseTo(photoMedia.width,0);expect(media.height).toBeGreaterThanOrEqual(114);}}
 });
 
 test('restaurant reviews and their action fit the desktop split pane', async ({ page }) => {
@@ -188,7 +188,7 @@ test('restaurant reviews and their action fit the desktop split pane', async ({ 
  }
 });
 
-for(const theme of ['light','dark'])test(`${theme} missing restaurant photos keep the shared composition`,async({page},info)=>{
+for(const theme of ['light','dark'])test(`${theme} missing restaurant photos become quiet rows on phones and keep the split composition`,async({page},info)=>{
  const mobile=info.project.name==='mobile-chromium';
  // Equivalent metadata isolates layout differences caused by the absence of media.
  const missing={...records[0],id:'photo-none',name:'The Quiet Kitchen',photos:[],dishes:[],updatedAt:2};
@@ -196,9 +196,7 @@ for(const theme of ['light','dark'])test(`${theme} missing restaurant photos kee
  const rows=page.locator('.restaurant-row[data-id]');
  const measure=async row=>row.evaluate(el=>{const box=node=>node.getBoundingClientRect().toJSON();return{row:box(el),inner:el.clientHeight,media:box(el.querySelector('.restaurant-ticket-media')),body:box(el.querySelector('.restaurant-main')),padding:getComputedStyle(el).padding,infoPadding:getComputedStyle(el.querySelector('.restaurant-main')).padding};});
  const photoBox=await measure(rows.first()),emptyBox=await measure(rows.last());
- expect(emptyBox.padding).toBe(photoBox.padding);expect(emptyBox.infoPadding).toBe(photoBox.infoPadding);
- expect(emptyBox.media.width).toBeCloseTo(photoBox.media.width,0);
- if(mobile){expect(emptyBox.media.height).toBeCloseTo(photoBox.media.height,0);expect(emptyBox.body.y).toBeGreaterThanOrEqual(emptyBox.media.bottom-1);}else{expect(Math.abs(emptyBox.media.height-emptyBox.inner)).toBeLessThanOrEqual(1.5);expect(emptyBox.body.x).toBeCloseTo(photoBox.body.x,0);}
+ if(mobile){expect(emptyBox.media.width).toBe(72);expect(emptyBox.row.height).toBeLessThan(photoBox.row.height/2);expect(emptyBox.body.x).toBeGreaterThanOrEqual(emptyBox.media.x+emptyBox.media.width);}else{expect(emptyBox.padding).toBe(photoBox.padding);expect(emptyBox.infoPadding).toBe(photoBox.infoPadding);expect(emptyBox.media.width).toBeCloseTo(photoBox.media.width,0);expect(Math.abs(emptyBox.media.height-emptyBox.inner)).toBeLessThanOrEqual(1.5);expect(emptyBox.body.x).toBeCloseTo(photoBox.body.x,0);}
  await expect(rows.last().locator('.restaurant-ticket-placeholder')).toHaveAttribute('aria-hidden','true');
  await expect(rows.last().locator('h3')).toHaveText('The Quiet Kitchen');
  await rows.last().scrollIntoViewIfNeeded();await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));

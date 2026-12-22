@@ -220,7 +220,7 @@ __MODULE_PRELOADS__
           <div class="guest-access-actions">
             <div class="google-signin-slot" id="guestGoogleSignInSlot" hidden></div>
             <button class="google-action" id="guestGoogleSignInButton" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.61 4.61 0 0 1-2 3.03v2.52h3.24c1.89-1.74 2.98-4.3 2.98-7.38Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.39l-3.24-2.52c-.9.6-2.04.96-3.38.96-2.6 0-4.81-1.76-5.6-4.13H3.06v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.92a6 6 0 0 1 0-3.84v-2.6H3.06a10 10 0 0 0 0 9.04l3.34-2.6Z"/><path fill="#EA4335" d="M12 5.95c1.47 0 2.79.51 3.83 1.51l2.88-2.88A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.48l3.34 2.6A5.99 5.99 0 0 1 12 5.95Z"/></svg>Continue with Google</button>
-            <button class="secondary-action" id="guestEmailSignInButton" type="button" aria-haspopup="dialog" aria-controls="authModal">Use email</button>
+            <button class="secondary-action" id="guestEmailSignInButton" type="button" aria-haspopup="dialog" aria-controls="authModal"><span class="guest-email-label">Use email</span><span class="guest-sign-in-label">Sign in</span></button>
             <button class="secondary-action" id="guestRefreshAccessButton" type="button" hidden>Check approval</button>
           </div>
         </section>
@@ -246,6 +246,13 @@ __MODULE_PRELOADS__
               </button>
               <span class="journal-section-indicator" id="journalSectionIndicator" aria-hidden="true"></span>
             </div>
+            <div class="mobile-browse-meta" id="mobileBrowseMeta">
+              <span class="mobile-browse-count" id="mobileBrowseCount" aria-live="polite" aria-atomic="true"></span>
+              <button class="mobile-sort-trigger" id="mobileSortButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu" aria-label="Sort: Recent">
+                <span id="mobileSortLabel">Recent</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+              </button>
+            </div>
           </div>
           <div class="browse-heading">
             <span class="list-count" id="playlistFilterHint" aria-live="polite" aria-atomic="true">Loading places…</span>
@@ -267,18 +274,12 @@ __MODULE_PRELOADS__
               <span>Filters</span>
             </button>
           </div>
+          <div class="browse-rail" id="browseRail">
           <div class="list-header-chips">
             <div class="visit-filter" id="visitFilter" role="group" aria-label="Visit status">
               <button class="visit-chip active" type="button" data-visit="all" aria-pressed="true"><span class="visit-chip-label">All</span><span class="visit-chip-count">–</span></button>
               <button class="visit-chip" type="button" data-visit="want" aria-pressed="false"><span class="visit-chip-label">Not visited</span><span class="visit-chip-count">–</span></button>
               <button class="visit-chip" type="button" data-visit="been" aria-pressed="false"><span class="visit-chip-label">Visited</span><span class="visit-chip-count">–</span></button>
-            </div>
-            <div class="mobile-browse-meta" id="mobileBrowseMeta">
-              <span class="mobile-browse-count" id="mobileBrowseCount" aria-live="polite" aria-atomic="true"></span>
-              <button class="mobile-sort-trigger" id="mobileSortButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu" aria-label="Sort: Recent">
-                <span id="mobileSortLabel">Recent</span>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
-              </button>
             </div>
           </div>
           <div class="playlist-bar">
@@ -317,6 +318,7 @@ __MODULE_PRELOADS__
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h15M3 11h10M3 16h7M17 13v8m-4-4h8" /></svg>
               <span class="playlist-create-label">Playlist</span>
             </button>
+          </div>
           </div>
           <div class="filter-summary">
             <div class="browse-results">

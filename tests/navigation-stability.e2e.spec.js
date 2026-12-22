@@ -201,7 +201,7 @@ test('map preserves camera across width/content changes but fits deliberate filt
   await page.addInitScript(()=>{
     window.__fits=0; window.__mapZoom=8;
     const map={setView(){return this;},fitBounds(){window.__fits++;window.__mapZoom=8;},invalidateSize(){},removeLayer(){}};
-    window.L={map:()=>map,tileLayer:()=>({addTo(){}}),marker:()=>({addTo(){return this;},on(){return this;},setLatLng(){},bindPopup(){}}),latLngBounds:()=>({pad(){return this;}})};
+    window.L={divIcon:options=>options,map:()=>map,tileLayer:()=>({addTo(){}}),marker:()=>({addTo(){return this;},on(){return this;},setLatLng(){},bindPopup(){}}),latLngBounds:()=>({pad(){return this;}})};
   });
   await boot(page); await page.getByRole('button',{name:'Map',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.__fits)).toBe(1);
@@ -220,7 +220,7 @@ test('playlist centering honors reduced motion and never scrolls the page', asyn
   await page.setViewportSize({width:390,height:844}); await page.emulateMedia({reducedMotion:'reduce'}); await boot(page);
   await page.evaluate(()=>{
     window.__scrolls=[];
-    const strip=document.querySelector('#playlistSwitcher'),scroll=strip.scrollTo.bind(strip);
+    const strip=document.querySelector('#browseRail'),scroll=strip.scrollTo.bind(strip);
     strip.scrollTo=options=>{window.__scrolls.push(options);scroll(options);};
   });
   await page.locator('[data-playlist="Dinner"]').click();
@@ -337,15 +337,14 @@ test('Update order keeps the count and filter chips usable at narrow and desktop
     if (width === 320) {
       const visit = await page.locator('#visitFilter').boundingBox();
       const sort = await page.locator('#mobileSortButton').boundingBox();
-      expect(sort.x).toBeGreaterThanOrEqual(visit.x + visit.width);
-      expect(sort.y).toBeGreaterThanOrEqual(visit.y);
-      expect(sort.y + sort.height).toBeLessThanOrEqual(visit.y + visit.height);
+      expect(sort.x + sort.width).toBeLessThanOrEqual(320);
+      expect(sort.y + sort.height).toBeLessThanOrEqual(visit.y + 1);
       const access = await page.locator('#guestAccess').boundingBox();
       const email = await page.locator('#guestEmailSignInButton').boundingBox();
-      expect(email.x + email.width).toBeLessThan(access.x + access.width);
+      expect(email.x + email.width).toBeLessThanOrEqual(access.x + access.width);
     }
     const layout=await action.evaluate(el=>{
-      const rect=el.getBoundingClientRect();const row=el.closest('.playlist-bar').getBoundingClientRect();
+      const rect=el.getBoundingClientRect();const row=el.closest(innerWidth <= 980 ? '#browseRail' : '.playlist-bar').getBoundingClientRect();
       return {height:rect.height,inside:rect.left>=row.left&&rect.right<=row.right+1,scroll:document.documentElement.scrollWidth,width:innerWidth};
     });
     expect(layout.height).toBeGreaterThanOrEqual(44);expect(layout.inside).toBe(true);expect(layout.scroll).toBeLessThanOrEqual(layout.width);

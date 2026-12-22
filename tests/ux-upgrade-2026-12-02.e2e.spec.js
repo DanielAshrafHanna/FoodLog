@@ -165,12 +165,13 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   await expect(page.locator("#filterButton")).toBeVisible();
   await expect(page.locator("#mobileSortButton")).toBeVisible();
 
-  // Flush-left playlists and count + Sort share row two below section and visit controls
-  const firstPlaylistBox = await page.locator("#playlistSwitcher .playlist-chip").first().boundingBox();
+  // Section titles share a row with Sort; visit status and playlists share one rail below
+  const firstPlaylistBox = await page.locator("#playlistSwitcher .playlist-chip:visible").first().boundingBox();
   const searchBox = await page.locator(".top-search").boundingBox();
   const brand = await page.locator(".brand-wordmark").boundingBox();
   const firstCard = await page.locator(".restaurant-row").first().boundingBox();
-  expect(Math.abs(firstPlaylistBox.x - firstCard.x)).toBeLessThanOrEqual(4);
+  expect(firstCard.x).toBe(0);
+  expect(firstCard.width).toBe(390);
   expect(firstCard.y).toBeLessThan(200);
   expect(brand.x + brand.width).toBeLessThanOrEqual(searchBox.x);
   expect(Math.abs(brand.y + brand.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(3);
@@ -178,9 +179,9 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const sortBox = await page.locator("#mobileSortButton").boundingBox();
   expect(visitBox.width).toBeLessThan(260);
   const section = await page.locator("#journalSectionSwitch").boundingBox();
-  expect(Math.abs(visitBox.y - section.y)).toBeLessThanOrEqual(8);
-  expect(section.x + section.width).toBeLessThanOrEqual(visitBox.x);
-  expect(Math.abs(firstPlaylistBox.y - sortBox.y)).toBeLessThanOrEqual(8);
+  expect(Math.abs(sortBox.y - section.y)).toBeLessThanOrEqual(8);
+  expect(section.x + section.width).toBeLessThanOrEqual(sortBox.x);
+  expect(Math.abs(firstPlaylistBox.y - visitBox.y)).toBeLessThanOrEqual(8);
 
   // Tapping All / Not visited / Visited on phones causes ZERO layout shift, ZERO redundant chips, and ZERO filter badge
   const listYBefore = (await page.locator("#restaurantList").boundingBox()).y;
@@ -199,10 +200,10 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const imgBox = await photoCard.locator(".restaurant-ticket-media > img").boundingBox();
   expect(Math.abs(imgBox.height - mediaBox.height)).toBeLessThanOrEqual(1);
 
-  // Imageless card has dotted texture, clean photo surface (only Bookmark), footer Not visited status, and quick "+ Add photo" button
+  // Imageless place is a compact row with, clean photo surface (only Bookmark), footer Not visited status, and quick "+ Add photo" button
   const imagelessCard = page.locator('.restaurant-row[data-id="place-dainties"]');
-  const bgImage = await imagelessCard.locator(".restaurant-ticket-media--empty").evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(bgImage).toContain("radial-gradient");
+  await expect(imagelessCard).toHaveAttribute("data-layout", "row");
+  await expect(imagelessCard.locator(".place-illustration svg")).toBeVisible();
   await expect(imagelessCard.locator(".card-media-visit")).toHaveCount(0);
   await expect(imagelessCard.locator(".card-media-rating")).toHaveCount(0);
   await expect(imagelessCard.locator(".card-footer-visit")).toContainText("Not visited");
@@ -237,9 +238,9 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const mapsBtn = page.locator("#detailPanel .detail-maps-btn--full");
   await expect(mapsBtn).toBeVisible();
   const mapsBtnBox = await mapsBtn.boundingBox();
-  expect(mapsBtnBox.height).toBeGreaterThanOrEqual(46);
+  expect(mapsBtnBox.height).toBeGreaterThanOrEqual(44);
   expect(mapsBtnBox.height).toBeLessThanOrEqual(54);
-  expect(mapsBtnBox.width).toBeGreaterThan(300);
+  expect(mapsBtnBox.width).toBeGreaterThan(120);
 
   const detailFab = page.locator("#detailFab");
   await expect(detailFab).toBeVisible();

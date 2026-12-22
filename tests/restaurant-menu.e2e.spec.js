@@ -31,8 +31,8 @@ for (const theme of ['light','dark']) test(`${theme} dishes lead and photo-led e
   await expect(page.locator('#restaurantReviewsSheet .also-rated-list .also-rated-row')).toHaveCount(1);
   await detail.locator('#detail-tab-dishes').click();
   const thumbSize=await first.locator('.dish-thumb').boundingBox();
-  expect(thumbSize.width).toBeGreaterThanOrEqual(96);
-  expect(thumbSize.height).toBeCloseTo(thumbSize.width,1);
+  expect(thumbSize.width).toBeGreaterThanOrEqual(280);
+  expect(thumbSize.height).toBeGreaterThanOrEqual(200);
   await expect(nav.locator('[data-section=dishes]')).toHaveAttribute('aria-selected','true');
   const capture=async name=>{
     await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));

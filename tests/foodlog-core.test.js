@@ -372,13 +372,13 @@ describe("request stability", () => {
 
   it("explains Map pins when a Maps link exists but has no coordinates", () => {
     expect(mapPinStatusHint({ placeCount: 3, pinCount: 0, unpinnedLinkCount: 2 })).toBe(
-      "2 places have Maps links that are not pin-able yet. Open a place and paste a pin link, or open the current link."
+      "2 places have short Maps links without a map position. Edit a place and paste its full Google Maps link to add a pin."
     );
     expect(mapPinStatusHint({ placeCount: 1, pinCount: 0, unpinnedLinkCount: 1 })).toBe(
-      "1 place has a Maps link that is not pin-able yet. Open the place and paste a pin link, or open the current link."
+      "1 place has a short Maps link without a map position. Edit the place and paste its full Google Maps link to add a pin."
     );
     expect(mapPinStatusHint({ placeCount: 3, pinCount: 2, unpinnedLinkCount: 1 })).toBe(
-      "2 on map · 1 without a parseable Maps URL"
+      "2 on map · 1 needs a full Google Maps link"
     );
     expect(mapPinStatusHint({ placeCount: 0, pinCount: 0, unpinnedLinkCount: 0 })).toBe(
       "No places with map coordinates yet. Add a Google Maps link when editing a restaurant."

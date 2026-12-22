@@ -118,7 +118,9 @@ import {
   writeBrowseQuery
 } from "./lib/navigation.js";
 import { createDetailViewStore, reconcileDetailMarkup, updateDishGrid } from './lib/detail-view.js';
-import { paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
+import {
+  featuredReview,
+  mixedLayout, paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
 import { additionalLocations, restaurantLocations, safeMapsLink } from "./lib/restaurant-locations.js";
 import { createCaptureChoiceSheet, phoneChoiceLayout } from "./lib/capture-choice-sheet.js";
 import { createIndexedDbPhotoStore, createMemoryPhotoStore, createPhotoWriteCoordinator, retainPhotoFile, queuedPhotoRecord } from "./lib/photo-queue.js";
@@ -4324,7 +4326,9 @@ function startDetailSwipe(event) {
   const target = event.target;
   if (target.closest("input, select, textarea, summary, .dish-carousel, .dish-photo-track, [data-segmented-pill], [contenteditable]")) return;
   const interrupting = isDetailSwipeSettling();
-  const canSwipeBack = !target.closest("button, a, [data-own-review]");
+  // The left edge always belongs to Back, even over an own-review card.
+  const canSwipeBack = !target.closest("button, a")
+    && (event.clientX <= DETAIL_BACK_EDGE_PX || !target.closest("[data-own-review]"));
   const sectionPanel = !interrupting && event.clientX > DETAIL_BACK_EDGE_PX
     && target.closest('[role="tabpanel"], .detail-section-nav')
     ? els.detailPanel.querySelector('[role="tabpanel"]:not([hidden])')
@@ -5403,7 +5407,11 @@ async function renderMapView() {
   withCoords.forEach(({ restaurant, entry, coords, id }) => {
     let marker = mapMarkerById.get(id);
     if (!marker) {
-      marker = window.L.marker([coords.lat, coords.lng]).addTo(mapInstance);
+      marker = window.L.marker([coords.lat, coords.lng], {
+        title: restaurant.name,
+        alt: restaurant.name,
+        icon: window.L.divIcon({ className: "place-pin", iconSize: [44, 44], iconAnchor: [22, 40], popupAnchor: [0, -36], html: '<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39C16 39 30 25 30 15.500A14 14 0 0 0 2 15.500C2 25 16 39 16 39Z"/><circle cx="16" cy="15.500" r="5"/></svg>' })
+      }).addTo(mapInstance);
       marker.on("click", () => {
         state.selectedId = restaurant.id;
         state.desktopDetailOpen = state.desktopLayout === "grid";
@@ -5450,6 +5458,14 @@ function scrollActivePlaylistChipIntoView(smooth = true) {
   // Scroll the strip horizontally only. Using element.scrollIntoView() here would also scroll
   // every ancestor (including the page), yanking the whole view to the top when the bar is
   // above the viewport. Setting scrollLeft keeps the page position untouched.
+  const scroller = window.innerWidth <= 980 ? document.querySelector("#browseRail") : strip;
+  if (scroller !== strip) {
+    const railBox = scroller.getBoundingClientRect();
+    const chipBox = active.getBoundingClientRect();
+    const left = active.dataset.playlist === "all" ? 0 : scroller.scrollLeft + chipBox.left - railBox.left - (railBox.width - chipBox.width) / 2;
+    scroller.scrollTo({ left: Math.max(0, left), behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
+    return;
+  }
   const target = active.offsetLeft - (strip.clientWidth - active.clientWidth) / 2;
   strip.scrollTo({ left: Math.max(0, target), behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
 }
@@ -7018,17 +7034,17 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
   if (!els.restaurantList.querySelector(".restaurant-row[data-id]")) {
     els.restaurantList.replaceChildren();
   }
-  let primaryLcpId = null;
-  for (const restaurant of restaurants) {
-    if (browseMedia(restaurant)) {
-      primaryLcpId = restaurant.id;
-      break;
-    }
-  }
+  const media = new Set(restaurants.filter(browseMedia).map(restaurant => restaurant.id));
+  const primaryLcpId = restaurants.find(restaurant => media.has(restaurant.id))?.id ?? null;
+  // Search results stay uniform so matched dish names have room and scan evenly.
+  const feedLayout = mixedLayout(restaurants, {
+    hasPhoto: restaurant => media.has(restaurant.id),
+    uniform: Boolean(els.searchInput.value.trim())
+  });
   reconcileKeyedChildren(els.restaurantList, restaurants, {
     getKey: (restaurant) => restaurant.id,
-    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId })),
-    update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId })
+    create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId, layout: feedLayout.get(restaurant.id) })),
+    update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId, layout: feedLayout.get(restaurant.id) })
   });
 }
 
@@ -7046,10 +7062,10 @@ function restaurantRowLabel(restaurant) {
   return `${restaurant.name}, ${statusText}${isWantToGo(restaurant) ? ", saved" : ""}`;
 }
 
-function restaurantRowHtml(restaurant, fingerprint, { isPrimaryLcp = false } = {}) {
+function restaurantRowHtml(restaurant, fingerprint, { isPrimaryLcp = false, layout = "wide" } = {}) {
   return `
-        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-fingerprint="${escapeHtml(fingerprint)}">
-          ${restaurantRowInnerHtml(restaurant, { isPrimaryLcp })}
+        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-layout="${layout}" data-fingerprint="${escapeHtml(fingerprint)}">
+          ${restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout })}
         </article>`;
 }
 
@@ -7079,7 +7095,13 @@ function matchedDishHint(restaurant) {
   return names.length ? `<p class="matched-dish-hint">Matching dishes: ${names.map(highlightSearch).join(', ')}</p>` : '';
 }
 
-function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
+function restaurantQuoteText(restaurant) {
+  const quote = featuredReview(restaurantRatings(restaurant));
+  return quote ? { text: quote.text, author: ratingLabelFor(quote.entry) } : null;
+}
+
+function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false, layout = "wide" } = {}) {
+  const quote = restaurantQuoteText(restaurant);
   const isOrderIn = restaurantIsOrderIn(restaurant);
   const locations = restaurantLocations(restaurant);
   const primaryArea = locations[0]?.location || String(restaurant.location ?? "").trim();
@@ -7114,7 +7136,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
   const visitStatusHtml = `<span class="card-footer-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? `<span class="card-visit-check" aria-hidden="true">✓</span> ${visitLabel}` : visitLabel}</span>`;
   return `
           <button type="button" class="restaurant-card-open" aria-label="${escapeHtml(restaurantRowLabel(restaurant))}"></button>
-          ${restaurantTicketMedia(restaurant, { isPrimaryLcp })}
+          ${restaurantTicketMedia(restaurant, { isPrimaryLcp, layout })}
           <div class="restaurant-main">
             <div class="restaurant-row-heading">
               <div class="restaurant-name-line">
@@ -7135,6 +7157,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false } = {}) {
               <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
               ${visitStatusHtml}
             </div>
+            ${quote ? `<p class="card-quote"><q>${escapeHtml(quote.text)}</q> <span class="card-quote-author">${escapeHtml(quote.author)}</span></p>` : ""}
             ${matchedDishHint(restaurant)}
             ${highlightMarkup}
           </div>`;
@@ -7150,6 +7173,7 @@ function rowFingerprint(restaurant) {
     matched.length ? matched.map(dish => dish.name).join("\u001e") : "",
     state.canEdit || !canUseSupabase,
     isWantToGoVisible(),
+    JSON.stringify(restaurantQuoteText(restaurant)),
     restaurantRowFingerprint(restaurant, {
       visitStatus: restaurantVisitStatus(restaurant),
       wantToGo: isWantToGo(restaurant),
@@ -7161,18 +7185,22 @@ function rowFingerprint(restaurant) {
   ]);
 }
 
-function restaurantCardImageSizes() {
+function restaurantCardImageSizes(layout = "wide") {
   const desktopSizes = state.desktopLayout === "split"
     ? "168px"
-    : "(max-width: 1120px) 46vw, (max-width: 1510px) 32vw, 375px";
-  return `(max-width: 980px) calc(100vw - 32px), ${desktopSizes}`;
+    : layout === "lead"
+      ? "(max-width: 1120px) 96vw, (max-width: 1510px) 65vw, 960px"
+      : "(max-width: 1120px) 48vw, (max-width: 1510px) 33vw, 480px";
+  const phoneSizes = layout === "tile" ? "50vw" : layout === "row" ? "96px" : "100vw";
+  return `(max-width: 980px) ${phoneSizes}, ${desktopSizes}`;
 }
 
-function syncRestaurantRowMediaPriority(node, isPrimaryLcp) {
+function syncRestaurantRowMediaPriority(node, isPrimaryLcp, layout) {
+  if (node.dataset.layout !== layout) node.dataset.layout = layout;
   const mediaImg = node.querySelector(".restaurant-ticket-media img");
   if (!mediaImg) return;
   if (mediaImg.hasAttribute("srcset")) {
-    const sizes = restaurantCardImageSizes();
+    const sizes = restaurantCardImageSizes(layout);
     if (mediaImg.sizes !== sizes) mediaImg.sizes = sizes;
   }
   if (isPrimaryLcp) {
@@ -7184,17 +7212,17 @@ function syncRestaurantRowMediaPriority(node, isPrimaryLcp) {
   }
 }
 
-function updateRestaurantRow(node, restaurant, fingerprint, { isPrimaryLcp = false } = {}) {
+function updateRestaurantRow(node, restaurant, fingerprint, { isPrimaryLcp = false, layout = "wide" } = {}) {
   node.classList.toggle("active", restaurant.id === state.selectedId);
   if (node.dataset.fingerprint === fingerprint) {
-    syncRestaurantRowMediaPriority(node, isPrimaryLcp);
+    syncRestaurantRowMediaPriority(node, isPrimaryLcp, layout);
     return node;
   }
   const active = document.activeElement;
   const focusedControl = node.contains(active) ? active : null;
   node.dataset.fingerprint = fingerprint;
-  reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant, { isPrimaryLcp }));
-  syncRestaurantRowMediaPriority(node, isPrimaryLcp);
+  reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout }));
+  syncRestaurantRowMediaPriority(node, isPrimaryLcp, layout);
   if (focusedControl && !focusedControl.isConnected) {
     node.querySelector(".restaurant-card-open")?.focus({ preventScroll: true });
   }
@@ -7217,7 +7245,7 @@ function placeIllustration(cuisine) {
   return `<svg viewBox="0 0 80 72" width="80" height="72" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
 
-function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
+function restaurantTicketMedia(restaurant, { isPrimaryLcp = false, layout = "wide" } = {}) {
   const media = browseMedia(restaurant);
   const canQuickPhoto = state.canEdit || !canUseSupabase;
   const bookmarked = isWantToGo(restaurant);
@@ -7230,7 +7258,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp = false } = {}) {
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
     return `<div class="restaurant-ticket-media">
-      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="${restaurantCardImageSizes()}"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
+      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="${restaurantCardImageSizes(layout)}"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
       ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     </div>`;
   }
@@ -7831,6 +7859,12 @@ function renderDetail({ preserveScroll = false } = {}) {
       </button>`
     : "";
 
+  // Without dishes the Reviews tab opens first, so the quote would only repeat it.
+  const quote = activeDishes.length ? restaurantQuoteText(restaurant) : null;
+  const quoteMarkup = quote
+    ? `<button class="detail-quote" type="button" data-action="open-restaurant-reviews" aria-controls="detail-reviews-panel"><q>${escapeHtml(quote.text)}</q><span class="detail-quote-author">${escapeHtml(quote.author)}</span></button>`
+    : "";
+
   const sectionView = detailSectionState();
   const hasMustOrderDishes = activeDishes.some((dish) => normalizeDishVerdict(dish.verdict) === "must_order");
   const hasTopRatedDishes = activeDishes.length >= 2 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
@@ -7864,18 +7898,24 @@ function renderDetail({ preserveScroll = false } = {}) {
         ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe right to go back</span>' : ""}
       </div>
     <div class="detail-title">
-      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}${heroPhotosPill}</div>
+      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}
+        ${heroPhotosPill}
+        <div class="detail-hero-copy">
+          <div class="detail-name-row">
+            <h2>${escapeHtml(restaurant.name)}</h2>
+            ${ratingSummaryPill}
+          </div>
+          ${metaMarkup ? `<p class="detail-meta-line">${metaMarkup}</p>` : ""}
+        </div>
+      </div>
       <div class="detail-sheet">
-        <div class="detail-name-row">
-          <h2>${escapeHtml(restaurant.name)}</h2>
-          ${ratingSummaryPill}
+        ${quoteMarkup}
+        <div class="detail-meta-row${hasPrimaryCta ? "" : " detail-meta-row--with-actions"}">
+          ${isVisited && peopleFacepileMarkup ? peopleFacepileMarkup : visitPillMarkup}
+          ${hasPrimaryCta ? "" : mapsControl}
         </div>
-        <div class="detail-meta-row">
-          ${visitPillMarkup}
-          ${metaMarkup ? `<span class="detail-meta-line">${metaMarkup}</span>` : ""}
-        </div>
-        ${peopleFacepileMarkup || hasSecondaryTags ? `<div class="detail-context-row">
-          ${peopleFacepileMarkup}
+        ${(!isVisited && peopleFacepileMarkup) || hasSecondaryTags ? `<div class="detail-context-row">
+          ${isVisited ? "" : peopleFacepileMarkup}
           ${hasSecondaryTags ? `<div class="detail-chips-row">
             ${isFastFood ? '<span class="detail-chip detail-chip--fast-food">Fast food</span>' : ""}
             ${extraCuisines.map((tag) => `<span class="detail-chip detail-chip--cuisine">${escapeHtml(tag)}</span>`).join("")}
@@ -7884,7 +7924,7 @@ function renderDetail({ preserveScroll = false } = {}) {
           </div>` : ""}
         </div>` : ""}
         ${goodToKnowMarkup}
-        ${primaryActionControl || mapsControl ? `<div class="detail-actions">
+        ${hasPrimaryCta ? `<div class="detail-actions">
           ${primaryActionControl}
           ${mapsControl}
         </div>` : ""}
@@ -7914,7 +7954,7 @@ function renderDetail({ preserveScroll = false } = {}) {
     <div class="dish-grid">
       ${
         visibleDishes.length
-          ? visibleDishes.map((dish) => renderDish(dish)).join("")
+          ? renderDishes(visibleDishes)
           : canContribute
             ? `<div class="detail-empty-card">
                 <div class="detail-empty-icon" aria-hidden="true">${dishPlaceholderIcon}</div>
@@ -8269,7 +8309,12 @@ function filterDetailDishes(dishes, filter) {
     .map(({ dish }) => dish);
 }
 
-function renderDish(dish) {
+function renderDishes(dishes) {
+  const layout = mixedLayout(dishes, { hasPhoto: dish => galleryPhotos(dish).length > 0 });
+  return dishes.map(dish => renderDish(dish, layout.get(dish.id))).join("");
+}
+
+function renderDish(dish, layout = "row") {
   const photos = galleryPhotos(dish);
   const firstPhoto = photos[0] ?? null;
   const avg = averageDishRating(dish);
@@ -8285,13 +8330,13 @@ function renderDish(dish) {
   const verdictMarkup = renderDishVerdictBadge(dish.verdict);
   const thumbMarkup = firstPhoto
     ? `<div class="dish-thumb-wrap">
-        <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="112px"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="224" height="224" />
+        <img class="dish-thumb" src="${escapeHtml(displayPhotoSrc(firstPhoto, "thumb"))}"${photoSrcSet(firstPhoto) ? ` srcset="${escapeHtml(photoSrcSet(firstPhoto))}" sizes="${layout === "tile" ? "(max-width: 980px) 50vw, 380px" : "(max-width: 980px) 100vw, 760px"}"` : ""} alt="${escapeHtml(dish.name)}" loading="lazy" decoding="async" width="224" height="224" />
         ${photos.length > 1 ? `<span class="dish-thumb-count" aria-hidden="true">${photos.length}</span>` : ""}
       </div>`
     : `<div class="dish-thumb-wrap dish-thumb-wrap--empty" aria-hidden="true">${dishPlaceholderIcon}</div>`;
 
   return `
-    <article class="dish-card dish-card--compact${hasActions ? " has-actions" : ""}" data-dish-id="${dish.id}"${hasActions ? ' data-has-actions="true"' : ""}>
+    <article class="dish-card dish-card--compact dish-card--${layout}${hasActions ? " has-actions" : ""}" data-dish-id="${dish.id}"${hasActions ? ' data-has-actions="true"' : ""}>
       ${thumbMarkup}
       <div class="dish-compact-content">
         <div class="dish-compact-head">
@@ -9924,6 +9969,8 @@ async function saveRestaurant(event) {
           setDetailCloseCommitted(false);
           mobileListScrollY = window.scrollY;
           state.selectedId = createdId;
+          // A new place opens on Dishes so its first dish is one tap away.
+          chooseDetailSection(detailSectionState(), "dishes");
           state.activeSurface = "places";
           state.panelView = "list";
           if (window.innerWidth <= 980) {
@@ -13055,7 +13102,9 @@ var segmentedPills = {
   }),
   visitFilter: bindSegmentedPill(els.visitFilter, {
     itemSelector: ".visit-chip",
-    variant: "strong"
+    variant: "strong",
+    // On phones the chips share a horizontally scrolling rail.
+    isDragEnabled: () => window.innerWidth > 980
   }),
   photoLibrary: bindSegmentedPill(document.querySelector(".photo-library-filter"), {
     itemSelector: "button[data-library-filter]",
@@ -13999,18 +14048,22 @@ function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS)
   copy.alt = "";
   copy.setAttribute("aria-hidden", "true");
   copy.className = "opening-cover";
-  Object.assign(copy.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  const left = target.left - panel.left;
+  Object.assign(copy.style, { left: `${left}px`, top: `${target.top}px`, width: `${target.width}px`, height: `${target.height}px` });
   document.body.append(copy);
-  const dx = target.left - panel.left - from.left;
-  const dy = target.top - from.top;
-  const sx = target.width / from.width;
-  const sy = target.height / from.height;
-  const transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+  // Scale uniformly and reveal the wider crop with a clip, so portrait tiles never stretch.
+  const { naturalWidth: imageWidth, naturalHeight: imageHeight } = source;
+  const coverScale = (box) => Math.max(box.width / imageWidth, box.height / imageHeight);
+  const scale = coverScale(from) / coverScale(target);
+  const insetX = Math.max(0, (target.width - from.width / scale) / 2);
+  const insetY = Math.max(0, (target.height - from.height / scale) / 2);
+  const dx = from.left + from.width / 2 - (left + target.width / 2);
+  const dy = from.top + from.height / 2 - (target.top + target.height / 2);
   const flight = copy.animate(
     [
-      { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
-      { transform, opacity: 0.92, offset: 0.8 },
-      { transform, opacity: 0 }
+      { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, clipPath: `inset(${insetY}px ${insetX}px)`, opacity: 1 },
+      { transform: "none", clipPath: "inset(0px 0px)", opacity: 1, offset: 0.8 },
+      { transform: "none", clipPath: "inset(0px 0px)", opacity: 0 }
     ],
     { duration: Math.max(170, Math.round(durationMs + 25)), easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
   );
@@ -14041,7 +14094,7 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   const cover = opensMobileDetail && !match && !prefersReducedMotion()
     ? els.restaurantList.querySelector(`[data-id="${CSS.escape(id)}"] .restaurant-ticket-media img`) : null;
   const from = cover?.naturalWidth && cover.animate ? cover.getBoundingClientRect() : null;
-  if (match) detailSectionState().selected = "dishes";
+  if (match) chooseDetailSection(detailSectionState(), "dishes");
   if (opensMobileDetail || (state.desktopLayout === "grid" && !state.desktopDetailOpen)) {
     // The browse entry retains the selected row for focus return.
     state.mobileDetailOpen = false;
@@ -14099,10 +14152,20 @@ let detailSectionAnimation = null;
 function detailSectionState() {
   const id = currentRestaurant()?.id;
   if (!id) return null;
-  if (!detailSections.has(id)) detailSections.set(id, {selected:'dishes',scrolls:{},extents:{},position:0,filter:'all',dishFilter:'all'});
-  return detailSections.get(id);
+  if (!detailSections.has(id)) detailSections.set(id, {selected:'dishes',auto:true,scrolls:{},extents:{},position:0,filter:'all',dishFilter:'all'});
+  const view = detailSections.get(id);
+  // Until someone picks a tab, lead with whichever of Dishes or Reviews has content.
+  if (view.auto) {
+    const restaurant = currentRestaurant();
+    view.selected = !activeRecords(restaurant.dishes ?? []).length && restaurantRatings(restaurant).length ? 'reviews' : 'dishes';
+  }
+  return view;
 }
-function currentDetailSection() { return detailSections.get(currentRestaurant()?.id)?.selected ?? 'dishes'; }
+function chooseDetailSection(view, section) {
+  view.auto = false;
+  view.selected = section;
+}
+function currentDetailSection() { return detailSectionState()?.selected ?? 'dishes'; }
 function detailSectionAnchor() {
   const panel = els.detailPanel, anchor = panel.querySelector('.detail-tab-anchor'), nav = panel.querySelector('.detail-section-nav');
   return anchor && nav ? Math.max(0, panel.scrollTop + anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop - (parseFloat(getComputedStyle(nav).top) || 0)) : 0;
@@ -14191,7 +14254,7 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   const previous = view.selected, changed = previous !== section;
   if (changed) view.scrolls[previous] = Math.max(0,els.detailPanel.scrollTop-detailSectionAnchor());
   view.extents[section] = preserveScroll ? Math.max(0, scrollTop - detailSectionAnchor()) : (view.scrolls[section] ?? 0);
-  view.selected = section;
+  chooseDetailSection(view, section);
   detailSectionAnimation?.cancel(); detailSectionAnimation = null;
   applyDetailSection();
   if (section === 'dishes') {
@@ -14298,7 +14361,7 @@ els.detailPanel.addEventListener("click", (event) => {
     if (view && grid && ["all", "must_order", "top"].includes(filter) && view.dishFilter !== filter) {
       view.dishFilter = filter;
       const dishes = filterDetailDishes(activeRecords(currentRestaurant().dishes ?? []), filter);
-      updateDetailResults(() => updateDishGrid(grid, dishes.map(renderDish).join(""), filter));
+      updateDetailResults(() => updateDishGrid(grid, renderDishes(dishes), filter));
       syncSegmentedSlot("dishesFilter", target.closest(".dishes-filter-pills"), {
         itemSelector: ".dishes-filter-pill",
         variant: "strong"

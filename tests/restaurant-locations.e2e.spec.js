@@ -281,6 +281,7 @@ test('desktop map shows both pins and the selected area narrows them', async ({ 
       removeLayer(marker) { activePins.splice(activePins.indexOf(marker), 1); }
     };
     window.L = {
+      divIcon: options => options,
       map: () => map,
       tileLayer: () => ({ addTo() {} }),
       latLngBounds: () => ({ pad() {} }),

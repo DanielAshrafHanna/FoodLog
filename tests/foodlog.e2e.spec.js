@@ -1170,7 +1170,7 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
   await untried.click();
   await clickDetailAction(page, "Mark as visited");
-  await expect(page.locator("#detailPanel").locator(".visit-status--been")).toBeVisible();
+  await expect(page.locator("#detailPanel .detail-people-facepile")).toContainText("Visited by");
   const back = page.getByRole("button", { name: "Back to places" });
   if (await back.isVisible()) await back.click();
   await expect(page.locator(".restaurant-row").filter({ hasText: "Untried Noodle Bar" }).locator(".visit-status--been")).toBeVisible();
@@ -1303,10 +1303,10 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   expect(mobileVisualContract.listFill).toBe("rgba(0, 0, 0, 0)");
   for (const surface of mobileVisualContract.rowSurfaces) {
     expect(surface.depth === "none" || surface.depth.includes("inset") || surface.depth.includes("0.04")).toBe(true);
-    expect(Number.parseFloat(surface.radius)).toBe(18);
+    expect(Number.parseFloat(surface.radius)).toBe(0);
     expect(surface.fill).not.toBe("rgba(0, 0, 0, 0)");
   }
-  expect(Math.abs(mobileVisualContract.rowGap - 12)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mobileVisualContract.rowGap - 3)).toBeLessThanOrEqual(1);
   await expect(page.locator(".restaurant-row .restaurant-card-meta-line").first()).toBeVisible();
   expect(mobileVisualContract.rating).not.toBeNull();
   expect(mobileVisualContract.rating?.fill).toBe("rgba(0, 0, 0, 0)");
@@ -1316,8 +1316,9 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   expect(mobileVisualContract.playlistFadeAfter).toBe("none");
   const mediaBox = await page.locator(".restaurant-ticket-placeholder").first().boundingBox();
   const rowBox = await page.locator(".restaurant-row").first().boundingBox();
-  expect(mediaBox?.width).toBeGreaterThan(rowBox.width * .95);
-  expect(mediaBox?.height).toBeCloseTo(mediaBox.width * 9 / 16, 0);
+  // Places without a photo are compact rows with a small drawing.
+  expect(mediaBox?.width).toBe(72);
+  expect(rowBox?.height).toBeLessThan(180);
   await settings.click();
   await expect(page.getByRole("heading", { name: "Settings & sync" })).toBeVisible();
 });

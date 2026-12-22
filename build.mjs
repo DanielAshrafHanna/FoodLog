@@ -97,7 +97,17 @@ for (const entry of await readdir(join(sourceRoot, "lib"), { withFileTypes: true
   }
 }
 
-await writeMinified(join(sourceRoot, "styles.css"), join(outputRoot, "styles.css"), "css");
+// styles.css (Design 1-3) ships inside a cascade layer. design4.css stays unlayered,
+// so its rules win at any specificity without !important or selector stacking.
+const [legacyStyles, currentStyles] = await Promise.all(
+  ["styles.css", "design4.css"].map((filename) => readFile(join(sourceRoot, filename), "utf8"))
+);
+const styles = await transform(`@layer legacy {\n${legacyStyles}\n}\n${currentStyles}`, {
+  loader: "css",
+  minify: true,
+  target: MINIFY_TARGETS
+});
+await writeFile(join(outputRoot, "styles.css"), styles.code);
 await esbuild({
   entryPoints: [join(sourceRoot, "app.js")],
   bundle: true,
