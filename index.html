@@ -365,8 +365,10 @@ __MODULE_PRELOADS__
             <script>
               // Give the initial document the same shape as the loading view.
               // No records or permission decisions are read before app boot.
-              for (let i = 0; i < 4; i++) {
-                document.querySelector('#restaurantList').append(document.querySelector('#restaurantLoadingTemplate').content.cloneNode(true));
+              for (const layout of ['lead', 'tile', 'tile', 'wide']) {
+                const clone = document.querySelector('#restaurantLoadingTemplate').content.cloneNode(true);
+                clone.firstElementChild?.setAttribute('data-layout', layout);
+                document.querySelector('#restaurantList').append(clone);
               }
             </script>
           </div>

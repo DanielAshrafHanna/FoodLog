@@ -143,13 +143,13 @@ This file describes the current look. It is a default, not a limit: a design req
 
 | Surface | Current design |
 |---|---|
-| Phone feed | Default Grid view: edge-to-edge photos, 3px apart (lead 84vw, wide 60vw, pairs 54vw, colored covers for no-photo places). Normal view: single-column horizontal cards with 88px rounded thumbnail/cover, name, score, meta, quote, and bookmark. |
+| Phone feed | Default Grid view: edge-to-edge photos, 3px apart (lead 84vw, wide 60vw, pairs 54vw, colored covers for no-photo places, frosted photo controls). Normal view: borderless inset single-column cards with uncluttered 88px (76px at 320px) thumbnail/cover, top-right card bookmark, name, score, meta, and quote. |
 | Phone controls | 60px header plus safe area. Underline the dining mode beside Sort, and underline active filters. Switch Grid or Normal view from the Account menu or Settings & sync. Fade 28px of each overflowing edge, clear of sticky actions. Leave 96px plus safe area below the feed for the dock. |
-| Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead. |
-| Desktop Split | List rows beside the place. |
-| Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
-| Dishes | Same rhythm as the feed, 10px gaps, 16px corners. |
-| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs. Add/Edit Restaurant and Add/Edit Dish open with a Live Cover card (dynamic food tone or real photo, one-tap Add photos button, bold borderless name input). |
+| Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead; soft-filled search pill and quiet borderless browse/filter triggers that tint teal only when active. |
+| Desktop Split | Borderless inset list cards with calm teal selection tint and frosted cover camera icons beside the Place page. |
+| Place page | Photo with name, score and facts; photo-only parallax with fully opaque text and a hero that grows to fit long names; frosted scrolled header with title reveal on phone and desktop; quote; visit and Maps; warm inset Good to know note; tabs. |
+| Dishes & Reviews | Dishes share the feed rhythm (10px gaps, 16px corners) with translucent glass verdict chips over photos and warm inset rows for no-photo dishes. Reviews and Dish Detail use borderless inset cards, warm tonal avatars, and sentence-case section labels. |
+| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs (deep teal in light mode, ocean teal `#7cc4d2` in dark mode across sheets, FABs, and primary actions). Add/Edit Restaurant and Add/Edit Dish open with a Live Cover card. |
 | Map | Fills the window, muted tiles, teal pins. |
 
 ## Text on photos
@@ -168,7 +168,7 @@ Warm porcelain or graphite surfaces, deep teal or ivory actions, amber only for 
 
 ## Motion
 
-One memorable moment: the tapped photo grows into the place page. Selectors glide without bounce. Likes, bookmarks and stars may spring. Keyboard use and reduced motion skip travel.
+One memorable moment: the tapped photo grows into the place page on both phone and desktop Grid, interpolating corner radius cleanly. On the Place page, the photo glides subtly on scroll as the sticky title reveals. Selectors glide without bounce. Likes, bookmarks and stars may spring. Keyboard use and reduced motion skip travel.
 
 ## Quality floor
 

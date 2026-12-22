@@ -4335,11 +4335,13 @@ function startDetailSwipe(event) {
   suppressDetailPanelClick = false;
   if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
   const target = event.target;
-  if (target.closest("input, select, textarea, summary, .dish-carousel, .dish-photo-track, [data-segmented-pill], [contenteditable]")) return;
+  const isBackEdge = event.clientX <= DETAIL_BACK_EDGE_PX;
+  if (target.closest("input, select, textarea, [contenteditable]")) return;
+  if (!isBackEdge && target.closest("summary, .dish-carousel, .dish-photo-track, [data-segmented-pill]")) return;
   const interrupting = isDetailSwipeSettling();
-  // The left edge always belongs to Back, even over an own-review card.
-  const canSwipeBack = !target.closest("button, a")
-    && (event.clientX <= DETAIL_BACK_EDGE_PX || !target.closest("[data-own-review]"));
+  // The left edge always belongs to Back, even over an own-review card or segmented filter pill.
+  const canSwipeBack = isBackEdge
+    || (!target.closest("button, a") && !target.closest("[data-own-review]"));
   const sectionPanel = !interrupting && event.clientX > DETAIL_BACK_EDGE_PX
     && target.closest('[role="tabpanel"], .detail-section-nav')
     ? els.detailPanel.querySelector('[role="tabpanel"]:not([hidden])')
@@ -6995,8 +6997,11 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
 
   if (state.loading) {
     if (!els.restaurantList.querySelector('[data-loading]')) {
-      els.restaurantList.replaceChildren(...Array.from({ length: 4 }, () =>
-        document.querySelector('#restaurantLoadingTemplate').content.cloneNode(true)));
+      els.restaurantList.replaceChildren(...["lead", "tile", "tile", "wide"].map((layout) => {
+        const clone = document.querySelector('#restaurantLoadingTemplate').content.cloneNode(true);
+        clone.firstElementChild?.setAttribute("data-layout", layout);
+        return clone;
+      }));
     }
     return;
   }
@@ -7599,8 +7604,22 @@ function restaurantLocationChooser(locations, { compact = false } = {}) {
 }
 
 let detailTitleObserver = null;
+function syncDetailHeroParallax() {
+  if (!els.detailPanel) return;
+  const photo = els.detailPanel.querySelector(".detail-hero > img");
+  if (!photo) return;
+  if (prefersReducedMotion()) {
+    photo.style.removeProperty("--d4-hero-scroll");
+    return;
+  }
+  const progress = Math.max(0, Math.min(1, els.detailPanel.scrollTop / 320));
+  const value = progress.toFixed(4);
+  if (photo.style.getPropertyValue("--d4-hero-scroll") !== value) photo.style.setProperty("--d4-hero-scroll", value);
+}
+
 function syncDetailScrolledState() {
   if (!els.detailPanel) return;
+  syncDetailHeroParallax();
   if (els.detailPanel.scrollTop <= 10) {
     els.detailPanel.classList.remove("is-detail-scrolled");
     return;
@@ -14229,8 +14248,9 @@ function resumePendingRestaurantOpen() {
 // Carry a loaded cover into the incoming sheet without reparenting the list
 // image or delaying navigation. Starts on the exact same frame as the drawer
 // slide and cancels cleanly on any interruption or Back navigation.
-function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS) {
+function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS, { desktop = false, sourceRadius = 0 } = {}) {
   clearOpeningCover();
+  if (document.documentElement.dataset.overlayInput === "keyboard") return;
   const hero = els.detailPanel.querySelector(".detail-hero img");
   if (!hero || hero.getAttribute("src") !== source.getAttribute("src") || els.detailPanel.scrollTop > 0) return;
   const target = hero.getBoundingClientRect();
@@ -14240,7 +14260,8 @@ function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS)
   copy.alt = "";
   copy.setAttribute("aria-hidden", "true");
   copy.className = "opening-cover";
-  const left = target.left - panel.left;
+  const restingPanelLeft = desktop ? Math.max(0, window.innerWidth - panel.width) : 0;
+  const left = restingPanelLeft + (target.left - panel.left);
   Object.assign(copy.style, { left: `${left}px`, top: `${target.top}px`, width: `${target.width}px`, height: `${target.height}px` });
   document.body.append(copy);
   // Scale uniformly and reveal the wider crop with a clip, so portrait tiles never stretch.
@@ -14249,13 +14270,15 @@ function carryCoverIntoDetail(source, from, durationMs = DETAIL_SWIPE_SETTLE_MS)
   const scale = coverScale(from) / coverScale(target);
   const insetX = Math.max(0, (target.width - from.width / scale) / 2);
   const insetY = Math.max(0, (target.height - from.height / scale) / 2);
+  const startRadius = Math.max(0, Math.round((Number(sourceRadius) || 0) / Math.max(scale, 0.25)));
+  const endRadius = desktop ? "24px 0px 0px 0px" : "0px";
   const dx = from.left + from.width / 2 - (left + target.width / 2);
   const dy = from.top + from.height / 2 - (target.top + target.height / 2);
   const flight = copy.animate(
     [
-      { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, clipPath: `inset(${insetY}px ${insetX}px)`, opacity: 1 },
-      { transform: "none", clipPath: "inset(0px 0px)", opacity: 1, offset: 0.8 },
-      { transform: "none", clipPath: "inset(0px 0px)", opacity: 0 }
+      { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, clipPath: `inset(${insetY}px ${insetX}px round ${startRadius}px)`, opacity: 1 },
+      { transform: "none", clipPath: `inset(0px 0px round ${endRadius})`, opacity: 1, offset: 0.8 },
+      { transform: "none", clipPath: `inset(0px 0px round ${endRadius})`, opacity: 0 }
     ],
     { duration: Math.max(170, Math.round(durationMs + 25)), easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
   );
@@ -14281,11 +14304,22 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
   detailNavigation.begin();
   if (!preserveScrollY) mobileListScrollY = window.scrollY;
   const opensMobileDetail = window.innerWidth <= 980;
+  const opensDesktopDrawer = !opensMobileDetail && state.desktopLayout === "grid" && !state.desktopDetailOpen;
   state.selectedId = id;
   const match = matchingDishes(currentRestaurant())[0];
-  const cover = opensMobileDetail && !match && !prefersReducedMotion()
+  const allowCoverFlight = (opensMobileDetail || opensDesktopDrawer)
+    && !match
+    && !prefersReducedMotion()
+    && document.documentElement.dataset.overlayInput !== "keyboard";
+  const cover = allowCoverFlight
     ? els.restaurantList.querySelector(`[data-id="${CSS.escape(id)}"] .restaurant-ticket-media img`) : null;
   const from = cover?.naturalWidth && cover.animate ? cover.getBoundingClientRect() : null;
+  const coverSourceRadius = cover
+    ? Math.max(
+        parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 0,
+        parseFloat(getComputedStyle(cover.closest(".restaurant-row") ?? cover).borderTopLeftRadius) || 0
+      )
+    : 0;
   if (match) chooseDetailSection(detailSectionState(), "dishes");
   if (opensMobileDetail || (state.desktopLayout === "grid" && !state.desktopDetailOpen)) {
     // The browse entry retains the selected row for focus return.
@@ -14303,6 +14337,11 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
       const card = els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(match.id)}"]`);
       if (card) { card.tabIndex = -1; card.scrollIntoView({ block: 'center', behavior: 'auto' }); }
     }));
+    if (opensDesktopDrawer && from && from.top >= -40 && from.bottom <= window.innerHeight + 40) {
+      requestAnimationFrame(detailNavigation.guard(intent, () => {
+        carryCoverIntoDetail(cover, from, 240, { desktop: true, sourceRadius: coverSourceRadius });
+      }));
+    }
     if (window.innerWidth <= 980) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
@@ -14310,7 +14349,7 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
         if (match) els.detailPanel.querySelector(`.dish-card[data-dish-id="${CSS.escape(match.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'auto' });
         const coverEligible = Boolean(from && from.top >= 0 && from.bottom <= window.innerHeight);
         playDetailOpenAnimation({
-          onStart: coverEligible ? (dur) => carryCoverIntoDetail(cover, from, dur) : undefined
+          onStart: coverEligible ? (dur) => carryCoverIntoDetail(cover, from, dur, { sourceRadius: coverSourceRadius }) : undefined
         });
         els.detailPanel.focus({ preventScroll: true });
       }));

@@ -336,6 +336,14 @@ test('editor and filter sheets use live covers and pass contrast and overflow at
   })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
   expect(filterViolations).toEqual([]);
   await page.locator('#closeFilterSheet').click();
+
+  await row(page, 'lead').click();
+  await page.locator('#detailFab').click();
+  for (const id of ['saveDishButton', 'saveDishAndAnotherButton']) {
+    const button = page.locator('#' + id);
+    await expect(button).toBeVisible();
+    expect(await button.evaluate(el => el.offsetWidth)).toBeGreaterThan(250);
+  }
 });
 
 test('mobile Grid and Normal views switch cleanly from settings menus, persist across reload, and pass 320px contrast', async ({ page }, info) => {
@@ -356,7 +364,14 @@ test('mobile Grid and Normal views switch cleanly from settings menus, persist a
   await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
   await page.keyboard.press('Escape');
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
+    const photo = await row(page, 'lead').locator('.restaurant-ticket-media img').boundingBox();
+    const cover = await row(page, 'row').locator('.restaurant-ticket-placeholder').boundingBox();
+    expect(photo.x).toBeCloseTo(cover.x, 0);
+    expect(photo.width).toBeCloseTo(cover.width, 0);
+  }
   for (const theme of ['dark', 'light']) {
     await page.evaluate(async t => {
       document.documentElement.classList.toggle('dark-theme', t === 'dark');
@@ -384,4 +399,15 @@ test('mobile Grid and Normal views switch cleanly from settings menus, persist a
   await expect(settingsGrid).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).not.toHaveClass(/mobile-list-view/);
   await page.locator('#closeSettingsModal').click();
+});
+
+test('a long rated place title clears the photo controls at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await boot(page, 'light', [{ ...places[0], name: places[2].name }]);
+  await row(page, 'lead').click();
+  const hero = page.locator('#detailPanel .detail-hero');
+  await expect(hero.locator('h2')).toHaveText(places[2].name);
+  const title = await hero.locator('h2').boundingBox();
+  const controls = await hero.locator('.hero-photos-button').boundingBox();
+  expect(title.y).toBeGreaterThanOrEqual(controls.y + controls.height);
 });
