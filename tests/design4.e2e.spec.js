@@ -16,7 +16,7 @@ const places = [
   place('row', 'Next Kitchen', { updatedAt: 6, photos: [], visited: [] })
 ];
 
-async function boot(page, theme = 'light') {
+async function boot(page, theme = 'light', records = places) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== '127.0.0.1') return route.abort();
@@ -30,15 +30,15 @@ async function boot(page, theme = 'light') {
     localStorage.setItem('plate-log-data-v1', JSON.stringify(places));
     localStorage.setItem('plate-log-theme', theme);
     localStorage.setItem('foodlog-detail-swipe-hint-seen-v1', '1');
-  }, { places, theme });
+  }, { places: records, theme });
   await page.goto('/');
-  await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(places.length);
+  await expect(page.locator('.restaurant-row[data-id]')).toHaveCount(records.length);
 }
 const row = (page, id) => page.locator(`.restaurant-row[data-id="${id}"]`);
 
 for (const theme of ['light', 'dark']) test(`${theme} feed leads with one photo, pairs the rest, and stays readable from 320px`, async ({ page }, info) => {
   await boot(page, theme);
-  const widths = info.project.name.includes('mobile') ? [320, 390, 768] : [1024, 1440];
+  const widths = info.project.name.includes('mobile') ? [320, 390, 430, 768] : [1024, 1440];
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
@@ -129,4 +129,171 @@ test('search makes results uniform and clearing it restores the mixed feed', asy
   await page.locator('#searchClearButton').click();
   await expect(row(page, 'lead')).toHaveAttribute('data-layout', 'lead');
   await expect(row(page, 'tile-a')).toHaveAttribute('data-layout', 'tile');
+});
+
+test('white photos keep names, ratings and facts readable at enlarged type', async ({ page }, info) => {
+  await boot(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addStyleTag({ content: 'html {font-size:125%} .mobile-floating-dock {visibility:hidden}' });
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await Promise.all([...document.querySelectorAll('.restaurant-ticket-media img')].map(img => {
+      img.removeAttribute('srcset');
+      img.src = canvas.toDataURL();
+      return img.decode();
+    }));
+    await document.fonts.ready;
+  });
+  for (const width of info.project.name.includes('mobile') ? [320, 390, 430] : [1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(row(page, 'tile-b').locator('.restaurant-row-end')).toBeHidden();
+    for (const id of ['lead', 'tile-a', 'tile-b']) {
+      const card = row(page, id);
+      const areas = await card.evaluate(el => {
+        const outer = el.getBoundingClientRect();
+        const bookmark = el.querySelector('.card-media-bookmark').getBoundingClientRect();
+        return [...el.querySelectorAll('h3,.rating-badge-value,.restaurant-card-meta-copy,.card-quote')]
+          .filter(node => node.offsetWidth).map(node => {
+            const rect = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return { top: rect.top - outer.top, bottom: rect.bottom - outer.top,
+              size: parseFloat(style.fontSize), color: style.color.match(/\d+/g).map(Number),
+              fits: rect.top >= bookmark.bottom && rect.left >= outer.left && rect.right <= outer.right && rect.bottom <= outer.bottom };
+          });
+      });
+      expect(areas.every(area => area.fits), id).toBe(true);
+      if (id !== 'tile-b') expect(areas[1].size).toBeLessThan(areas[0].size);
+      // The scrim is horizontal. Sample every scanline beside the text on pure white.
+      const png = await card.screenshot({ scale: 'css', animations: 'disabled' });
+      const ratios = await page.evaluate(async ({ src, areas }) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const luminance = rgb => rgb.reduce((sum, c, i) => {
+          const v = c / 255;
+          return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        return areas.map(({ top, bottom, color }) => {
+          let brightest = 0;
+          for (let y = Math.ceil(top); y < bottom; y++) {
+            brightest = Math.max(brightest, luminance([...ctx.getImageData(6, y, 1, 1).data].slice(0, 3)));
+          }
+          return (luminance(color) + 0.05) / (brightest + 0.05);
+        });
+      }, { src: 'data:image/png;base64,' + png.toString('base64'), areas });
+      expect(Math.min(...ratios), id + ' ' + ratios).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test('rail fades track overflow and leave editor actions and keyboard selection clear', async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 800 });
+  await boot(page, 'light', [place('many', 'Kitchen', { playlists: ['Asian','Breakfast','Cafes','Dinner','Italian','Weekend','Zanzibar'] })]);
+  const rail = page.locator('#browseRail');
+  const edges = (left, right) => expect.poll(() => rail.evaluate(el =>
+    ['::before','::after'].map(side => getComputedStyle(el.closest('.list-header'), side).content !== 'none')
+  )).toEqual([left, right]);
+  await edges(false, false);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await edges(false, true);
+  await rail.evaluate(el => { el.scrollLeft = 100; });
+  await edges(true, true);
+  // Preview a pending reorder synchronously before a background render resets it.
+  expect(await rail.evaluate(el => {
+    const update = el.querySelector('#applyBrowseOrder');
+    update.disabled = false;
+    update.removeAttribute('aria-hidden');
+    const reachable = [update, el.querySelector('#createPlaylistButton')].every(button => {
+      const r = button.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    update.disabled = true;
+    update.setAttribute('aria-hidden', 'true');
+    return reachable;
+  })).toBe(true);
+  await rail.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await edges(true, false);
+  await rail.evaluate(el => { el.scrollLeft = 0; });
+  const last = rail.locator('[data-playlist="Zanzibar"]');
+  await page.keyboard.press('Tab');
+  await last.focus();
+  await edges(true, false);
+  await last.press('Enter');
+  await expect(last).toHaveAttribute('aria-pressed','true');
+  await expect.poll(() => last.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.left >= 32 && r.right <= document.querySelector('#createPlaylistButton').getBoundingClientRect().left && scrollY === 0;
+  })).toBe(true);
+  await rail.evaluate(el => { el.scrollLeft = 0; });
+  await edges(false, true);
+  await page.locator('#createPlaylistButton').click({ trial: true });
+});
+
+test('dining underline follows the label without moving either tab', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await boot(page);
+  await page.evaluate(() => document.fonts.ready);
+  const tabs = page.locator('.journal-section-tab');
+  const positions = () => tabs.evaluateAll(nodes => nodes.map(node => [node.offsetLeft, node.offsetWidth, node.offsetTop]));
+  const before = await positions();
+  const indicator = page.locator('#journalSectionIndicator');
+  await expect(indicator).toHaveCSS('height', '3px');
+  const aligned = () => indicator.evaluate(el => {
+    const a = el.getBoundingClientRect(), b = document.querySelector('.journal-section-tab.active span').getBoundingClientRect();
+    return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+  });
+  await tabs.last().click();
+  await expect(tabs.last()).toHaveAttribute('aria-pressed', 'true');
+  await expect(indicator).toHaveCSS('transition-duration', /0.22s/);
+  await expect.poll(aligned).toBe(true);
+  expect(await positions()).toEqual(before);
+  await tabs.first().focus();
+  await tabs.first().press('Enter');
+  await expect(tabs.first()).toBeFocused();
+  await expect(tabs.first()).not.toHaveCSS('outline-style', 'none');
+  expect(await aligned()).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await tabs.last().click();
+  await expect(indicator).toHaveCSS('transition-duration', '0s');
+  expect(await aligned()).toBe(true);
+});
+
+test('paired covers and photos share one title size and clear the top controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await boot(page, 'dark', [places[0], places[1], { ...places[2], photos: [] }]);
+  const cover = row(page, 'tile-b');
+  await expect(cover).toHaveAttribute('data-layout', 'tile');
+  await expect(cover.locator('h3')).toHaveCSS('font-size', '17px');
+  await expect(row(page, 'tile-a').locator('h3')).toHaveCSS('font-size', '17px');
+  await page.addStyleTag({ content: 'html { font-size:125% }' });
+  const title = await cover.locator('h3').boundingBox();
+  for (const control of await cover.locator('.card-media-bookmark,.card-quick-add-photo').all()) {
+    const box = await control.boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(title.y);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('final review clears the dock and its fade', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  await boot(page, 'dark', [...places.slice(0, 3), place('last', 'Final stop', { updatedAt: 1, ratings: note(4, 'Worth another visit.') })]);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const dock = page.locator('.mobile-floating-dock');
+  await expect(dock).toBeVisible();
+  for (const action of await dock.locator('button:visible').all()) {
+    const box = await action.boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  const last = row(page, 'last');
+  await expect(last.locator('.card-quote')).toBeVisible();
+  const box = await last.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(650 - 72);
 });

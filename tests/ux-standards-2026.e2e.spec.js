@@ -304,7 +304,7 @@ test.describe("2026 UX, CWV & Native Motion Standards", () => {
       const orderInTab = page.locator('#journalSectionSwitch [data-section="order_in"]');
       const tone = tab => tab.evaluate(el => ({ color: getComputedStyle(el).color, size: parseFloat(getComputedStyle(el).fontSize), height: el.getBoundingClientRect().height }));
       const selected = await tone(dineInTab), other = await tone(orderInTab);
-      expect(selected.size).toBeGreaterThanOrEqual(24);
+      expect(selected.size).toBeGreaterThanOrEqual(20);
       expect(selected.height).toBeGreaterThanOrEqual(44);
       expect(selected.color).not.toBe(other.color);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

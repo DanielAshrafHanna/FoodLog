@@ -6,12 +6,12 @@ const plan = (pattern, options) => [...mixedLayout([...pattern].map((kind, id) =
 
 describe("mixed photo layout", () => {
   it("leads once, then alternates pairs with a wide break", () => {
-    expect(plan("pppppppp")).toEqual(["lead", "tile", "tile", "tile", "tile", "wide", "tile", "tile"]);
+    expect(plan("ppppppppp")).toEqual(["lead", "tile", "tile", "wide", "tile", "tile", "wide", "tile", "tile"]);
   });
 
   it("never leaves a hole beside a tile", () => {
     expect(plan("pp")).toEqual(["lead", "wide"]);
-    expect(plan("pp-ppp")).toEqual(["lead", "tile", "tile", "tile", "tile", "wide"]);
+    expect(plan("pp-ppp")).toEqual(["lead", "tile", "tile", "wide", "tile", "tile"]);
     expect(plan("pp-ppp", { empty: "row" })).toEqual(["lead", "wide", "row", "tile", "tile", "wide"]);
     for (const pattern of ["ppp-p", "-p-p-pp", "pppp-pppp-p", "---", ""]) {
       let open = 0;

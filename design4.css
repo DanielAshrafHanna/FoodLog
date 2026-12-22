@@ -47,9 +47,24 @@ html:not(.dark-theme) .top-rail {
   color: var(--ink);
 }
 
-.journal-section-tab svg,
-.journal-section-indicator {
+.journal-section-tab svg {
   display: none;
+}
+
+.journal-section-indicator {
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  transition: transform 220ms var(--ease-out), width 220ms var(--ease-out);
+}
+
+.journal-section-indicator.is-immediate,
+html[data-overlay-input="keyboard"] .journal-section-indicator {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-section-indicator { transition: none; }
 }
 
 .journal-section-switch {
@@ -112,9 +127,11 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ti
 }
 
 html:not(.desktop-split-view) .restaurant-list .restaurant-row:not([data-loading]) {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   position: relative;
-  padding: 0;
+  padding: 56px 0 0;
   border: 0;
   overflow: hidden;
   background: #2b2621;
@@ -146,12 +163,29 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
   }
 
   & .restaurant-main {
-    position: absolute;
-    inset: auto 0 0;
+    position: relative;
+    isolation: isolate;
+    align-self: stretch;
+    flex: none;
     display: block;
     padding: 16px;
     background: none;
     pointer-events: none;
+  }
+
+  /* Follow wrapping text, including when it makes the card taller. */
+  &:not([data-cover]) .restaurant-main::before {
+    content: "";
+    position: absolute;
+    inset: -44px 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(10 8 6 / 0.15) 18px,
+      rgb(10 8 6 / 0.71) 56px, rgb(10 8 6 / 0.68) 65%, transparent);
+  }
+
+  & .restaurant-row-end:has(.rating-badge--none) {
+    display: none;
   }
 
   & .restaurant-row-heading {
@@ -166,15 +200,16 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
     font-size: 1.375rem;
     line-height: 1.08;
     color: inherit;
+    overflow-wrap: anywhere;
     text-wrap: balance;
     white-space: normal;
     overflow: visible;
   }
 
   & .rating-badge,
-  & .rating-badge :is(.rating-badge-value, .rating-badge-star) {
+  & .rating-badge-value {
     color: var(--d4-score);
-    font-size: 1.375rem;
+    font-size: var(--card-score-size, 1.0625rem);
     line-height: 1.08;
   }
 
@@ -227,9 +262,9 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
 
 /* Large sizes for the lead. */
 html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
-  & .restaurant-name-line h3,
-  & .rating-badge,
-  & .rating-badge :is(.rating-badge-value) {
+  --card-score-size: clamp(1.375rem, 6vw, 1.625rem);
+
+  & .restaurant-name-line h3 {
     font-size: clamp(1.875rem, 8.2vw, 2.25rem);
     line-height: 1.02;
     letter-spacing: -0.03em;
@@ -238,6 +273,10 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
   & .restaurant-main {
     padding: 20px;
   }
+}
+
+.restaurant-row[data-layout="tile"]:not([data-cover]) {
+  --d4-scrim: linear-gradient(transparent 34%, rgb(14 12 9 / 0.28) 55%, rgb(14 12 9 / 0.72) 80%, rgb(14 12 9 / 0.87));
 }
 
 /* Small sizes for pairs: name, score, place. */
@@ -259,11 +298,7 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
       line-height: 1.15;
     }
 
-    & .rating-badge,
-    & .rating-badge .rating-badge-value {
-      font-size: 1.0625rem;
-      line-height: 1.15;
-    }
+    --card-score-size: 0.875rem;
 
     & :is(.rating-badge-sub, .card-footer-visit.visit-status--want) {
       display: none;
@@ -357,11 +392,6 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     height: 142px;
   }
 
-  & .restaurant-name-line h3 {
-    font-size: 1.375rem;
-    line-height: 1.08;
-  }
-
   & .card-quick-add-photo {
     position: absolute;
     z-index: 2;
@@ -393,8 +423,17 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 /* ---------- Phone feed ---------- */
 
 @media (max-width: 980px) {
+  html { --journal-rail: calc(60px + env(safe-area-inset-top)); }
+
+  .top-rail {
+    padding-block: calc(3px + env(safe-area-inset-top)) 4px;
+  }
+
+  .card-media-bookmark { width: 44px; height: 44px; }
+
   /* Full-bleed photos rely on one fixed gutter. */
   .content {
+    gap: 5px;
     padding-inline: 16px;
   }
 
@@ -403,7 +442,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "sections" "rail" "summary";
     gap: 0;
-    padding: 6px 16px 0;
+    padding: 2px 16px 0;
     margin: 0 -16px;
   }
 
@@ -434,7 +473,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     width: auto;
     min-height: 44px;
     padding: 0;
-    font-size: clamp(1.5rem, 7vw, 1.8125rem);
+    font-size: clamp(1.25rem, 5.8vw, 1.5rem);
     line-height: 1.1;
   }
 
@@ -459,6 +498,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   .mobile-sort-trigger {
+    min-width: 44px;
     min-height: 44px;
     padding: 0;
     border: 0;
@@ -467,14 +507,40 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     font-size: 0.9375rem;
   }
 
+  @media (max-width: 359px) {
+    #mobileSortLabel { display: none; }
+  }
+
+  /* Paint in the rail's grid area, between the chips and sticky actions. */
+  .list-header::before,
+  .list-header::after {
+    grid-area: rail;
+    pointer-events: none;
+    z-index: 1;
+    width: 28px;
+  }
+
+  .list-header:has(.browse-rail[data-overflow-start])::before {
+    content: "";
+    margin-left: calc(var(--rail-start, 0px) - 16px);
+    background: linear-gradient(to right, var(--bg), transparent);
+  }
+
+  .list-header:has(.browse-rail[data-overflow-end])::after {
+    content: "";
+    justify-self: end;
+    margin-right: calc(var(--rail-end, 0px) - 16px);
+    background: linear-gradient(to left, var(--bg), transparent);
+  }
+
   .browse-rail {
     grid-area: rail;
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 14px;
     margin-inline: -16px;
     padding-inline: 16px;
-    height: 48px;
+    height: 44px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -511,7 +577,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail :is(.visit-filter, .playlist-switcher) {
     display: flex;
     flex: none;
-    gap: 20px;
+    gap: 14px;
     width: auto;
     min-height: 44px;
     padding: 0;
@@ -529,7 +595,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail .visit-filter .visit-chip {
     flex: none;
     width: auto;
-    min-width: 0;
+    min-width: 44px;
     height: 44px;
     min-height: 44px;
     padding: 0;
@@ -547,6 +613,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail .visit-filter .visit-chip.active {
     color: var(--accent-text, var(--accent));
     font-weight: 700;
+    box-shadow: inset 0 -2px currentColor;
   }
 
   /* "All" already covers this until a playlist is chosen. */
@@ -571,7 +638,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail .playlist-create-button {
     position: sticky;
     right: -12px;
-    z-index: 1;
+    z-index: 2;
     margin-inline-start: auto;
     border-radius: 0;
     flex: none;
@@ -580,14 +647,14 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     margin-block: 0;
     border: 0;
     background: var(--bg);
-    box-shadow: -10px 0 10px var(--bg), 14px 0 0 var(--bg);
+    box-shadow: 14px 0 0 var(--bg);
     color: var(--muted);
   }
 
   .browse-rail .browse-update-action {
     position: sticky;
-    left: 0;
-    z-index: 1;
+    left: -16px;
+    z-index: 2;
     order: -1;
     flex: none;
     min-height: 44px;
@@ -621,7 +688,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   .restaurant-list > [data-layout="lead"] {
-    height: clamp(276px, 84vw, 460px);
+    min-height: clamp(276px, 84vw, 460px);
   }
 
   .restaurant-list > .restaurant-row:not([data-layout]) {
@@ -629,16 +696,16 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   .restaurant-list > [data-layout="wide"] {
-    height: clamp(208px, 60vw, 380px);
+    min-height: clamp(208px, 60vw, 380px);
   }
 
   .restaurant-list > [data-layout="wide"][data-cover] {
-    height: clamp(148px, 40vw, 240px);
+    min-height: clamp(148px, 40vw, 240px);
   }
 
   .restaurant-list > [data-layout="tile"] {
     grid-column: auto;
-    height: clamp(176px, 54vw, 340px);
+    min-height: clamp(176px, 54vw, 340px);
   }
 
   .restaurant-list > .empty-state {
@@ -702,6 +769,13 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 /* ---------- Dock ---------- */
 
 @media (max-width: 980px) {
+  .mobile-floating-dock { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .mobile-floating-dock:not([hidden])::before { height: calc(72px + env(safe-area-inset-bottom)); }
+  .mobile-dock-pill { padding: 3px; }
+  .mobile-dock-tab { min-width: 44px; min-height: 44px; padding: 0 13px; }
+  .mobile-create-action { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+  body.has-mobile-create .content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
   .mobile-dock-pill .seg-pill-thumb {
     box-shadow: none;
   }
@@ -763,7 +837,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   html.desktop-grid-view .restaurant-list > .restaurant-row:not([data-loading]) {
-    height: 264px;
+    min-height: 264px;
     border-radius: 14px;
     box-shadow: none;
     overflow: hidden;
@@ -772,7 +846,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   html.desktop-grid-view .restaurant-list > .restaurant-row[data-layout="lead"] {
     grid-column: span 2;
     grid-row: span 2;
-    height: 544px;
+    min-height: 544px;
   }
 
   html.desktop-grid-view .restaurant-list > .restaurant-row.active {
@@ -783,7 +857,9 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     padding: 28px;
   }
 
-  html.desktop-grid-view .restaurant-row[data-layout="lead"] :is(.restaurant-name-line h3, .rating-badge, .rating-badge-value) {
+  html.desktop-grid-view .restaurant-row[data-layout="lead"] { --card-score-size: 2.25rem; }
+
+  html.desktop-grid-view .restaurant-row[data-layout="lead"] .restaurant-name-line h3 {
     font-size: 3rem;
   }
 

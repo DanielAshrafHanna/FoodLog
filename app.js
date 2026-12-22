@@ -5454,6 +5454,7 @@ function playlistCounts(section = state.section, savedOnly = false) {
 }
 
 let lastCenteredPlaylist = null;
+let lastCenteredVisit = null;
 
 function scrollActivePlaylistChipIntoView(smooth = true) {
   const strip = els.playlistSwitcher;
@@ -5462,16 +5463,23 @@ function scrollActivePlaylistChipIntoView(smooth = true) {
   // Scroll the strip horizontally only. Using element.scrollIntoView() here would also scroll
   // every ancestor (including the page), yanking the whole view to the top when the bar is
   // above the viewport. Setting scrollLeft keeps the page position untouched.
-  const scroller = window.innerWidth <= 980 ? document.querySelector("#browseRail") : strip;
-  if (scroller !== strip) {
-    const railBox = scroller.getBoundingClientRect();
-    const chipBox = active.getBoundingClientRect();
-    const left = active.dataset.playlist === "all" ? 0 : scroller.scrollLeft + chipBox.left - railBox.left - (railBox.width - chipBox.width) / 2;
-    scroller.scrollTo({ left: Math.max(0, left), behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
-    return;
+  if (window.innerWidth <= 980 && active.dataset.playlist === "all") {
+    revealBrowseChip(els.visitFilter.querySelector(".active"), smooth);
+  } else {
+    revealBrowseChip(active, smooth);
   }
-  const target = active.offsetLeft - (strip.clientWidth - active.clientWidth) / 2;
-  strip.scrollTo({ left: Math.max(0, target), behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
+}
+
+function revealBrowseChip(chip, smooth = false) {
+  const mobile = window.innerWidth <= 980;
+  const scroller = chip?.closest(mobile ? "#browseRail" : ".playlist-bar-scroll");
+  if (!scroller || !chip.offsetWidth) return;
+  const box = scroller.getBoundingClientRect();
+  const start = mobile ? document.querySelector("#applyBrowseOrder").offsetWidth : 0;
+  const end = mobile && els.createPlaylistButton.offsetWidth ? els.createPlaylistButton.offsetWidth + 4 : 0;
+  const target = chip.getBoundingClientRect();
+  const delta = target.left + target.width / 2 - (box.left + start + (box.width - start - end) / 2);
+  scroller.scrollTo({ left: scroller.scrollLeft + delta, behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
 }
 
 function isEditablePlaylist(value) {
@@ -5774,13 +5782,28 @@ function wantToGoCount(section = state.section) {
 }
 
 let playlistScrollBound = false;
-function syncPlaylistScrollEdges() {
-  const scroller = els.playlistSwitcher?.closest(".playlist-bar-scroll");
-  if (!scroller) return;
+function syncPlaylistScrollEdges(event) {
+  const rail = document.querySelector("#browseRail");
+  const strip = els.playlistSwitcher?.closest(".playlist-bar-scroll");
+  if (!rail || !strip) return;
+  const update = document.querySelector("#applyBrowseOrder");
+  const create = els.createPlaylistButton;
   if (!playlistScrollBound) {
     playlistScrollBound = true;
-    scroller.addEventListener("scroll", syncPlaylistScrollEdges, { passive: true });
+    const observer = new ResizeObserver(syncPlaylistScrollEdges);
+    for (const node of [rail, strip, els.visitFilter, els.playlistSwitcher, update, create]) observer.observe(node);
+    for (const node of [rail, strip]) node.addEventListener("scroll", syncPlaylistScrollEdges, { passive: true });
+    rail.addEventListener("focusin", event => {
+      if (event.target.matches(":focus-visible")) revealBrowseChip(event.target.closest("[data-visit], [data-playlist]"));
+    });
     window.addEventListener("resize", syncPlaylistScrollEdges, { passive: true });
+    document.fonts?.ready.then(syncPlaylistScrollEdges);
+  }
+  const scroller = window.innerWidth <= 980 ? rail : strip;
+  if (scroller === rail && event?.type !== "scroll") {
+    const header = rail.closest(".list-header");
+    header.style.setProperty("--rail-start", update.offsetWidth + "px");
+    header.style.setProperty("--rail-end", (create.offsetWidth ? create.offsetWidth + 4 : 0) + "px");
   }
   const width = scroller.clientWidth;
   const maxScroll = scroller.scrollWidth - width;
@@ -5901,7 +5924,10 @@ function renderPlaylistFilter(matchingCount) {
   if (lastCenteredPlaylist !== state.playlistFilter) {
     lastCenteredPlaylist = state.playlistFilter;
     scrollActivePlaylistChipIntoView(false);
+  } else if (lastCenteredVisit !== state.visitFilter) {
+    revealBrowseChip(els.visitFilter.querySelector(".active"));
   }
+  lastCenteredVisit = state.visitFilter;
   updatePlaylistManageControls();
 }
 
@@ -6691,8 +6717,8 @@ function renderFilters(matchingCount) {
   renderRestaurantOptionSelect(els.locationSelect, locationOptions, "Select location");
   for (const { input } of restaurantLocationRows.values()) updateLookupCombobox(input, "location", locationOptions);
   renderRestaurantOptionSelect(els.cuisineSelect, cuisineOptions, "Select cuisine");
-  renderPlaylistFilter(matchingCount);
   renderVisitFilter();
+  renderPlaylistFilter(matchingCount);
   renderAppliedFilters();
 }
 
@@ -8404,8 +8430,9 @@ function syncJournalSectionIndicator({ immediate = false } = {}) {
   if (!active || !active.offsetWidth) return;
   const skipMotion = immediate || !journalSectionIndicatorInitialized || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard";
   if (skipMotion) indicator.classList.add("is-immediate");
-  const scaleX = Math.max(0.01, active.offsetWidth / 100);
-  indicator.style.transform = `translate3d(${active.offsetLeft}px, 0, 0) scaleX(${scaleX.toFixed(4)})`;
+  const label = active.querySelector("span").getBoundingClientRect();
+  indicator.style.width = label.width + "px";
+  indicator.style.transform = `translate3d(${label.left - switchEl.getBoundingClientRect().left}px, 0, 0)`;
   if (skipMotion) {
     void indicator.offsetWidth;
     indicator.classList.remove("is-immediate");
@@ -12634,14 +12661,16 @@ els.playlistSwitcher?.addEventListener("click", (event) => {
   const heldChip = suppressedPlaylistChip;
   suppressedPlaylistChip = null;
   if (!chip || chip === heldChip) return;
-  if (chip.dataset.playlist === state.playlistFilter) return;
+  if (chip.dataset.playlist === state.playlistFilter) {
+    revealBrowseChip(chip, event.detail !== 0);
+    return;
+  }
   setPlaylistFilter(chip.dataset.playlist);
-  requestAnimationFrame(() => scrollActivePlaylistChipIntoView(true));
-  lastCenteredPlaylist = state.playlistFilter;
 });
 els.visitFilter?.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-visit]");
   if (!chip) return;
+  if (chip.dataset.visit === state.visitFilter) revealBrowseChip(chip, event.detail !== 0);
   setVisitFilter(chip.dataset.visit);
 });
 els.wantToGoFilterButton?.addEventListener("click", () => {

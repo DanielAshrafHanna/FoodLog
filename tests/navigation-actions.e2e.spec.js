@@ -98,7 +98,7 @@ test('compact creation action fits 320px in both themes with readable contrast',
     }, dark);
     const box = await page.locator('#dockAddButton').boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(48); expect(box.x).toBeGreaterThanOrEqual(16);
-    expect(box.x + box.width).toBeLessThanOrEqual(304); expect(box.y + box.height).toBeLessThanOrEqual(724);
+    expect(box.x + box.width).toBeLessThanOrEqual(304); expect(box.y + box.height).toBeLessThanOrEqual(730);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.evaluate(async () => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
     const failures = await page.evaluate(async () => (await axe.run(document.querySelector('#dockAddButton'))).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id));

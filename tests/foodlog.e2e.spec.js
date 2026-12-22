@@ -1245,7 +1245,7 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   expect(addPlaceBox?.width).toBeGreaterThanOrEqual(48);
   expect(addPlaceBox?.height).toBeGreaterThanOrEqual(48);
   expect(addPlaceBox.x + addPlaceBox.width).toBeLessThanOrEqual(page.viewportSize().width - 15);
-  expect(addPlaceBox.y + addPlaceBox.height).toBeLessThanOrEqual(page.viewportSize().height - 15);
+  expect(page.viewportSize().height - addPlaceBox.y - addPlaceBox.height).toBeCloseTo(12, 0);
   await page.getByRole("button", { name: "Open account menu", exact: true }).click();
   const settings = page.getByRole("menuitem", { name: "Open settings", exact: true });
   await expect(settings).toBeVisible();

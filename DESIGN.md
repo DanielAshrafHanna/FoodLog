@@ -136,14 +136,15 @@ This file describes the current look. It is a default, not a limit: a design req
 1. **Food leads.** The photo is the card. Text sits on it.
 2. **Friends' words come second.** Quote a real note wherever there is room.
 3. **Controls stay quiet.** One row of choices. Fill is for the main action only.
-4. **Vary the rhythm.** One lead, then pairs, then a wide break. Avoid grids of identical cards.
+4. **Vary the rhythm.** One lead, then alternate one pair and one wide photo. Avoid grids of identical cards.
 5. **Show less, larger.** Remove a label, border or badge before shrinking it.
 
 ## Layout
 
 | Surface | Current design |
 |---|---|
-| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. No photo: a colored cover in the same grid. |
+| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. Grow for long names below the bookmark. No photo: a colored cover in the same grid. |
+| Phone controls | 60px header plus safe area. Underline the dining mode and active filters. Fade 28px of each overflowing edge, clear of sticky actions. Leave 96px plus safe area below the feed for the dock. |
 | Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead. |
 | Desktop Split | List rows beside the place. |
 | Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
@@ -152,7 +153,7 @@ This file describes the current look. It is a default, not a limit: a design req
 
 ## Text on photos
 
-Use `--d4-scrim` behind overlaid text, white names, `--d4-on-photo-quiet` for facts and `--d4-score` for scores. Anchor text to the bottom. Test with a pale photo: the scrim has to carry contrast by itself.
+Use `--d4-scrim` behind overlaid text, white names, `--d4-on-photo-quiet` for facts and `--d4-score` for scores. Anchor text to the bottom. Extend a soft gradient behind wrapping text on photo cards. Leave covers plain. Test with a pale photo: the scrim has to carry contrast by itself.
 
 ## Covers without a photo
 
@@ -160,7 +161,7 @@ Use one of six deep food tones, fixed per place, with the drawing large, faint a
 
 ## Type and color
 
-Schibsted Grotesk for names, titles, scores, prices and quotes. Atkinson Hyperlegible Next for everything read or typed; its slashed zero looks like code in prices, so prices use Schibsted. Names are 22px on cards, up to 36px on the phone lead and 48px on the desktop lead.
+Schibsted Grotesk for names, titles, scores, prices and quotes. Atkinson Hyperlegible Next for everything read or typed; its slashed zero looks like code in prices, so prices use Schibsted. Name and score sizes are 22px and 17px on standard cards, 17px and 14px on phone pairs, up to 36px and 26px on phone leads, and 48px and 36px on desktop leads.
 
 Warm porcelain or graphite surfaces, deep teal or ivory actions, amber only for ratings and matches. Keep the supplied Dany's Palate artwork. The light wordmark has a white background, so the light header stays solid white.
 
