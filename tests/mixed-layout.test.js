@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { featuredReview, mixedLayout } from "../lib/render-list.js";
+import { COVER_TONES, coverTone, featuredReview, mixedLayout } from "../lib/render-list.js";
 
 const plan = (pattern, options) => [...mixedLayout([...pattern].map((kind, id) => ({ id, photo: kind === "p" })), { hasPhoto: item => item.photo, ...options }).values()];
 
@@ -11,7 +11,8 @@ describe("mixed photo layout", () => {
 
   it("never leaves a hole beside a tile", () => {
     expect(plan("pp")).toEqual(["lead", "wide"]);
-    expect(plan("pp-ppp")).toEqual(["lead", "wide", "row", "tile", "tile", "wide"]);
+    expect(plan("pp-ppp")).toEqual(["lead", "tile", "tile", "tile", "tile", "wide"]);
+    expect(plan("pp-ppp", { empty: "row" })).toEqual(["lead", "wide", "row", "tile", "tile", "wide"]);
     for (const pattern of ["ppp-p", "-p-p-pp", "pppp-pppp-p", "---", ""]) {
       let open = 0;
       for (const layout of plan(pattern)) {
@@ -23,7 +24,20 @@ describe("mixed photo layout", () => {
   });
 
   it("keeps search results uniform", () => {
-    expect(plan("pp-p", { uniform: true })).toEqual(["wide", "wide", "row", "wide"]);
+    expect(plan("pp-p", { uniform: true })).toEqual(["wide", "wide", "wide", "wide"]);
+  });
+});
+
+describe("covers without a photo", () => {
+  it("join the pairs and never take the lead", () => {
+    expect(plan("-p--p")).toEqual(["tile", "tile", "tile", "tile", "lead"]);
+    expect(plan("----")).toEqual(["tile", "tile", "tile", "tile"]);
+  });
+
+  it("keep one stable color per place", () => {
+    expect(coverTone("place-a")).toBe(coverTone("place-a"));
+    const tones = new Set(Array.from({ length: 60 }, (_, index) => coverTone(`place-${index}`)));
+    expect(tones.size).toBe(COVER_TONES);
   });
 });
 

@@ -380,7 +380,7 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
 
   const row = page.locator(".restaurant-row").filter({ hasText: "Quick Capture Cafe" });
   await expect(row.getByText("Needs details")).toBeVisible();
-  await expect(row.getByText("Not visited", { exact: true })).toBeVisible();
+  await expect(row.locator(".restaurant-card-open")).toHaveAccessibleName(/Not visited/);
   await expect(row.locator(".card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -1165,7 +1165,7 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
   }
 
   const untried = page.locator(".restaurant-row").filter({ hasText: "Untried Noodle Bar" });
-  await expect(untried.locator(".visit-status--want")).toBeVisible();
+  await expect(untried.locator(".restaurant-card-open")).toHaveAccessibleName(/Not visited/);
   await page.locator('#visitFilter [data-visit="want"]').click();
   await expect(page.locator(".restaurant-row")).toHaveCount(1);
   await untried.click();
@@ -1294,7 +1294,7 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
         } : null;
       })(),
       rowGap: rows.length === 2
-        ? Math.round(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().bottom)
+        ? Math.round(rows[1].getBoundingClientRect().left - rows[0].getBoundingClientRect().right)
         : 0,
       playlistFadeBefore: playlistScroll ? getComputedStyle(playlistScroll, "::before").content : "",
       playlistFadeAfter: playlistScroll ? getComputedStyle(playlistScroll, "::after").content : ""
@@ -1316,9 +1316,9 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   expect(mobileVisualContract.playlistFadeAfter).toBe("none");
   const mediaBox = await page.locator(".restaurant-ticket-placeholder").first().boundingBox();
   const rowBox = await page.locator(".restaurant-row").first().boundingBox();
-  // Places without a photo are compact rows with a small drawing.
-  expect(mediaBox?.width).toBe(72);
-  expect(rowBox?.height).toBeLessThan(180);
+  // Places without a photo are full covers in the same grid.
+  expect(mediaBox?.width).toBeCloseTo(rowBox.width, 0);
+  expect(mediaBox?.height).toBeCloseTo(rowBox.height, 0);
   await settings.click();
   await expect(page.getByRole("heading", { name: "Settings & sync" })).toBeVisible();
 });
@@ -1360,7 +1360,7 @@ test("keeps a long restaurant queue rendered in the mobile page flow", async ({ 
   });
   expect(new Set(queueContract.contentVisibility)).toEqual(new Set(["visible"]));
   expect(queueContract.rowHeights.every((height) => height >= 104)).toBe(true);
-  expect(queueContract.listHeight).toBeGreaterThan(29 * 104);
+  expect(queueContract.listHeight).toBeGreaterThan(15 * 104);
   expect(queueContract.isInnerScroller).toBe(false);
 });
 

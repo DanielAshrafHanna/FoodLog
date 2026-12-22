@@ -200,9 +200,9 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const imgBox = await photoCard.locator(".restaurant-ticket-media > img").boundingBox();
   expect(Math.abs(imgBox.height - mediaBox.height)).toBeLessThanOrEqual(1);
 
-  // Imageless place is a compact row with, clean photo surface (only Bookmark), footer Not visited status, and quick "+ Add photo" button
+  // Imageless place is a colored cover with, clean photo surface (only Bookmark), footer Not visited status, and quick "+ Add photo" button
   const imagelessCard = page.locator('.restaurant-row[data-id="place-dainties"]');
-  await expect(imagelessCard).toHaveAttribute("data-layout", "row");
+  await expect(imagelessCard).toHaveAttribute("data-cover", /^[0-5]$/);
   await expect(imagelessCard.locator(".place-illustration svg")).toBeVisible();
   await expect(imagelessCard.locator(".card-media-visit")).toHaveCount(0);
   await expect(imagelessCard.locator(".card-media-rating")).toHaveCount(0);

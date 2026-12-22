@@ -833,5 +833,6 @@ Earlier entries about card shape, spacing, control placement, pill bounce or thu
 | Hero photo reloaded after a rating change | The hero was replaced as one block | Keep `.detail-hero` and `.detail-hero-copy` in the reconcile lists in `lib/detail-view.js`. |
 | Opening photo looked squashed | Uneven scaling from a portrait tile | `carryCoverIntoDetail()` scales evenly and animates a clip. |
 | Text left a card with a long name or no photo | Fixed card heights | Names wrap in full; [Design 4 tests](tests/design4.e2e.spec.js) check that text stays inside. |
+| Page shifted sideways while new cards appeared | Cards slide in by 14px and the feed has no side margin | Phone `.restaurant-list` keeps `overflow-x: clip`. |
 
 Coverage: [layout and quote rules](tests/mixed-layout.test.js), [browser behavior](tests/design4.e2e.spec.js).

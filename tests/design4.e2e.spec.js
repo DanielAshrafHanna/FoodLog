@@ -94,6 +94,33 @@ test('a place opens on content: dishes with a quote, or reviews when no dish exi
   await expect(detail.locator('#detail-tab-dishes')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('places without a photo stay in the grid, keep one color, and never widen the page', async ({ page }, info) => {
+  await boot(page);
+  const cover = row(page, 'row');
+  const tone = await cover.getAttribute('data-cover');
+  const color = await cover.evaluate(el => getComputedStyle(el).backgroundColor);
+  await expect(cover).not.toHaveAttribute('data-layout', 'row');
+  await expect(cover.getByRole('button', { name: 'Add photo for Next Kitchen' })).toBeVisible();
+  if (info.project.name.includes('mobile')) {
+    await page.locator('#visitFilter [data-visit="been"]').click();
+    await expect(cover).toHaveCount(0);
+    // New cards animate in; the page must not grow sideways while they do.
+    expect(await page.evaluate(async () => {
+      document.querySelector('#visitFilter [data-visit="all"]').click();
+      let widest = 0;
+      for (let frame = 0; frame < 20; frame += 1) {
+        widest = Math.max(widest, document.documentElement.scrollWidth - innerWidth);
+        await new Promise(requestAnimationFrame);
+      }
+      return widest;
+    })).toBeLessThanOrEqual(0);
+  }
+  await cover.locator('.restaurant-card-open').click({ position: { x: 90, y: 100 } });
+  const hero = page.locator('#detailPanel .detail-hero');
+  await expect(hero).toHaveAttribute('data-cover', tone);
+  expect(await hero.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(color);
+});
+
 test('search makes results uniform and clearing it restores the mixed feed', async ({ page }) => {
   await boot(page);
   await page.locator('#searchInput').fill('garden');

@@ -143,7 +143,7 @@ This file describes the current look. It is a default, not a limit: a design req
 
 | Surface | Current design |
 |---|---|
-| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. No photo: 104px text row. |
+| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. No photo: a colored cover in the same grid. |
 | Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead. |
 | Desktop Split | List rows beside the place. |
 | Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
@@ -153,6 +153,10 @@ This file describes the current look. It is a default, not a limit: a design req
 ## Text on photos
 
 Use `--d4-scrim` behind overlaid text, white names, `--d4-on-photo-quiet` for facts and `--d4-score` for scores. Anchor text to the bottom. Test with a pale photo: the scrim has to carry contrast by itself.
+
+## Covers without a photo
+
+Use one of six deep food tones, fixed per place, with the drawing large, faint and cropped by the edge. White text and the amber score must both reach 4.5:1. Editors get a camera button. Avoid pale or empty boxes: they read as missing content.
 
 ## Type and color
 

@@ -65,7 +65,7 @@ html:not(.dark-theme) .top-rail {
 
 /* ---------- Photo cards, shared by the feed and dishes ---------- */
 
-html:not(.desktop-split-view) .restaurant-row:not([data-layout="row"], [data-loading]) .restaurant-ticket-media::after,
+html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ticket-media::after,
 .dish-card:not(.dish-card--row) .dish-thumb-wrap::after,
 .detail-hero:not(.detail-hero--placeholder)::after {
   content: "";
@@ -95,7 +95,7 @@ html:not(.desktop-split-view) .restaurant-row:not([data-layout="row"], [data-loa
   content: "· ";
 }
 
-.restaurant-row:is([data-layout="tile"], [data-layout="row"]) .card-quote {
+.restaurant-row[data-layout="tile"] .card-quote {
   display: none;
 }
 
@@ -111,7 +111,7 @@ html:not(.desktop-split-view) .restaurant-row:not([data-layout="row"], [data-loa
   margin-inline: 0;
 }
 
-html:not(.desktop-split-view) .restaurant-list .restaurant-row:not([data-layout="row"], [data-loading]) {
+html:not(.desktop-split-view) .restaurant-list .restaurant-row:not([data-loading]) {
   display: block;
   position: relative;
   padding: 0;
@@ -125,7 +125,7 @@ html.desktop-split-view .restaurant-row .card-quote {
   display: none;
 }
 
-html:not(.desktop-split-view) .restaurant-row:not([data-layout="row"], [data-loading]) {
+html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
   & .restaurant-ticket-media {
     position: absolute;
     inset: 0;
@@ -300,11 +300,94 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
   }
 }
 
-/* Places without a photo: a quiet text row rather than an empty picture. */
-html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
-  background: var(--panel);
-  border: 0;
+/* ---------- Covers for places without a photo ---------- */
+
+/* Deep food tones that carry white text and the amber score at 4.5:1. */
+[data-cover="0"] { --cover: #1d5458; }
+[data-cover="1"] { --cover: #5a3348; }
+[data-cover="2"] { --cover: #4a5428; }
+[data-cover="3"] { --cover: #823a2b; }
+[data-cover="4"] { --cover: #6b4719; }
+[data-cover="5"] { --cover: #2f4d3a; }
+
+.restaurant-row[data-cover] .restaurant-ticket-media {
+  background: var(--cover);
+}
+
+.restaurant-row[data-cover] .restaurant-ticket-placeholder {
+  background: none;
+}
+
+.restaurant-row[data-cover] .place-illustration {
+  width: auto;
+  height: auto;
+  background: none;
   box-shadow: none;
+  color: var(--d4-on-photo);
+}
+
+.restaurant-row[data-cover] .card-quick-add-photo > svg {
+  display: none;
+}
+
+html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
+  background: var(--cover);
+
+  & .restaurant-ticket-media::after {
+    content: none;
+  }
+
+  /* The drawing is the picture: large, quiet and cropped by the edge. */
+  & .restaurant-ticket-placeholder {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: auto;
+    height: auto;
+  }
+
+  & .place-illustration {
+    position: absolute;
+    inset: -4px -20px auto auto;
+    opacity: 0.26;
+  }
+
+  & .place-illustration svg {
+    width: 158px;
+    height: 142px;
+  }
+
+  & .restaurant-name-line h3 {
+    font-size: 1.375rem;
+    line-height: 1.08;
+  }
+
+  & .card-quick-add-photo {
+    position: absolute;
+    z-index: 2;
+    inset: 12px auto auto 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--d4-photo-control);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  & .card-quick-add-photo > svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+
+  & .card-quick-add-label {
+    display: none;
+  }
 }
 
 /* ---------- Phone feed ---------- */
@@ -522,6 +605,8 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
     gap: var(--d4-gap);
     padding: 0;
     margin: 4px -16px 0;
+    /* New cards slide in sideways; edge to edge, that would widen the page. */
+    overflow-x: clip;
   }
 
   .restaurant-list > * {
@@ -547,6 +632,10 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
     height: clamp(208px, 60vw, 380px);
   }
 
+  .restaurant-list > [data-layout="wide"][data-cover] {
+    height: clamp(148px, 40vw, 240px);
+  }
+
   .restaurant-list > [data-layout="tile"] {
     grid-column: auto;
     height: clamp(176px, 54vw, 340px);
@@ -555,81 +644,6 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
   .restaurant-list > .empty-state {
     margin: 12px 16px;
     border-radius: 16px;
-  }
-
-  .restaurant-list > [data-layout="row"] {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    align-items: center;
-    gap: 14px;
-    min-height: 104px;
-    padding: 16px;
-  }
-
-  .restaurant-list > [data-layout="row"] .restaurant-ticket-media {
-    position: static;
-    width: 72px;
-    height: 72px;
-    aspect-ratio: 1;
-    border-radius: 12px;
-    background: var(--panel-soft);
-    overflow: visible;
-  }
-
-  .restaurant-list > [data-layout="row"] .restaurant-main {
-    padding: 0 44px 0 0;
-  }
-
-  .restaurant-list > [data-layout="row"] .restaurant-card-meta-line {
-    flex-wrap: wrap;
-    column-gap: 10px;
-  }
-
-  .restaurant-list > [data-layout="row"] .restaurant-card-meta-copy {
-    flex: 0 1 auto;
-  }
-
-  .restaurant-list > [data-layout="row"] .place-illustration {
-    width: auto;
-    height: auto;
-    background: none;
-  }
-
-  .restaurant-list > [data-layout="row"] .place-illustration svg {
-    width: 44px;
-    height: 40px;
-  }
-
-  .restaurant-list > [data-layout="row"] .restaurant-ticket-placeholder {
-    position: static;
-    display: grid;
-    place-items: center;
-    width: 72px;
-    height: 72px;
-    background: none;
-  }
-
-  .restaurant-list > [data-layout="row"] .card-media-top {
-    inset: 12px 12px auto auto;
-  }
-
-  .restaurant-list > [data-layout="row"] .card-media-bookmark {
-    background: none;
-    color: var(--ink);
-  }
-
-  .restaurant-list > [data-layout="row"] .card-quick-add-photo {
-    position: absolute;
-    inset: 16px auto auto 16px;
-    width: 72px;
-    height: 72px;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
-    background: none;
-    box-shadow: none;
-    color: transparent;
   }
 
   /* Guest line */
@@ -759,61 +773,6 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
     grid-column: span 2;
     grid-row: span 2;
     height: 544px;
-  }
-
-  /* No photo: the drawing sits above the same name and facts. */
-  html.desktop-grid-view .restaurant-list > .restaurant-row[data-layout="row"] {
-    position: relative;
-    display: block;
-    padding: 0;
-    background: var(--panel-soft);
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .restaurant-ticket-media {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    aspect-ratio: auto;
-    background: none;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .restaurant-ticket-placeholder {
-    position: absolute;
-    inset: 20px auto auto 16px;
-    width: auto;
-    height: auto;
-    background: none;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .place-illustration {
-    width: auto;
-    height: auto;
-    background: none;
-    box-shadow: none;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .card-quick-add-photo {
-    inset: 30px auto auto 108px;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .restaurant-main {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 16px;
-    background: none;
-    pointer-events: none;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .restaurant-name-line h3 {
-    font-size: 1.375rem;
-    white-space: normal;
-  }
-
-  html.desktop-grid-view .restaurant-row[data-layout="row"] .card-media-bookmark {
-    background: none;
-    color: var(--ink);
   }
 
   html.desktop-grid-view .restaurant-list > .restaurant-row.active {
@@ -947,10 +906,8 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
 }
 
 .detail-hero--placeholder {
-  height: auto;
-  min-height: 236px;
-  color: var(--ink);
-  background: var(--panel-soft);
+  height: clamp(232px, 62vw, 280px);
+  background: var(--cover);
 }
 
 .detail-hero--placeholder .detail-hero-placeholder {
@@ -965,30 +922,29 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="row"] {
 
 .detail-hero--placeholder .detail-hero-fallback-badge {
   position: absolute;
-  top: 64px;
-  left: 20px;
+  inset: 18px -14px auto auto;
   width: auto;
   height: auto;
   background: none;
   box-shadow: none;
+  color: var(--d4-on-photo);
+  opacity: 0.26;
+}
+
+.detail-hero--placeholder .detail-hero-fallback-badge svg {
+  width: 212px;
+  height: 190px;
 }
 
 .detail-hero--placeholder .detail-hero-add-photo {
   position: absolute;
-  top: 76px;
-  right: 20px;
-}
-
-.detail-hero--placeholder .detail-hero-copy {
-  padding-top: 148px;
-}
-
-.detail-hero--placeholder :is(.detail-meta-line, .detail-price, .rating-pill-count) {
-  color: var(--muted);
-}
-
-.detail-hero--placeholder .rating-summary-pill {
-  color: var(--rating-color, var(--ink));
+  z-index: 3;
+  inset: 76px 20px auto auto;
+  min-height: 44px;
+  border: 0;
+  background: var(--d4-photo-control);
+  color: #fff;
+  box-shadow: none;
 }
 
 .detail-sheet {

@@ -16,4 +16,4 @@ related_targets: ["design4.css","styles.css","app.js"]
 - **Constraints:** Preserve every existing capability and regression safeguard. Production data and deployment remain untouched without approval.
 - **Direction:** Design 4.0, food first. Photos lead, friends' words follow, controls stay quiet. Dany approved on December 22, 2026. See DESIGN.md.
 - **Memorable moment:** The tapped photo grows into the place page.
-- **Spatial rhythm:** One lead photo, then pairs with an occasional wide break. Text rows where no photo exists.
+- **Spatial rhythm:** One lead photo, then pairs with an occasional wide break. Colored covers where no photo exists.

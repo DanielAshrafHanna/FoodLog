@@ -119,6 +119,7 @@ import {
 } from "./lib/navigation.js";
 import { createDetailViewStore, reconcileDetailMarkup, updateDishGrid } from './lib/detail-view.js';
 import {
+  coverTone,
   featuredReview,
   mixedLayout, paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
 import { additionalLocations, restaurantLocations, safeMapsLink } from "./lib/restaurant-locations.js";
@@ -138,12 +139,9 @@ const PLAYLIST_STORAGE_KEY = "foodlog-playlists-v1";
 const CLOUD_PLAYLIST_CACHE_KEY = "foodlog-cloud-playlists-v1";
 const PHOTO_BUCKET = "plate-photos";
 const PRODUCTION_URL = "https://food.danyhanna.uk";
-// Exact origins allowed to use the production database. The second is Dany's
-// side-by-side Design 4.0 preview (approved 2026-12-22); remove it after release.
-const PRODUCTION_DATA_ORIGINS = [
-  PRODUCTION_URL,
-  "https://design4-0-food-first-foodlog.danielhanna0001.workers.dev"
-];
+// Exact origins allowed to use the production database. A preview needs Dany's
+// approval, a full origin (never a wildcard) and removal once it is released.
+const PRODUCTION_DATA_ORIGINS = [PRODUCTION_URL];
 const PRODUCTION_PROJECT_REF = "lmkkmzpwsdhlpjugrwjr";
 const SUPERUSER_EMAIL = FOODLOG_OWNER_EMAIL;
 const FILTER_PREFS_KEY = "plate-log-filters-v1";
@@ -7070,7 +7068,7 @@ function restaurantRowLabel(restaurant) {
 
 function restaurantRowHtml(restaurant, fingerprint, { isPrimaryLcp = false, layout = "wide" } = {}) {
   return `
-        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-layout="${layout}" data-fingerprint="${escapeHtml(fingerprint)}">
+        <article class="restaurant-row ${restaurant.id === state.selectedId ? "active" : ""}" tabindex="-1" data-id="${restaurant.id}" data-layout="${layout}"${browseMedia(restaurant) ? "" : ` data-cover="${coverTone(restaurant.id)}"`} data-fingerprint="${escapeHtml(fingerprint)}">
           ${restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout })}
         </article>`;
 }
@@ -7227,6 +7225,8 @@ function updateRestaurantRow(node, restaurant, fingerprint, { isPrimaryLcp = fal
   const active = document.activeElement;
   const focusedControl = node.contains(active) ? active : null;
   node.dataset.fingerprint = fingerprint;
+  if (browseMedia(restaurant)) delete node.dataset.cover;
+  else node.dataset.cover = coverTone(restaurant.id);
   reconcileDetailMarkup(node, restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout }));
   syncRestaurantRowMediaPriority(node, isPrimaryLcp, layout);
   if (focusedControl && !focusedControl.isConnected) {
@@ -7273,7 +7273,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp = false, layout = "wid
       <span class="place-illustration">${placeIllustration(restaurant.cuisine)}</span>
     </div>
     ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
-    ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">+ Add photo</button>` : ""}
+    ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">${cameraFallbackIcon}<span class="card-quick-add-label">+ Add photo</span></button>` : ""}
   </div>`;
 }
 
@@ -7904,7 +7904,7 @@ function renderDetail({ preserveScroll = false } = {}) {
         ${showSwipeHint ? '<span class="detail-swipe-hint" aria-hidden="true">Swipe right to go back</span>' : ""}
       </div>
     <div class="detail-title">
-      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}">${detailHeroMedia}
+      <div class="detail-hero${primaryMedia ? "" : " detail-hero--placeholder"}"${primaryMedia ? "" : ` data-cover="${coverTone(restaurant.id)}"`}>${detailHeroMedia}
         ${heroPhotosPill}
         <div class="detail-hero-copy">
           <div class="detail-name-row">
@@ -8316,7 +8316,7 @@ function filterDetailDishes(dishes, filter) {
 }
 
 function renderDishes(dishes) {
-  const layout = mixedLayout(dishes, { hasPhoto: dish => galleryPhotos(dish).length > 0 });
+  const layout = mixedLayout(dishes, { hasPhoto: dish => galleryPhotos(dish).length > 0, empty: "row" });
   return dishes.map(dish => renderDish(dish, layout.get(dish.id))).join("");
 }
 
