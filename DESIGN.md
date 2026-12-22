@@ -149,6 +149,7 @@ This file describes the current look. It is a default, not a limit: a design req
 | Desktop Split | List rows beside the place. |
 | Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
 | Dishes | Same rhythm as the feed, 10px gaps, 16px corners. |
+| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs. Add/Edit Restaurant and Add/Edit Dish open with a Live Cover card (dynamic food tone or real photo, one-tap Add photos button, bold borderless name input). |
 | Map | Fills the window, muted tiles, teal pins. |
 
 ## Text on photos

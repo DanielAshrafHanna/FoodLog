@@ -1244,3 +1244,730 @@ html.dark-theme .leaflet-tile-pane {
     grid-template-areas: "sections visit" "playlists filters" "summary summary";
   }
 }
+
+/* ---------- Editor & filter sheets (Design 4.0 · C + A/B hybrid) ---------- */
+
+:root {
+  --d4-sheet-bg: #f4f2ec;
+  --d4-sheet-card: #ffffff;
+  --d4-sheet-field: #eeece5;
+  --d4-sheet-field-hover: #e5e2d9;
+  --d4-sheet-line: rgb(20 30 26 / 0.09);
+  --d4-sheet-cta-bg: #103f47;
+  --d4-sheet-cta-ink: #ffffff;
+  --d4-seg-active: #dff0ed;
+  --d4-seg-active-ink: #0f3f47;
+  --d4-seg-active-line: rgb(16 63 71 / 0.2);
+  --d4-chip-set-bg: #e3f1ef;
+  --d4-chip-set-ink: #0f3f47;
+}
+
+html.dark-theme {
+  --d4-sheet-bg: #1a1917;
+  --d4-sheet-card: #252421;
+  --d4-sheet-field: #2f2e2a;
+  --d4-sheet-field-hover: #383632;
+  --d4-sheet-line: rgb(255 255 255 / 0.08);
+  --d4-sheet-cta-bg: #7cc4d2;
+  --d4-sheet-cta-ink: #0d1d20;
+  --d4-seg-active: #203b41;
+  --d4-seg-active-ink: #d7f3f8;
+  --d4-seg-active-line: rgb(124 196 210 / 0.34);
+  --d4-chip-set-bg: #1f393f;
+  --d4-chip-set-ink: #d7f3f8;
+}
+
+/* Shared sheet shell across all editor, filter, settings, auth, and picker sheets */
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-card, .sheet-card),
+.capture-choice-sheet {
+  background: var(--d4-sheet-bg);
+  border-color: var(--d4-sheet-line);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-choice-heading) {
+  border-bottom: 0;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-choice-heading) h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-choice-heading) .icon-button.ghost {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d4-sheet-card);
+  color: var(--muted);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-choice-heading) .icon-button.ghost:hover {
+  background: var(--d4-sheet-field-hover);
+  color: var(--ink);
+}
+
+/* Kill harsh 1px wire-box inputs across all editor & filter sheets */
+:is(.modal, .sheet):not(.place-action-sheet) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+) {
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+  color: var(--ink);
+  box-shadow: none;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+):hover {
+  background: var(--d4-sheet-field-hover);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+):focus-visible {
+  outline: none;
+  border-color: var(--accent-text, var(--accent));
+  background: var(--d4-sheet-card);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.icon-field-shell) {
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+  box-shadow: none;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) .icon-field-shell input {
+  border: 0;
+  background: transparent;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) .icon-field-shell:focus-within {
+  border-color: var(--accent-text, var(--accent));
+  background: var(--d4-sheet-card);
+}
+
+/* Primary & secondary sheet actions: calm FoodLog teal instead of stark white slabs */
+:is(.modal, .sheet):not(.place-action-sheet) .primary-action {
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--d4-sheet-cta-bg);
+  color: var(--d4-sheet-cta-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) .primary-action:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) .secondary-action {
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--d4-sheet-card);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) .secondary-action:hover:not(:disabled) {
+  background: var(--d4-sheet-field-hover);
+}
+
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-actions, .capture-actions, .sheet-footer) {
+  border-top: 1px solid var(--d4-sheet-line);
+  background: var(--d4-sheet-bg);
+}
+
+/* Inset grouped cards (Sample B grammar) across all sheets */
+:is(
+  #restaurantModal .restaurant-location-fields,
+  #restaurantModal .restaurant-order-channels,
+  #restaurantModal .lookup-field,
+  #restaurantModal .visit-status-card,
+  #restaurantModal .restaurant-visit-fields,
+  #restaurantModal .capture-disclosure,
+  #dishModal .dish-verdict-field,
+  #dishModal .capture-disclosure,
+  #restaurantRatingModal .rating-field,
+  #dishReviewModal .rating-field,
+  #filterSheet .sheet-grid,
+  #filterSheet .filter-refinements,
+  #filterSheet .switch-row,
+  #settingsModal .sync-panel,
+  #settingsModal .settings-data,
+  #settingsModal .lookup-management,
+  #photoContributionModal .photo-contribution-sources
+) {
+  background: var(--d4-sheet-card);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+/* ---------- Live Cover Hero on Add/Edit Restaurant & Add/Edit Dish (Sample C) ---------- */
+
+.capture-cover-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 138px;
+  padding: 12px 16px 14px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--cover, #1d5458);
+  color: var(--d4-on-photo);
+  isolation: isolate;
+  transition: background-color 220ms var(--ease-out);
+}
+
+.capture-cover-card--dish {
+  min-height: 132px;
+}
+
+.capture-cover-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.capture-cover-card.has-photo .capture-cover-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(14 12 9 / 0.34), rgb(14 12 9 / 0.62) 52%, rgb(14 12 9 / 0.88));
+}
+
+.capture-cover-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.capture-cover-glyph {
+  position: absolute;
+  inset: 6px -14px auto auto;
+  width: 142px;
+  height: 128px;
+  color: #fff;
+  opacity: 0.22;
+}
+
+.capture-cover-card.has-photo .capture-cover-glyph {
+  display: none;
+}
+
+.capture-cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.capture-cover-photo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(16 16 14 / 0.56);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.capture-cover-photo-btn:hover {
+  background: rgb(16 16 14 / 0.74);
+}
+
+.capture-cover-photo-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.capture-cover-required {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--d4-score);
+}
+
+.capture-cover-card .restaurant-name-heading {
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.capture-cover-card .restaurant-name-heading label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.88);
+}
+
+#restaurantModal .capture-cover-card .icon-field-shell,
+#dishModal .capture-cover-card .icon-field-shell {
+  border: 0;
+  border-bottom: 1.5px solid rgb(255 255 255 / 0.42);
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+}
+
+#restaurantModal .capture-cover-card .icon-field-shell:hover,
+#restaurantModal .capture-cover-card .icon-field-shell:focus-within,
+#dishModal .capture-cover-card .icon-field-shell:hover,
+#dishModal .capture-cover-card .icon-field-shell:focus-within {
+  border: 0;
+  border-bottom: 2px solid #fff;
+  background: transparent;
+}
+
+.capture-cover-card .icon-field-glyph {
+  display: none;
+}
+
+#restaurantModal .capture-cover-card #nameInput,
+#dishModal .capture-cover-card #dishNameInput {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 36px 6px 0;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 6vw, 1.625rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  caret-color: var(--d4-score);
+}
+
+#restaurantModal .capture-cover-card #nameInput:hover,
+#restaurantModal .capture-cover-card #nameInput:focus-visible {
+  border: 0;
+  background: transparent;
+}
+
+#dishModal .capture-cover-card #dishNameInput {
+  border-bottom: 1.5px solid rgb(255 255 255 / 0.42);
+  padding-right: 4px;
+}
+
+#dishModal .capture-cover-card #dishNameInput:hover {
+  background: transparent;
+}
+
+#dishModal .capture-cover-card #dishNameInput:focus-visible {
+  border: 0;
+  border-bottom: 2px solid #fff;
+  background: transparent;
+}
+
+#restaurantModal .capture-cover-card #nameInput::placeholder,
+#dishModal .capture-cover-card #dishNameInput::placeholder {
+  color: rgb(255 255 255 / 0.78);
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.capture-cover-card .name-clear {
+  color: rgb(255 255 255 / 0.85);
+}
+
+.capture-cover-card .name-clear:hover {
+  color: #fff;
+}
+
+/* ---------- Calm segmented controls & 1-tap chips inside Add/Edit Restaurant (Sample A + B) ---------- */
+
+#restaurantModal .capture-section--essential {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#restaurantModal .section-choice-options,
+#restaurantModal #restaurantIntentFieldset .intent-options {
+  background: var(--d4-sheet-card);
+  border: 0;
+  border-radius: 16px;
+  padding: 4px;
+  box-shadow: none;
+}
+
+#restaurantModal .section-choice-options[data-segmented-enhanced="true"],
+#restaurantModal #restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] {
+  --seg-pill-bg: var(--d4-seg-active);
+  --seg-pill-ink: var(--d4-seg-active-ink);
+  --seg-pill-shadow: none;
+  --seg-pill-border: 1px solid var(--d4-seg-active-line);
+}
+
+#restaurantModal .section-choice-card,
+#restaurantModal .intent-card {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  min-height: 44px;
+}
+
+#restaurantModal .section-choice-card:has(input:checked),
+#restaurantModal .intent-card:has(input:checked) {
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  box-shadow: inset 0 0 0 1px var(--d4-seg-active-line);
+}
+
+#restaurantModal .section-choice-options[data-segmented-enhanced="true"] .section-choice-card:has(input:checked),
+#restaurantModal #restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] .intent-card:has(input:checked) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--d4-seg-active-ink);
+}
+
+#restaurantModal .visit-status-card {
+  padding: 12px 14px;
+}
+
+#restaurantModal .visit-status-card > legend {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+#restaurantModal .visit-status-card .intent-options {
+  background: var(--d4-sheet-field);
+}
+
+/* Grouped Locations + Cuisine inset cards with 1-tap mobile chip feel */
+#restaurantModal .capture-two-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#restaurantModal .restaurant-location-fields,
+#restaurantModal .restaurant-order-channels,
+#restaurantModal .capture-two-column > .lookup-field {
+  padding: 12px 14px;
+}
+
+#restaurantModal .restaurant-location-fields .lookup-field {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+#restaurantModal .restaurant-location-group-heading {
+  margin-bottom: 6px;
+}
+
+#restaurantModal .restaurant-location-group-heading .field-help {
+  display: none;
+}
+
+#restaurantModal .maps-capture-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  margin-bottom: 8px;
+}
+
+#restaurantModal .capture-choice-trigger {
+  min-height: 46px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+  color: var(--muted);
+  font-weight: 500;
+  box-shadow: none;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+#restaurantModal .capture-choice-trigger[data-has-choice] {
+  background: var(--d4-chip-set-bg);
+  border-color: var(--d4-seg-active-line);
+  color: var(--d4-chip-set-ink);
+  font-weight: 650;
+}
+
+#restaurantModal .capture-choice-trigger:hover {
+  background: var(--d4-sheet-field-hover);
+}
+
+#restaurantModal .capture-choice-trigger[data-has-choice]:hover {
+  background: var(--d4-seg-active);
+}
+
+#restaurantModal .location-add {
+  color: var(--accent-text, var(--accent));
+  font-weight: 650;
+  min-height: 44px;
+}
+
+/* Visit details & disclosures */
+#restaurantModal .restaurant-visit-fields {
+  padding: 12px 16px;
+}
+
+#restaurantModal .restaurant-review-disclosure > summary {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+}
+
+#restaurantModal .capture-disclosure,
+#dishModal .capture-disclosure {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+}
+
+#restaurantModal .capture-disclosure > .capture-disclosure-summary,
+#dishModal .capture-disclosure > .capture-disclosure-summary {
+  padding: 14px 16px;
+  background: transparent;
+  border: 0;
+}
+
+#restaurantModal .capture-disclosure-body,
+#dishModal .capture-disclosure-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--d4-sheet-line);
+}
+
+/* Price EGP bands inside More details */
+#restaurantModal .price-fieldset {
+  border: 0;
+  padding: 12px 0 0;
+  background: transparent;
+}
+
+#restaurantModal .price-segments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#restaurantModal .price-segments label {
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+  padding: 8px 4px;
+  min-height: 52px;
+  box-shadow: none;
+}
+
+#restaurantModal .price-segments label:has(input:checked) {
+  background: var(--d4-seg-active);
+  border-color: var(--d4-seg-active-line);
+  color: var(--d4-seg-active-ink);
+}
+
+#restaurantModal .price-segments label small {
+  font-family: var(--font-display);
+}
+
+#restaurantModal .restaurant-bookmark,
+#restaurantModal .restaurant-fast-food-row {
+  border: 0;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+  padding: 10px 14px;
+}
+
+#restaurantModal .photo-drop-target {
+  border: 1.5px dashed var(--d4-seg-active-line);
+  border-radius: 16px;
+  background: var(--d4-sheet-field);
+}
+
+/* ---------- Dish modal & review modals ---------- */
+
+#dishModal .dish-verdict-field {
+  padding: 14px 16px;
+}
+
+#dishModal .verdict-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--d4-sheet-field);
+  border: 0;
+  border-radius: 14px;
+  padding: 4px;
+}
+
+#dishModal .verdict-choice {
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+}
+
+#dishModal .rating-field,
+#restaurantRatingModal .rating-field,
+#dishReviewModal .rating-field {
+  padding: 14px 16px;
+}
+
+:is(#restaurantModal, #dishModal, #restaurantRatingModal, #dishReviewModal) .rating-field .star-input {
+  background: transparent;
+  border: 0;
+  padding: 4px 0 0;
+  box-shadow: none;
+}
+
+:is(#restaurantRatingModal, #dishReviewModal) .dish-review-card {
+  gap: 12px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+:is(#restaurantRatingModal, #dishReviewModal) .dish-review-identity {
+  border: 0;
+  border-radius: 12px;
+  background: var(--d4-sheet-card);
+  padding: 8px 12px;
+}
+
+:is(#restaurantModal, #dishModal, #restaurantRatingModal, #dishReviewModal) .rating-stepper button {
+  min-height: 44px;
+  min-width: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--d4-sheet-field);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+:is(#restaurantModal, #dishModal, #restaurantRatingModal, #dishReviewModal) .rating-stepper button:hover {
+  background: var(--d4-sheet-field-hover);
+}
+
+/* ---------- Filter sheet ---------- */
+
+#filterSheet .sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#filterSheet .sheet-grid {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+#filterSheet .filter-refinements {
+  padding: 12px 16px;
+}
+
+#filterSheet .filter-refinements .sheet-grid {
+  padding: 12px 0 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+#filterSheet .switch-row {
+  padding: 12px 16px;
+}
+
+#filterSheet .sheet-footer button {
+  min-height: 48px;
+}
+
+/* ---------- Settings, auth, and compact sheets ---------- */
+
+#settingsModal .sync-panel,
+#settingsModal .settings-data,
+#settingsModal .lookup-management {
+  padding: 14px 16px;
+}
+
+#authModal .auth-mode {
+  background: var(--d4-sheet-card);
+  padding: 4px;
+  border-radius: 14px;
+}
+
+#authModal .auth-mode button[aria-pressed="true"] {
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+}
+
+@media (max-width: 360px) {
+  #restaurantModal .price-segments {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 981px) {
+  #restaurantModal .capture-header,
+  #dishModal .capture-header {
+    padding-block: 14px 8px;
+  }
+
+  #restaurantModal .capture-scroll,
+  #dishModal .capture-scroll {
+    padding-top: 8px;
+  }
+
+  .capture-cover-card {
+    min-height: 96px;
+    padding: 10px 16px 10px;
+    gap: 2px;
+  }
+
+  .capture-cover-card .capture-cover-photo-btn {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  .capture-cover-card .restaurant-name-heading {
+    margin-top: 2px;
+  }
+
+  #restaurantModal .capture-section--essential {
+    gap: 8px;
+  }
+
+  #restaurantModal .section-choice-card {
+    min-height: 40px;
+  }
+
+  #restaurantModal .restaurant-location-fields,
+  #restaurantModal .restaurant-order-channels,
+  #restaurantModal .capture-two-column > .lookup-field {
+    padding: 10px 14px;
+  }
+
+  #restaurantModal .maps-capture-card {
+    margin-bottom: 4px;
+  }
+}

@@ -9575,6 +9575,7 @@ function openRestaurantModal(id = null, options = {}) {
   els.nameInput.value = restaurant
     ? restaurant.name ?? ""
     : initial.name || options.name || "";
+  syncRestaurantLiveCover();
   if (els.restaurantFastFood) {
     els.restaurantFastFood.checked = restaurant ? restaurantIsFastFood(restaurant) : Boolean(initial.isFastFood);
   }
@@ -10456,6 +10457,7 @@ function openDishModal(id = null, { fresh = false, restaurantId = currentRestaur
   els.dishModalEyebrow.hidden = false;
   els.saveDishAndAnotherButton.hidden = Boolean(dish);
   els.dishNameInput.value = dish?.name ?? draft?.name ?? "";
+  syncDishLiveCover();
   setVerdictPickerValue(els.dishVerdictPicker, els.dishVerdictInput, dish ? dish.verdict : draft?.verdict ?? "");
   setDishRatingValue(
     dish
@@ -10561,7 +10563,52 @@ els.dishModal.addEventListener("cancel", (event) => {
   closeDishModal();
 });
 
+function syncRestaurantLiveCover() {
+  const card = document.querySelector("#restaurantCoverCard");
+  const photo = document.querySelector("#restaurantCoverPhoto");
+  const label = document.querySelector("#restaurantCoverPhotoLabel");
+  if (!card || !photo || !label) return;
+  const restaurant = state.editingRestaurantId ? restaurantById(state.editingRestaurantId) : null;
+  const seed = state.editingRestaurantId || els.nameInput.value.trim() || "new";
+  card.dataset.cover = String(coverTone(seed));
+  const queued = restaurantPhotoQueue[0]?.preview ?? "";
+  const existing = restaurant ? displayPhotoSrc(restaurantPrimaryMedia(restaurant), "thumb") : "";
+  const src = queued || existing;
+  card.classList.toggle("has-photo", Boolean(src));
+  if (src) {
+    if (photo.getAttribute("src") !== src) photo.src = src;
+    photo.hidden = false;
+  } else {
+    photo.hidden = true;
+    photo.removeAttribute("src");
+  }
+  const n = restaurantPhotoQueue.length;
+  label.textContent = n ? `${n} ${n === 1 ? "photo" : "photos"} ready` : existing ? "Add photos" : "Add photos";
+}
+
+function syncDishLiveCover() {
+  const card = document.querySelector("#dishCoverCard");
+  const photo = document.querySelector("#dishCoverPhoto");
+  const label = document.querySelector("#dishCoverPhotoLabel");
+  if (!card || !photo || !label) return;
+  const seed = state.dishEditorContext?.restaurantId || els.dishNameInput.value.trim() || "dish";
+  card.dataset.cover = String(coverTone(seed));
+  const queued = dishPhotoQueue[0]?.preview ?? "";
+  const src = queued || state.pendingPhoto || "";
+  card.classList.toggle("has-photo", Boolean(src));
+  if (src) {
+    if (photo.getAttribute("src") !== src) photo.src = src;
+    photo.hidden = false;
+  } else {
+    photo.hidden = true;
+    photo.removeAttribute("src");
+  }
+  const n = dishPhotoQueue.length;
+  label.textContent = n ? `${n} ${n === 1 ? "photo" : "photos"} ready` : src ? "Change photo" : "Add photo";
+}
+
 function renderPhotoPreview() {
+  syncDishLiveCover();
   if (dishPhotoQueue.length) {
     els.photoPreview.hidden = false;
     els.photoPreview.classList.add('pending-photo-strip');
@@ -12419,7 +12466,13 @@ els.restaurantForm.addEventListener("change", saveRestaurantDraft);
 els.restaurantForm.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
 });
-els.nameInput.addEventListener("input", scheduleRestaurantDuplicateCheck);
+els.nameInput.addEventListener("input", () => {
+  scheduleRestaurantDuplicateCheck();
+  syncRestaurantLiveCover();
+});
+document.querySelector("#restaurantCoverPhotoButton")?.addEventListener("click", () => {
+  document.querySelector("#restaurantCapturePhotos")?.click();
+});
 els.locationSelect.addEventListener("input", scheduleRestaurantDuplicateCheck);
 els.locationInput.addEventListener("input", scheduleRestaurantDuplicateCheck);
 els.restaurantDuplicateList.addEventListener("click", (event) => {
@@ -12480,7 +12533,13 @@ els.dishReviewForm?.addEventListener("input", () => {
   saveDishReviewDraft();
 });
 els.dishReviewForm?.addEventListener("change", saveDishReviewDraft);
-els.dishNameInput.addEventListener("input", scheduleDishDuplicateCheck);
+els.dishNameInput.addEventListener("input", () => {
+  scheduleDishDuplicateCheck();
+  syncDishLiveCover();
+});
+document.querySelector("#dishCoverPhotoButton")?.addEventListener("click", () => {
+  els.dishPhotoInput?.click();
+});
 els.dishDuplicateList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-dish-duplicate-open-id]");
   if (!button) return;
@@ -14771,6 +14830,8 @@ function renderQueuedPhotos(queue, target) {
     };
     figure.append(image, caption, button); target.append(figure);
   }
+  if (queue === restaurantPhotoQueue) syncRestaurantLiveCover();
+  if (queue === dishPhotoQueue) syncDishLiveCover();
 }
 
 async function rememberQueuedPhoto(pending, extras = {}) {

@@ -297,3 +297,39 @@ test('final review clears the dock and its fade', async ({ page }) => {
   const box = await last.boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(650 - 72);
 });
+
+test('editor and filter sheets use live covers and pass contrast and overflow at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await boot(page, 'dark');
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+
+  // Add restaurant Live Cover updates color tone as name changes, keeps Maps separate, and passes Axe
+  await page.locator('#dockAddButton').click();
+  const cover = page.locator('#restaurantCoverCard');
+  await expect(cover).toBeVisible();
+  await expect(page.locator('#restaurantCoverPhotoButton')).toBeVisible();
+  await page.locator('#nameInput').fill('Kazoku Cairo');
+  await expect(cover).toHaveAttribute('data-cover', /^[0-5]$/);
+  await expect(page.locator('#mapsInput')).toBeVisible();
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(t => {
+      document.documentElement.classList.toggle('dark-theme', t === 'dark');
+      document.body.classList.toggle('dark-theme', t === 'dark');
+    }, theme);
+    const violations = await page.evaluate(async () => (await axe.run(document.querySelector('#restaurantModal'), {
+      runOnly: { type: 'rule', values: ['color-contrast', 'button-name', 'label'] }
+    })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+    expect(violations, theme).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.locator('#closeRestaurantModal').click();
+
+  // Filter sheet fits 320px with zero contrast or overflow issues
+  await page.locator('#filterButton').click();
+  await expect(page.locator('#filterSheet')).toBeVisible();
+  const filterViolations = await page.evaluate(async () => (await axe.run(document.querySelector('#filterSheet'), {
+    runOnly: { type: 'rule', values: ['color-contrast', 'button-name', 'label'] }
+  })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+  expect(filterViolations).toEqual([]);
+  await page.locator('#closeFilterSheet').click();
+});

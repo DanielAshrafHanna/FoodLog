@@ -75,6 +75,7 @@ Current look: [DESIGN.md](DESIGN.md). All of these can change with a design requ
 - **D4-06 Guest entry.** Phones show one slim line with Sign in, which opens both methods. Desktop keeps both buttons in one line.
 - **D4-07 Motion.** Selectors glide without bounce. Elastic motion is for likes, bookmarks and star ratings. The opening photo scales evenly and reveals its crop, so portrait tiles never stretch.
 - **D4-08 Layered CSS.** The build puts `styles.css` in `@layer legacy` and appends `design4.css` unlayered. New rules win at any specificity. This replaces years of selector stacking.
+- **D4-09 Hybrid editor & filter sheets.** All modals and filter sheets use borderless inset cards, soft filled inputs, and teal-tinted active pills/CTAs instead of outlined boxes or stark-white dark-mode slabs. Add/Edit Restaurant and Add/Edit Dish lead with a Live Cover card (`data-cover` food tone or chosen photo + one-tap `Add photos` + bold borderless name input) while keeping Name and Maps link separate (`FORM-01`).
 - **Kept from Design 3.** Dany's Palate wordmarks and portrait icon, warm porcelain and graphite, deep teal, amber ratings, Schibsted Grotesk and Atkinson Hyperlegible Next, bottom sheets, anchored menus, the photo viewer and the Dish Detail sheet.
 
 ## Removed on purpose

@@ -781,10 +781,21 @@ __MODULE_PRELOADS__
             <button class="draft-notice-action" id="discardRestaurantDraft" type="button">Discard draft</button>
           </div>
           <div class="capture-section capture-section--essential">
-            <div class="icon-field">
+            <div class="icon-field capture-cover-card" id="restaurantCoverCard" data-cover="0">
+              <div class="capture-cover-art" aria-hidden="true">
+                <!-- impeccable-disable-next-line broken-image -- src is set dynamically before #restaurantCoverPhoto unhides -->
+                <img class="capture-cover-photo" id="restaurantCoverPhoto" alt="" hidden />
+                <svg class="capture-cover-glyph" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 74h84"/><path d="M26 74a34 34 0 0 1 68 0"/><path d="M55 40a5 5 0 0 1 10 0"/><path d="M12 82h96"/></svg>
+              </div>
+              <div class="capture-cover-top">
+                <button class="capture-cover-photo-btn" id="restaurantCoverPhotoButton" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  <span id="restaurantCoverPhotoLabel">Add photos</span>
+                </button>
+                <span class="capture-cover-required" aria-hidden="true">Required</span>
+              </div>
               <div class="restaurant-name-heading">
                 <label for="nameInput" id="nameInputLabel">Restaurant name</label>
-                <span aria-hidden="true">Required</span>
               </div>
               <span class="icon-field-shell">
                 <svg class="icon-field-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -1106,10 +1117,21 @@ __MODULE_PRELOADS__
             <p class="draft-status" id="dishDraftStatus" role="status" aria-live="polite" hidden></p>
             <button class="draft-notice-action" id="discardDishDraft" type="button">Discard draft</button>
           </div>
-          <div class="dish-name-field">
+          <div class="dish-name-field capture-cover-card capture-cover-card--dish" id="dishCoverCard" data-cover="0">
+            <div class="capture-cover-art" aria-hidden="true">
+              <!-- impeccable-disable-next-line broken-image -- src is set dynamically before #dishCoverPhoto unhides -->
+              <img class="capture-cover-photo" id="dishCoverPhoto" alt="" hidden />
+              <svg class="capture-cover-glyph" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="58" r="34"/><circle cx="60" cy="58" r="21"/><path d="M16 32v48M104 32v48"/></svg>
+            </div>
+            <div class="capture-cover-top">
+              <button class="capture-cover-photo-btn" id="dishCoverPhotoButton" type="button">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                <span id="dishCoverPhotoLabel">Add photo</span>
+              </button>
+              <span class="capture-cover-required" aria-hidden="true">Required</span>
+            </div>
             <div class="restaurant-name-heading">
               <label for="dishNameInput">Dish name</label>
-              <span aria-hidden="true">Required</span>
             </div>
             <input id="dishNameInput" name="dishName" required placeholder="Dish name…" autocomplete="off" />
           </div>
