@@ -1485,30 +1485,48 @@ html.dark-theme {
   gap: 10px;
 }
 
+.capture-cover-photo-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgb(16 16 14 / 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
+.capture-cover-photo-sep {
+  width: 1px;
+  height: 20px;
+  background: rgb(255 255 255 / 0.24);
+  flex: none;
+}
+
 .capture-cover-photo-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 999px;
-  background: rgb(16 16 14 / 0.56);
+  border-radius: 0;
+  background: transparent;
   color: #fff;
   font-family: var(--font-body);
   font-size: 0.875rem;
   font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms var(--ease-out);
 }
 
 .capture-cover-photo-btn:hover {
-  background: rgb(16 16 14 / 0.74);
+  background: rgb(255 255 255 / 0.14);
 }
 
 .capture-cover-photo-btn:focus-visible {
   outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .capture-cover-required {
@@ -1517,15 +1535,16 @@ html.dark-theme {
   color: var(--d4-score);
 }
 
+/* Keep the real <label> accessible for screen readers while the cover prompt carries the visual name once. */
 .capture-cover-card .restaurant-name-heading {
-  margin: 4px 0 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   padding: 0;
-}
-
-.capture-cover-card .restaurant-name-heading label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.88);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 #restaurantModal .capture-cover-card .icon-field-shell,
@@ -1802,10 +1821,18 @@ html.dark-theme {
   padding: 10px 14px;
 }
 
+#restaurantModal .restaurant-photo-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 #restaurantModal .photo-drop-target {
   border: 1.5px dashed var(--d4-seg-active-line);
   border-radius: 16px;
   background: var(--d4-sheet-field);
+  min-height: 56px;
+  padding: 10px 12px;
 }
 
 /* ---------- Dish modal & review modals ---------- */
@@ -1922,7 +1949,14 @@ html.dark-theme {
 }
 
 @media (max-width: 360px) {
-  #restaurantModal .price-segments {
+  .capture-cover-photo-btn {
+    padding: 0 10px;
+    font-size: 0.8125rem;
+    gap: 5px;
+  }
+
+  #restaurantModal .price-segments,
+  #restaurantModal .restaurant-photo-targets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

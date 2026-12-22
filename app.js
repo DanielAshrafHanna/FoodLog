@@ -8949,6 +8949,7 @@ function syncRestaurantFormSectionUI() {
       : (isOrderIn ? "Add order-in place" : "Add restaurant");
   }
   if (els.nameInputLabel) els.nameInputLabel.textContent = isOrderIn ? "Place name" : "Restaurant name";
+  if (els.nameInput) els.nameInput.placeholder = isOrderIn ? "Place name" : "Restaurant name";
   if (els.restaurantIntentLegend) els.restaurantIntentLegend.textContent = isOrderIn ? "Order status" : "Visit status";
   if (els.restaurantIntentWantLabel) els.restaurantIntentWantLabel.textContent = isOrderIn ? "Not ordered" : "Not visited";
   if (els.restaurantIntentBeenLabel) els.restaurantIntentBeenLabel.textContent = isOrderIn ? "Ordered" : "Visited";
@@ -10583,7 +10584,7 @@ function syncRestaurantLiveCover() {
     photo.removeAttribute("src");
   }
   const n = restaurantPhotoQueue.length;
-  label.textContent = n ? `${n} ${n === 1 ? "photo" : "photos"} ready` : existing ? "Add photos" : "Add photos";
+  label.textContent = n ? `${n} ready` : "Gallery";
 }
 
 function syncDishLiveCover() {
@@ -10604,7 +10605,7 @@ function syncDishLiveCover() {
     photo.removeAttribute("src");
   }
   const n = dishPhotoQueue.length;
-  label.textContent = n ? `${n} ${n === 1 ? "photo" : "photos"} ready` : src ? "Change photo" : "Add photo";
+  label.textContent = n ? `${n} ready` : "Gallery";
 }
 
 function renderPhotoPreview() {
@@ -12470,6 +12471,9 @@ els.nameInput.addEventListener("input", () => {
   scheduleRestaurantDuplicateCheck();
   syncRestaurantLiveCover();
 });
+document.querySelector("#restaurantCoverCameraButton")?.addEventListener("click", () => {
+  document.querySelector("#restaurantCameraPhotos")?.click();
+});
 document.querySelector("#restaurantCoverPhotoButton")?.addEventListener("click", () => {
   document.querySelector("#restaurantCapturePhotos")?.click();
 });
@@ -12536,6 +12540,9 @@ els.dishReviewForm?.addEventListener("change", saveDishReviewDraft);
 els.dishNameInput.addEventListener("input", () => {
   scheduleDishDuplicateCheck();
   syncDishLiveCover();
+});
+document.querySelector("#dishCoverCameraButton")?.addEventListener("click", () => {
+  els.dishCameraInput?.click();
 });
 document.querySelector("#dishCoverPhotoButton")?.addEventListener("click", () => {
   els.dishPhotoInput?.click();
@@ -15093,20 +15100,23 @@ function resumeQueuedPhotoUploads({ retryFailed = false } = {}) {
 }
 
 const restaurantCaptureInput = document.querySelector('#restaurantCapturePhotos');
+const restaurantCameraInput = document.querySelector('#restaurantCameraPhotos');
 els.restaurantModal.addEventListener('cancel', event => {
   event.preventDefault();
   if (state.submitting.has('restaurant')) return;
   closeRestaurantModal();
 });
-restaurantCaptureInput.addEventListener('change', async () => {
-  await queuePhotos([...restaurantCaptureInput.files], restaurantPhotoQueue, document.querySelector('#restaurantCapturePreview'), {
+async function handleRestaurantCaptureFiles(input) {
+  await queuePhotos([...input.files], restaurantPhotoQueue, document.querySelector('#restaurantCapturePreview'), {
     kind: 'restaurant',
     restaurantId: restaurantQueueOwner === 'new' ? '' : restaurantQueueOwner ?? '',
     dishId: '',
     userId: photoQueueUserId()
   });
-  restaurantCaptureInput.value = '';
-});
+  input.value = '';
+}
+restaurantCaptureInput.addEventListener('change', () => handleRestaurantCaptureFiles(restaurantCaptureInput));
+restaurantCameraInput?.addEventListener('change', () => handleRestaurantCaptureFiles(restaurantCameraInput));
 const contributionDialog = document.querySelector('#photoContributionModal');
 let contributionReturnFocus = null;
 contributionDialog.addEventListener('close', () => {

@@ -303,11 +303,14 @@ test('editor and filter sheets use live covers and pass contrast and overflow at
   await boot(page, 'dark');
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
 
-  // Add restaurant Live Cover updates color tone as name changes, keeps Maps separate, and passes Axe
+  // Add restaurant Live Cover has Camera + Gallery split pill, single clean name prompt, keeps Maps separate, and passes Axe
   await page.locator('#dockAddButton').click();
   const cover = page.locator('#restaurantCoverCard');
   await expect(cover).toBeVisible();
+  await expect(page.locator('#restaurantCoverCameraButton')).toBeVisible();
   await expect(page.locator('#restaurantCoverPhotoButton')).toBeVisible();
+  await expect(page.locator('#restaurantCameraPhotos')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('#nameInput')).toHaveAttribute('placeholder', 'Restaurant name');
   await page.locator('#nameInput').fill('Kazoku Cairo');
   await expect(cover).toHaveAttribute('data-cover', /^[0-5]$/);
   await expect(page.locator('#mapsInput')).toBeVisible();

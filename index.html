@@ -788,10 +788,17 @@ __MODULE_PRELOADS__
                 <svg class="capture-cover-glyph" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 74h84"/><path d="M26 74a34 34 0 0 1 68 0"/><path d="M55 40a5 5 0 0 1 10 0"/><path d="M12 82h96"/></svg>
               </div>
               <div class="capture-cover-top">
-                <button class="capture-cover-photo-btn" id="restaurantCoverPhotoButton" type="button">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
-                  <span id="restaurantCoverPhotoLabel">Add photos</span>
-                </button>
+                <div class="capture-cover-photo-group" role="group" aria-label="Add restaurant photos">
+                  <button class="capture-cover-photo-btn" id="restaurantCoverCameraButton" type="button" aria-label="Take photo with camera">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                    <span>Camera</span>
+                  </button>
+                  <span class="capture-cover-photo-sep" aria-hidden="true"></span>
+                  <button class="capture-cover-photo-btn" id="restaurantCoverPhotoButton" type="button" aria-label="Choose photos from gallery">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6"/></svg>
+                    <span id="restaurantCoverPhotoLabel">Gallery</span>
+                  </button>
+                </div>
                 <span class="capture-cover-required" aria-hidden="true">Required</span>
               </div>
               <div class="restaurant-name-heading">
@@ -799,7 +806,7 @@ __MODULE_PRELOADS__
               </div>
               <span class="icon-field-shell">
                 <svg class="icon-field-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                <input id="nameInput" name="restaurantName" required placeholder="Enter a name" autocomplete="organization" />
+                <input id="nameInput" name="restaurantName" required placeholder="Restaurant name" autocomplete="organization" />
               </span>
             </div>
 
@@ -1025,11 +1032,18 @@ __MODULE_PRELOADS__
           <section class="restaurant-capture-photos">
             <h3>Photos</h3>
             <p class="field-help">Anytime, even before a visit. Credited to you.</p>
-            <label class="photo-drop-target">
-              <svg class="photo-drop-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-              <span><strong>Choose photos</strong><small>From library or camera</small></span>
-              <input id="restaurantCapturePhotos" type="file" accept="image/*" multiple />
-            </label>
+            <div class="restaurant-photo-targets">
+              <label class="photo-drop-target">
+                <svg class="photo-drop-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                <span><strong>Take photo</strong><small>Open camera</small></span>
+                <input id="restaurantCameraPhotos" type="file" accept="image/*" capture="environment" />
+              </label>
+              <label class="photo-drop-target">
+                <svg class="photo-drop-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span><strong>Choose photos</strong><small>From gallery</small></span>
+                <input id="restaurantCapturePhotos" type="file" accept="image/*" multiple />
+              </label>
+            </div>
             <div class="pending-photo-strip" id="restaurantCapturePreview"></div>
             <div class="photo-upload-progress" id="restaurantUploadProgress" role="status" aria-live="polite" hidden>
               <div><strong data-upload-label>Uploading photos</strong><span data-upload-count>0%</span></div>
@@ -1124,16 +1138,23 @@ __MODULE_PRELOADS__
               <svg class="capture-cover-glyph" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="58" r="34"/><circle cx="60" cy="58" r="21"/><path d="M16 32v48M104 32v48"/></svg>
             </div>
             <div class="capture-cover-top">
-              <button class="capture-cover-photo-btn" id="dishCoverPhotoButton" type="button">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
-                <span id="dishCoverPhotoLabel">Add photo</span>
-              </button>
+              <div class="capture-cover-photo-group" role="group" aria-label="Add dish photo">
+                <button class="capture-cover-photo-btn" id="dishCoverCameraButton" type="button" aria-label="Take dish photo with camera">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l1.5-2h5L16 5h4v15H4V5z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  <span>Camera</span>
+                </button>
+                <span class="capture-cover-photo-sep" aria-hidden="true"></span>
+                <button class="capture-cover-photo-btn" id="dishCoverPhotoButton" type="button" aria-label="Choose dish photo from gallery">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6"/></svg>
+                  <span id="dishCoverPhotoLabel">Gallery</span>
+                </button>
+              </div>
               <span class="capture-cover-required" aria-hidden="true">Required</span>
             </div>
             <div class="restaurant-name-heading">
               <label for="dishNameInput">Dish name</label>
             </div>
-            <input id="dishNameInput" name="dishName" required placeholder="Dish name…" autocomplete="off" />
+            <input id="dishNameInput" name="dishName" required placeholder="Dish name" autocomplete="off" />
           </div>
 
           <section class="duplicate-warning" id="dishDuplicateWarning" aria-labelledby="dishDuplicateTitle" aria-live="polite" tabindex="-1" hidden>

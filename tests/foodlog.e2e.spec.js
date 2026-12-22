@@ -1155,7 +1155,7 @@ test("marks visit status, filters Not visited vs Visited, and shows removable fi
 
   await page.getByRole("button", { name: "Add restaurant" }).click();
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
-  await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveAttribute("placeholder", "Enter a name");
+  await expect(dialog.getByLabel("Restaurant name", {exact:true})).toHaveAttribute("placeholder", "Restaurant name");
   await dialog.getByLabel("Restaurant name", {exact:true}).fill("Untried Noodle Bar");
   await saveRestaurantPlace(dialog);
   await expect(dialog).toBeHidden();
