@@ -453,10 +453,9 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .journal-section-bar {
     grid-area: sections;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 2px 8px;
+    gap: 12px;
     width: auto;
     margin: 0;
     padding: 0;
@@ -474,7 +473,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     width: auto;
     min-height: 44px;
     padding: 0;
-    font-size: clamp(1.25rem, 5.6vw, 1.5rem);
+    font-size: clamp(1.25rem, 5.8vw, 1.5rem);
     line-height: 1.1;
   }
 
@@ -485,82 +484,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .mobile-browse-meta {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     max-width: none;
-    margin: 0 0 0 auto;
+    margin: 0;
     padding: 0;
-  }
-
-  .mobile-layout-switch {
-    position: relative;
-    display: inline-grid;
-    grid-template-columns: 44px 44px;
-    align-items: center;
-    padding: 2px;
-    border-radius: 12px;
-    background: var(--panel-soft);
-  }
-
-  .mobile-layout-thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 44px;
-    height: 40px;
-    border-radius: 10px;
-    background: var(--panel);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-    pointer-events: none;
-    transform: translate3d(0, 0, 0);
-    transition: transform 220ms var(--ease-out);
-  }
-
-  .mobile-layout-switch[data-layout-mode="list"] .mobile-layout-thumb {
-    transform: translate3d(44px, 0, 0);
-  }
-
-  html.dark-theme .mobile-layout-thumb {
-    background: var(--surface-pressed, #383632);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.32);
-  }
-
-  html[data-overlay-input="keyboard"] .mobile-layout-thumb {
-    transition: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .mobile-layout-thumb {
-      transition: none;
-    }
-  }
-
-  .mobile-layout-btn {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 40px;
-    min-width: 44px;
-    min-height: 44px;
-    margin-block: -2px;
-    padding: 0;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    transition: color 160ms var(--ease-out);
-  }
-
-  .mobile-layout-btn.active {
-    color: var(--ink);
-  }
-
-  .mobile-layout-btn:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
   }
 
   .mobile-browse-count {
@@ -581,12 +508,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     font-size: 0.9375rem;
   }
 
-  @media (max-width: 380px) {
-    .journal-section-switch { gap: 10px; }
-    .mobile-browse-meta { gap: 2px; }
-    .mobile-layout-switch { padding: 0; }
-    .mobile-layout-thumb { top: 0; left: 0; height: 44px; }
-    .mobile-layout-btn { height: 44px; margin-block: 0; }
+  @media (max-width: 359px) {
     #mobileSortLabel { display: none; }
   }
 
@@ -835,8 +757,139 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 }
 
+/* Feed view switcher inside Account menu and Settings modal (phones only) */
+.layout-choice-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--menu-tile);
+  --seg-pill-bg: var(--panel);
+  --seg-pill-ink: var(--ink);
+  --seg-pill-radius: 10px;
+  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+
+html.dark-theme .layout-choice-group {
+  --seg-pill-bg: var(--surface-pressed, #3d3b37);
+  --seg-pill-ink: var(--ink);
+  --seg-pill-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+}
+
+.layout-choice {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layout-choice[aria-checked="true"] {
+  background: var(--seg-pill-bg);
+  color: var(--seg-pill-ink);
+  font-weight: 700;
+}
+
+.layout-choice-group[data-segmented-enhanced="true"] .layout-choice[aria-checked="true"] {
+  background: transparent;
+}
+
+.layout-choice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.settings-layout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--d4-sheet-card);
+}
+
+.settings-layout-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--d4-sheet-field);
+}
+
+.settings-layout-switch .mobile-layout-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 10px;
+  background: var(--d4-seg-active);
+  border: 1px solid var(--d4-seg-active-line);
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms var(--ease-out);
+}
+
+.settings-layout-switch[data-layout-mode="list"] .mobile-layout-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
+html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-layout-switch .mobile-layout-thumb {
+    transition: none;
+  }
+}
+
+.settings-layout-switch .mobile-layout-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color 160ms var(--ease-out);
+}
+
+.settings-layout-switch .mobile-layout-btn.active {
+  color: var(--d4-seg-active-ink);
+}
+
+.settings-layout-switch .mobile-layout-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 @media (min-width: 981px) {
-  .mobile-layout-switch {
+  .account-menu-layout,
+  .settings-layout-panel {
     display: none;
   }
 

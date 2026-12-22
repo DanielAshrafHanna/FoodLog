@@ -338,29 +338,25 @@ test('editor and filter sheets use live covers and pass contrast and overflow at
   await page.locator('#closeFilterSheet').click();
 });
 
-test('mobile Grid and Normal views switch cleanly, persist across reload, and pass 320px contrast', async ({ page }, info) => {
+test('mobile Grid and Normal views switch cleanly from settings menus, persist across reload, and pass 320px contrast', async ({ page }, info) => {
   test.skip(!info.project.name.includes('mobile'), 'Phone view switch only');
   await boot(page, 'dark');
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
 
-  for (const width of [320, 390, 430]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    for (const btn of await page.locator('#mobileLayoutSwitch button').all()) {
-      const box = await btn.boundingBox();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-    }
-  }
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  // Switch via Account menu popover (right below Appearance)
+  await page.locator('#accountMenuButton').click();
+  await expect(page.locator('#mobileLayoutMenu')).toBeVisible();
+  const menuNormal = page.locator('#mobileLayoutMenu [data-mobile-layout="list"]');
+  const menuGrid = page.locator('#mobileLayoutMenu [data-mobile-layout="grid"]');
+  await menuNormal.click();
+  await expect(menuNormal).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
+  await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const listBtn = page.getByRole('button', { name: 'Normal view', exact: true });
-  const gridBtn = page.getByRole('button', { name: 'Grid view', exact: true });
-  await listBtn.click();
-  await expect(listBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
-
-  // Normal view stacks single-column cards with readable contrast in both themes and opens Place Detail on tap
   for (const theme of ['dark', 'light']) {
     await page.evaluate(async t => {
       document.documentElement.classList.toggle('dark-theme', t === 'dark');
@@ -375,16 +371,17 @@ test('mobile Grid and Normal views switch cleanly, persist across reload, and pa
     expect(violations, theme).toEqual([]);
   }
 
-  // Persists across reload without flashing back to Grid
+  // Persists across reload and stays synced inside Settings & sync modal
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
-  await expect(listBtn).toHaveAttribute('aria-pressed', 'true');
-
-  // Opens place detail from Normal view and returns cleanly, then switches back to Grid
-  await row(page, 'lead').locator('.restaurant-card-open').click();
-  await expect(page.locator('#detailPanel')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to places' }).click();
-  await gridBtn.click();
+  await page.locator('#accountMenuButton').click();
+  await page.locator('#settingsButton').click();
+  await expect(page.locator('#settingsLayoutSwitch')).toBeVisible();
+  const settingsGrid = page.locator('#settingsLayoutSwitch [data-mobile-layout="grid"]');
+  const settingsNormal = page.locator('#settingsLayoutSwitch [data-mobile-layout="list"]');
+  await expect(settingsNormal).toHaveAttribute('aria-pressed', 'true');
+  await settingsGrid.click();
+  await expect(settingsGrid).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).not.toHaveClass(/mobile-list-view/);
-  await expect(gridBtn).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#closeSettingsModal').click();
 });

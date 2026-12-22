@@ -173,6 +173,19 @@ __MODULE_PRELOADS__
                   </button>
                 </div>
               </div>
+              <div class="account-menu-theme account-menu-layout" role="group" aria-labelledby="accountLayoutLabel">
+                <span class="account-menu-label" id="accountLayoutLabel" role="presentation">Feed view</span>
+                <div class="layout-choice-group" id="mobileLayoutMenu" role="none">
+                  <button class="layout-choice active" type="button" role="menuitemradio" aria-checked="true" data-mobile-layout="grid">
+                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2"/></svg>
+                    <span>Grid</span>
+                  </button>
+                  <button class="layout-choice" type="button" role="menuitemradio" aria-checked="false" data-mobile-layout="list">
+                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="14" height="4.5" rx="1.2"/><rect x="3" y="11.5" width="14" height="4.5" rx="1.2"/></svg>
+                    <span>Normal</span>
+                  </button>
+                </div>
+              </div>
               <div class="account-menu-items account-menu-items--secondary" role="none">
                 <button id="refreshLogButton" class="account-menu-item" type="button" role="menuitem" aria-label="Refresh log">
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"></path><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"></path></svg>
@@ -252,15 +265,6 @@ __MODULE_PRELOADS__
             </div>
             <div class="mobile-browse-meta" id="mobileBrowseMeta">
               <span class="mobile-browse-count" id="mobileBrowseCount" aria-live="polite" aria-atomic="true"></span>
-              <div class="mobile-layout-switch" id="mobileLayoutSwitch" role="group" aria-label="Feed view" data-layout-mode="grid">
-                <span class="mobile-layout-thumb" aria-hidden="true"></span>
-                <button class="mobile-layout-btn active" type="button" data-mobile-layout="grid" aria-label="Grid view" aria-pressed="true" title="Grid view">
-                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2"/></svg>
-                </button>
-                <button class="mobile-layout-btn" type="button" data-mobile-layout="list" aria-label="Normal view" aria-pressed="false" title="Normal view">
-                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3.5" width="14" height="4.5" rx="1.2"/><rect x="3" y="11.5" width="14" height="4.5" rx="1.2"/></svg>
-                </button>
-              </div>
               <button class="mobile-sort-trigger" id="mobileSortButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterChoiceMenu" aria-label="Sort: Recent">
                 <span id="mobileSortLabel">Recent</span>
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
@@ -383,6 +387,21 @@ __MODULE_PRELOADS__
           </div>
           <button class="icon-button ghost" type="button" id="closeSettingsModal" aria-label="Close"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></button>
         </div>
+
+        <section class="settings-layout-panel" aria-labelledby="settingsLayoutLabel">
+          <span class="sync-label" id="settingsLayoutLabel">Feed view</span>
+          <div class="mobile-layout-switch settings-layout-switch" id="settingsLayoutSwitch" role="group" aria-labelledby="settingsLayoutLabel" data-layout-mode="grid">
+            <span class="mobile-layout-thumb" aria-hidden="true"></span>
+            <button class="mobile-layout-btn active" type="button" data-mobile-layout="grid" aria-pressed="true">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2"/></svg>
+              <span>Grid</span>
+            </button>
+            <button class="mobile-layout-btn" type="button" data-mobile-layout="list" aria-pressed="false">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="14" height="4.5" rx="1.2"/><rect x="3" y="11.5" width="14" height="4.5" rx="1.2"/></svg>
+              <span>Normal</span>
+            </button>
+          </div>
+        </section>
 
         <section class="sync-panel t-acc" id="syncPanel" data-open="false" aria-label="Sync status">
           <button class="sync-panel-toggle" id="syncPanelToggle" type="button" aria-expanded="false" aria-controls="syncPanelBody">

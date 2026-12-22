@@ -8478,14 +8478,16 @@ function syncMobileLayoutUI() {
   const mode = state.mobileLayout === "list" ? "list" : "grid";
   const narrow = window.innerWidth <= 980;
   document.documentElement.classList.toggle("mobile-list-view", narrow && mode === "list");
-  const switcher = document.querySelector("#mobileLayoutSwitch");
-  if (!switcher) return;
-  switcher.dataset.layoutMode = mode;
-  switcher.querySelectorAll("[data-mobile-layout]").forEach((button) => {
+  document.querySelectorAll("[data-layout-mode]").forEach((switcher) => {
+    switcher.dataset.layoutMode = mode;
+  });
+  document.querySelectorAll("[data-mobile-layout]").forEach((button) => {
     const active = button.dataset.mobileLayout === mode;
     button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
+    if (button.getAttribute("role") === "menuitemradio") button.setAttribute("aria-checked", String(active));
+    else button.setAttribute("aria-pressed", String(active));
   });
+  segmentedPills?.mobileLayoutMenu?.sync?.();
 }
 
 function setMobileLayout(layout, { animate = true } = {}) {
@@ -12366,6 +12368,8 @@ document.querySelector("#deleteRestaurantButton").addEventListener("click", dele
 els.accountMenu?.addEventListener("click", (event) => {
   const choice = event.target.closest("[data-theme-choice]");
   if (choice) setThemePreference(choice.dataset.themeChoice);
+  const layout = event.target.closest("[data-mobile-layout]");
+  if (layout) setMobileLayout(layout.dataset.mobileLayout, { animate: event.detail !== 0 });
 });
 els.accountSignOutButton?.addEventListener("click", () => {
   closeAccountMenu();
@@ -12382,11 +12386,11 @@ els.accountMenu?.addEventListener("beforetoggle", (event) => {
 });
 els.accountMenu?.addEventListener("toggle", (event) => {
   if (event.newState !== "open") return;
-  syncSegmentedPills(["themeChoice"], { immediate: true });
+  syncSegmentedPills(["themeChoice", "mobileLayoutMenu"], { immediate: true });
   requestAnimationFrame(() => els.accountMenu?.querySelector('[role="menuitem"]:not([hidden])')?.focus());
 });
 els.accountMenu?.addEventListener("keydown", (event) => {
-  const items = Array.from(els.accountMenu.querySelectorAll('[role^="menuitem"]:not([hidden])'));
+  const items = Array.from(els.accountMenu.querySelectorAll('[role^="menuitem"]:not([hidden])')).filter((el) => el.getClientRects().length > 0);
   if (!items.length) return;
   const currentIndex = items.indexOf(document.activeElement);
   let nextIndex = currentIndex;
@@ -13301,6 +13305,10 @@ var segmentedPills = {
   }),
   themeChoice: bindSegmentedPill(document.querySelector(".theme-choice-group"), {
     itemSelector: ".theme-choice",
+    variant: "tonal"
+  }),
+  mobileLayoutMenu: bindSegmentedPill(document.querySelector("#mobileLayoutMenu"), {
+    itemSelector: ".layout-choice",
     variant: "tonal"
   }),
   authMode: bindSegmentedPill(document.querySelector(".auth-mode"), {
@@ -15662,7 +15670,7 @@ for (const [form, guide] of [[els.restaurantForm,restaurantGuide],[els.dishForm,
   },true);
 }
 
-document.querySelector("#mobileLayoutSwitch")?.addEventListener("click", (event) => {
+document.querySelector("#settingsLayoutSwitch")?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-mobile-layout]");
   if (!button) return;
   setMobileLayout(button.dataset.mobileLayout, { animate: event.detail !== 0 });
