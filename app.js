@@ -553,6 +553,13 @@ const state = {
       return "grid";
     }
   })(),
+  mobileLayout: (() => {
+    try {
+      return localStorage.getItem("plate-log-mobile-layout-v1") === "list" ? "list" : "grid";
+    } catch {
+      return "grid";
+    }
+  })(),
   desktopDetailOpen: false,
   mobileDetailOpen: false,
   playlistFilter: "all",
@@ -8465,6 +8472,81 @@ function syncPrimaryNavUI() {
   });
 }
 
+const mobileLayoutAnimations = new WeakMap();
+
+function syncMobileLayoutUI() {
+  const mode = state.mobileLayout === "list" ? "list" : "grid";
+  const narrow = window.innerWidth <= 980;
+  document.documentElement.classList.toggle("mobile-list-view", narrow && mode === "list");
+  const switcher = document.querySelector("#mobileLayoutSwitch");
+  if (!switcher) return;
+  switcher.dataset.layoutMode = mode;
+  switcher.querySelectorAll("[data-mobile-layout]").forEach((button) => {
+    const active = button.dataset.mobileLayout === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function setMobileLayout(layout, { animate = true } = {}) {
+  const next = layout === "list" ? "list" : "grid";
+  if (state.mobileLayout === next) return;
+  const rows = [...(els.restaurantList?.querySelectorAll(".restaurant-row[data-id]") ?? [])];
+  const beforeRects = new Map();
+  let anchor = null;
+  let anchorTop = 0;
+  for (const row of rows) {
+    mobileLayoutAnimations.get(row)?.cancel();
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < window.innerHeight) {
+      beforeRects.set(row.dataset.id, { left: rect.left, top: rect.top });
+      if (!anchor && rect.bottom > 110) {
+        anchor = row;
+        anchorTop = rect.top;
+      }
+    }
+  }
+  const hadScroll = window.scrollY > 40;
+  state.mobileLayout = next;
+  try { localStorage.setItem("plate-log-mobile-layout-v1", next); } catch { /* ignore storage errors */ }
+  syncMobileLayoutUI();
+  if (hadScroll && anchor) {
+    const shift = anchor.getBoundingClientRect().top - anchorTop;
+    if (Math.abs(shift) > 1) window.scrollBy(0, shift);
+  }
+  const skipMotion = !animate || document.documentElement.dataset.overlayInput === "keyboard" || typeof Element.prototype.animate !== "function";
+  if (skipMotion) return;
+  const reduced = prefersReducedMotion();
+  const visible = rows.filter((row) => {
+    const r = row.getBoundingClientRect();
+    return r.bottom > -24 && r.top < window.innerHeight + 24;
+  }).slice(0, 10);
+  visible.forEach((row, index) => {
+    if (reduced) {
+      const anim = row.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+      mobileLayoutAnimations.set(row, anim);
+      return;
+    }
+    const prev = beforeRects.get(row.dataset.id);
+    const after = row.getBoundingClientRect();
+    const dx = prev ? Math.max(-140, Math.min(140, prev.left - after.left)) : 0;
+    const dy = prev ? Math.max(-110, Math.min(110, prev.top - after.top)) : 14;
+    const anim = row.animate(
+      [
+        { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.96)`, opacity: 0.72 },
+        { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 }
+      ],
+      {
+        duration: 260,
+        delay: Math.min(index * 18, 108),
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+        fill: "backwards"
+      }
+    );
+    mobileLayoutAnimations.set(row, anim);
+  });
+}
+
 function setDesktopLayout(layout) {
   const next = layout === "split" ? "split" : "grid";
   const surfaceChanged = state.activeSurface !== "places";
@@ -8729,6 +8811,7 @@ function render() {
   document.documentElement.classList.toggle("desktop-grid-view", desktopGridMode);
   document.documentElement.classList.toggle("desktop-split-view", desktopSplitMode);
   document.documentElement.classList.toggle("desktop-grid-detail-open", desktopGridDetailOpen);
+  syncMobileLayoutUI();
   if (els.desktopDetailScrim) els.desktopDetailScrim.hidden = !desktopGridDetailOpen;
   const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
   const mobileDockAvailable = narrowLayout && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
@@ -15579,6 +15662,13 @@ for (const [form, guide] of [[els.restaurantForm,restaurantGuide],[els.dishForm,
   },true);
 }
 
+document.querySelector("#mobileLayoutSwitch")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-mobile-layout]");
+  if (!button) return;
+  setMobileLayout(button.dataset.mobileLayout, { animate: event.detail !== 0 });
+});
+
+syncMobileLayoutUI();
 configureRestaurantPriceBands();
 initSyncPanel();
 boot();

@@ -315,9 +315,10 @@ test('editor and filter sheets use live covers and pass contrast and overflow at
   await expect(cover).toHaveAttribute('data-cover', /^[0-5]$/);
   await expect(page.locator('#mapsInput')).toBeVisible();
   for (const theme of ['dark', 'light']) {
-    await page.evaluate(t => {
+    await page.evaluate(async t => {
       document.documentElement.classList.toggle('dark-theme', t === 'dark');
       document.body.classList.toggle('dark-theme', t === 'dark');
+      await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
     }, theme);
     const violations = await page.evaluate(async () => (await axe.run(document.querySelector('#restaurantModal'), {
       runOnly: { type: 'rule', values: ['color-contrast', 'button-name', 'label'] }
@@ -335,4 +336,55 @@ test('editor and filter sheets use live covers and pass contrast and overflow at
   })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
   expect(filterViolations).toEqual([]);
   await page.locator('#closeFilterSheet').click();
+});
+
+test('mobile Grid and Normal views switch cleanly, persist across reload, and pass 320px contrast', async ({ page }, info) => {
+  test.skip(!info.project.name.includes('mobile'), 'Phone view switch only');
+  await boot(page, 'dark');
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    for (const btn of await page.locator('#mobileLayoutSwitch button').all()) {
+      const box = await btn.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const listBtn = page.getByRole('button', { name: 'Normal view', exact: true });
+  const gridBtn = page.getByRole('button', { name: 'Grid view', exact: true });
+  await listBtn.click();
+  await expect(listBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
+
+  // Normal view stacks single-column cards with readable contrast in both themes and opens Place Detail on tap
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(async t => {
+      document.documentElement.classList.toggle('dark-theme', t === 'dark');
+      document.body.classList.toggle('dark-theme', t === 'dark');
+      await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
+    }, theme);
+    const [a, b] = await Promise.all(['tile-a', 'tile-b'].map(id => row(page, id).boundingBox()));
+    expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+    const violations = await page.evaluate(async () => (await axe.run(document.querySelector('#mainContent'), {
+      runOnly: { type: 'rule', values: ['color-contrast', 'button-name'] }
+    })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+    expect(violations, theme).toEqual([]);
+  }
+
+  // Persists across reload without flashing back to Grid
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/mobile-list-view/);
+  await expect(listBtn).toHaveAttribute('aria-pressed', 'true');
+
+  // Opens place detail from Normal view and returns cleanly, then switches back to Grid
+  await row(page, 'lead').locator('.restaurant-card-open').click();
+  await expect(page.locator('#detailPanel')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to places' }).click();
+  await gridBtn.click();
+  await expect(page.locator('html')).not.toHaveClass(/mobile-list-view/);
+  await expect(gridBtn).toHaveAttribute('aria-pressed', 'true');
 });

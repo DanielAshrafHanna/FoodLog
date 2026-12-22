@@ -143,8 +143,8 @@ This file describes the current look. It is a default, not a limit: a design req
 
 | Surface | Current design |
 |---|---|
-| Phone feed | Edge-to-edge photos, 3px apart. Lead 84vw tall, wide 60vw, pairs 54vw. Grow for long names below the bookmark. No photo: a colored cover in the same grid. |
-| Phone controls | 60px header plus safe area. Underline the dining mode and active filters. Fade 28px of each overflowing edge, clear of sticky actions. Leave 96px plus safe area below the feed for the dock. |
+| Phone feed | Default Grid view: edge-to-edge photos, 3px apart (lead 84vw, wide 60vw, pairs 54vw, colored covers for no-photo places). Normal view: single-column horizontal cards with 88px rounded thumbnail/cover, name, score, meta, quote, and bookmark. |
+| Phone controls | 60px header plus safe area. Underline the dining mode, toggle Grid or Normal view beside Sort, and underline active filters. Fade 28px of each overflowing edge, clear of sticky actions. Leave 96px plus safe area below the feed for the dock. |
 | Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead. |
 | Desktop Split | List rows beside the place. |
 | Place page | Photo with name, score and facts; quote; visit and Maps; notes; tabs. |
