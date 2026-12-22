@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-22. Design 4.0 is live from branch `design3.0` at `a9f08f0`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-23. Design 4.0 is live from branch `design3.0` at `3d55ce5`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -95,6 +95,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **2026-12-23 Full-surface Design 4.0 & tactile overdrive live (`3d55ce5`).** Polished Place hero/nav, dark-glass dish verdicts, inset Reviews & Dish Detail, uncluttered Mobile Normal cards, calm Desktop Grid/Split, unified dark ocean-teal CTAs, scoped hero parallax, expanded cover morph, lead+pair skeletons, and left-24px edge-swipe reliability over filter pills.
 - **2026-12-22 Grid / Normal switcher moved to settings menus live (`a9f08f0`).** Removed the toggle from the phone home bar and added synced `Feed view` (`Grid | Normal`) controls inside both the Account menu and Settings & sync modal.
 - **2026-12-22 Mobile Grid / Normal view switch live (`c2d3fee`).** Persisted segmented toggle beside Sort (`plate-log-mobile-layout-v1`) with sliding thumb, scroll-anchored WAAPI FLIP animation, and clean single-column Design 4.0 list cards.
 - **2026-12-22 Cover camera & single name prompt live (`fc9fbc2`).** Removed duplicate cover label (`Restaurant name` / `Place name` / `Dish name`) and added one-tap `Camera | Gallery` split glass pill on both Live Covers plus `Take photo | Choose photos` in More details.
@@ -104,4 +105,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **2026-12-14 `f1ff5f8` live.** Fixed a guest startup crash: Supabase `rpc()` returns a thenable without `.catch()`, so wrap it in `Promise.resolve()`.
 - **2026-12-14 `6607ff7`, `063dc70` live.** Native Google sign-in, privacy page, accessibility fixes.
 - **2026-12-12 `64b01cd` live.** Offline changes separated by editor.
-- **2026-12-08 `ba64a2d` live.** Bundled app, stamped caching, faster search and startup.
