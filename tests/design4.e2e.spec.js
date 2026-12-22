@@ -411,3 +411,55 @@ test('a long rated place title clears the photo controls at 320px', async ({ pag
   const controls = await hero.locator('.hero-photos-button').boundingBox();
   expect(title.y).toBeGreaterThanOrEqual(controls.y + controls.height);
 });
+
+test('Add restaurant manages photos solely from the top Live Cover with clean one-tap removal', async ({ page }, info) => {
+  const mobile = info.project.name.includes('mobile');
+  if (mobile) await page.setViewportSize({ width: 320, height: 740 });
+  await boot(page, 'dark');
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+
+  const addButton = mobile ? page.locator('#dockAddButton') : page.locator('#quickAddButton');
+  await addButton.click();
+  const modal = page.locator('#restaurantModal');
+  const cover = modal.locator('#restaurantCoverCard');
+  const removeBtn = modal.locator('#restaurantCoverRemoveButton');
+  const preview = modal.locator('#restaurantCapturePreview');
+
+  // Bottom duplicate photo uploader is gone.
+  await expect(modal.locator('.restaurant-capture-photos')).toHaveCount(0);
+  await expect(removeBtn).toBeHidden();
+
+  // Selecting 1 photo shows it on the Live Cover with a top-right Remove control and no duplicate tray clutter.
+  await modal.locator('#restaurantCapturePhotos').setInputFiles({ name: 'cover-1.jpg', mimeType: 'image/jpeg', buffer: photograph });
+  await expect(cover).toHaveClass(/has-photo/);
+  await expect(removeBtn).toBeVisible();
+  await expect(preview).toHaveClass(/is-single-clean/);
+  const removeBox = await removeBtn.boundingBox();
+  if (mobile) {
+    expect(removeBox.width).toBeGreaterThanOrEqual(44);
+    expect(removeBox.height).toBeGreaterThanOrEqual(44);
+  }
+  await removeBtn.click();
+  await expect(cover).not.toHaveClass(/has-photo/);
+  await expect(removeBtn).toBeHidden();
+  await expect(preview.locator('img')).toHaveCount(0);
+
+  // Selecting 2 photos shows the compact top filmstrip right below the Live Cover with individual removal & cover selection.
+  await modal.locator('#restaurantCapturePhotos').setInputFiles([
+    { name: 'first.jpg', mimeType: 'image/jpeg', buffer: photograph },
+    { name: 'second.jpg', mimeType: 'image/jpeg', buffer: photograph }
+  ]);
+  await expect(preview).not.toHaveClass(/is-single-clean/);
+  await expect(preview.locator('img')).toHaveCount(2);
+  await preview.getByRole('button', { name: 'Set second.jpg as cover photo' }).click();
+  await expect(preview.locator('.capture-tray-item').first().locator('img')).toHaveAttribute('alt', 'second.jpg');
+  await preview.getByRole('button', { name: 'Remove first.jpg from selection' }).click();
+  await expect(preview.locator('img')).toHaveCount(1);
+  await expect(preview).toHaveClass(/is-single-clean/);
+
+  const violations = await page.evaluate(async () => (await axe.run(document.querySelector('#restaurantModal'), {
+    runOnly: { type: 'rule', values: ['color-contrast', 'button-name', 'label'] }
+  })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+  expect(violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

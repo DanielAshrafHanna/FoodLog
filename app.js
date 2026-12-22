@@ -10672,6 +10672,8 @@ function syncRestaurantLiveCover() {
   const card = document.querySelector("#restaurantCoverCard");
   const photo = document.querySelector("#restaurantCoverPhoto");
   const label = document.querySelector("#restaurantCoverPhotoLabel");
+  const required = document.querySelector("#restaurantCoverRequired");
+  const removeButton = document.querySelector("#restaurantCoverRemoveButton");
   if (!card || !photo || !label) return;
   const restaurant = state.editingRestaurantId ? restaurantById(state.editingRestaurantId) : null;
   const seed = state.editingRestaurantId || els.nameInput.value.trim() || "new";
@@ -10679,7 +10681,9 @@ function syncRestaurantLiveCover() {
   const queued = restaurantPhotoQueue[0]?.preview ?? "";
   const existing = restaurant ? displayPhotoSrc(restaurantPrimaryMedia(restaurant), "thumb") : "";
   const src = queued || existing;
+  const n = restaurantPhotoQueue.length;
   card.classList.toggle("has-photo", Boolean(src));
+  card.classList.toggle("has-queued-photo", n > 0);
   if (src) {
     if (photo.getAttribute("src") !== src) photo.src = src;
     photo.hidden = false;
@@ -10687,8 +10691,12 @@ function syncRestaurantLiveCover() {
     photo.hidden = true;
     photo.removeAttribute("src");
   }
-  const n = restaurantPhotoQueue.length;
-  label.textContent = n ? `${n} ready` : "Gallery";
+  label.textContent = n > 1 ? `${n} ready` : "Gallery";
+  if (required) required.hidden = n > 0;
+  if (removeButton) {
+    removeButton.hidden = n === 0;
+    removeButton.setAttribute("aria-label", n > 1 ? "Remove cover photo" : "Remove selected photo");
+  }
 }
 
 function syncDishLiveCover() {
@@ -12582,6 +12590,14 @@ document.querySelector("#restaurantCoverCameraButton")?.addEventListener("click"
 });
 document.querySelector("#restaurantCoverPhotoButton")?.addEventListener("click", () => {
   document.querySelector("#restaurantCapturePhotos")?.click();
+});
+document.querySelector("#restaurantCoverRemoveButton")?.addEventListener("click", async () => {
+  const active = restaurantPhotoQueue[0];
+  if (!active) return;
+  await removeQueuedPhoto(restaurantPhotoQueue, active, document.querySelector("#restaurantCapturePreview"));
+  if (!restaurantPhotoQueue.length) {
+    document.querySelector("#restaurantCoverPhotoButton")?.focus({ preventScroll: true });
+  }
 });
 els.locationSelect.addEventListener("input", scheduleRestaurantDuplicateCheck);
 els.locationInput.addEventListener("input", scheduleRestaurantDuplicateCheck);
@@ -14941,31 +14957,83 @@ async function hydrateQueuedPhotos(queue, target, scope, { ownerMatches = () => 
   }
 }
 
+async function removeQueuedPhoto(queue, photo, target) {
+  const index = queue.indexOf(photo);
+  if (index < 0) return;
+  photo.cancelled = true;
+  URL.revokeObjectURL(photo.preview);
+  queue.splice(index, 1);
+  await forgetQueuedPhoto(photo.id);
+  if (queue === dishPhotoQueue) {
+    state.pendingPhotoFile = queue[0]?.file ?? null;
+    renderPhotoPreview();
+    saveDishDraft();
+  } else {
+    renderQueuedPhotos(queue, target);
+  }
+  await refreshPhotoRecoveryStatus();
+}
+
 function renderQueuedPhotos(queue, target) {
+  if (!target) return;
+  const isCoverTray = target.classList.contains("capture-cover-tray");
+  const hasStatusWarning = queue.some((photo) => photo.persisted === false || photo.stage === "failed");
+  if (isCoverTray) {
+    target.classList.toggle("is-single-clean", queue.length === 1 && !hasStatusWarning);
+    target.classList.toggle("has-warning", hasStatusWarning);
+  }
   target.replaceChildren();
-  for (const photo of queue) {
+  for (const [index, photo] of queue.entries()) {
     const figure = document.createElement('figure');
     const photoName = photo.name || photo.file?.name || 'Photo';
     const image = document.createElement('img'); image.src = photo.preview; image.alt = photoName;
+    const isWarning = photo.persisted === false || photo.stage === 'failed';
     const caption = document.createElement('figcaption');
     caption.textContent = photo.persisted === false ? 'Selected · recovery copy unavailable' : photo.stage === 'failed' ? 'Needs retry' : 'Ready to upload';
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'text-action'; button.textContent = 'Remove';
+    if (isCoverTray && !isWarning) caption.className = 'visually-hidden';
+    else if (isCoverTray && isWarning) caption.className = 'capture-tray-status';
+
+    const button = document.createElement('button'); button.type = 'button';
     button.setAttribute('aria-label', `Remove ${photoName} from selection`);
-    button.onclick = async () => {
-      photo.cancelled = true;
-      URL.revokeObjectURL(photo.preview);
-      queue.splice(queue.indexOf(photo), 1);
-      await forgetQueuedPhoto(photo.id);
-      if (queue === dishPhotoQueue) {
-        state.pendingPhotoFile = queue[0]?.file ?? null;
-        renderPhotoPreview();
-        saveDishDraft();
+    if (isCoverTray) {
+      figure.className = `capture-tray-item${index === 0 ? ' is-cover' : ''}${isWarning ? ' is-warning' : ''}`;
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'capture-tray-thumb-wrap';
+      if (queue.length > 1 && index > 0) {
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'capture-tray-select';
+        selectBtn.setAttribute('aria-label', `Set ${photoName} as cover photo`);
+        selectBtn.append(image);
+        selectBtn.onclick = () => {
+          const currentIdx = queue.indexOf(photo);
+          if (currentIdx > 0) {
+            queue.splice(currentIdx, 1);
+            queue.unshift(photo);
+            renderQueuedPhotos(queue, target);
+          }
+        };
+        thumbWrap.append(selectBtn);
       } else {
-        renderQueuedPhotos(queue, target);
+        thumbWrap.append(image);
       }
-      await refreshPhotoRecoveryStatus();
-    };
-    figure.append(image, caption, button); target.append(figure);
+      if (index === 0 && queue.length > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'capture-tray-cover-badge';
+        badge.textContent = 'Cover';
+        thumbWrap.append(badge);
+      }
+      button.className = 'capture-tray-remove';
+      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
+      button.onclick = () => removeQueuedPhoto(queue, photo, target);
+      thumbWrap.append(button);
+      figure.append(thumbWrap, caption);
+    } else {
+      button.className = 'text-action'; button.textContent = 'Remove';
+      button.onclick = () => removeQueuedPhoto(queue, photo, target);
+      figure.append(image, caption, button);
+    }
+    target.append(figure);
   }
   if (queue === restaurantPhotoQueue) syncRestaurantLiveCover();
   if (queue === dishPhotoQueue) syncDishLiveCover();
@@ -15676,7 +15744,7 @@ function createRestaurantCapture() {
     els.nameInput.focus({preventScroll:true});
     els.nameInput.dispatchEvent(new Event('input', {bubbles:true}));
   });
-  const extras = createCaptureDisclosure('restaurantMoreDetails', 'More details', 'Price, playlists, description, and photos', [...rq('#planDetails').children, rq('.restaurant-capture-photos')]);
+  const extras = createCaptureDisclosure('restaurantMoreDetails', 'More details', 'Price, playlists, and description', [...rq('#planDetails').children]);
   rq('#planDetails').remove();
   rq('#restaurantHeldReview').after(extras);
   return {

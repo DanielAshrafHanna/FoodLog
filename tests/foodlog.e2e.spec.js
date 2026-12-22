@@ -310,8 +310,11 @@ test("keeps restaurant essentials together with one persistent save action", asy
   await expect(dialog.locator('.capture-actions > button:visible')).toHaveText(['Save restaurant']);
   const more = dialog.getByRole('button', {name: /More details/});
   await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(dialog.locator('#restaurantCoverCameraButton')).toBeVisible();
+  await expect(dialog.locator('#restaurantCoverPhotoButton')).toBeVisible();
+  await expect(dialog.locator('.restaurant-capture-photos')).toHaveCount(0);
   await more.click();
-  await expect(dialog.locator('#restaurantCapturePhotos')).toBeVisible();
+  await expect(dialog.locator('#notesInput')).toBeVisible();
   await more.click();
   await expect(dialog.locator('#restaurantMoreDetailsPanel')).toHaveJSProperty('inert', true);
 });
@@ -357,7 +360,8 @@ test("opens Details and Memories before a name, then Save still requires the nam
   const dialog = page.getByRole("dialog", { name: "Add restaurant" });
   await expect(hasPhoneChoices(page) ? dialog.getByRole("button", { name: "Choose location" }) : dialog.getByLabel("Location (optional)")).toBeVisible();
   await dialog.getByRole("button", { name: /More details/ }).click();
-  await expect(dialog.locator("#restaurantCapturePhotos")).toBeVisible();
+  await expect(dialog.locator("#notesInput")).toBeVisible();
+  await expect(dialog.locator("#restaurantCoverPhotoButton")).toBeVisible();
   await dialog.getByRole("button", { name: "Save restaurant", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("#restaurantErrorSummary")).toBeVisible();

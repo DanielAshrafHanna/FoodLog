@@ -149,7 +149,7 @@ This file describes the current look. It is a default, not a limit: a design req
 | Desktop Split | Borderless inset list cards with calm teal selection tint and frosted cover camera icons beside the Place page. |
 | Place page | Photo with name, score and facts; photo-only parallax with fully opaque text and a hero that grows to fit long names; frosted scrolled header with title reveal on phone and desktop; quote; visit and Maps; warm inset Good to know note; tabs. |
 | Dishes & Reviews | Dishes share the feed rhythm (10px gaps, 16px corners) with translucent glass verdict chips over photos and warm inset rows for no-photo dishes. Reviews and Dish Detail use borderless inset cards, warm tonal avatars, and sentence-case section labels. |
-| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs (deep teal in light mode, ocean teal `#7cc4d2` in dark mode across sheets, FABs, and primary actions). Add/Edit Restaurant and Add/Edit Dish open with a Live Cover card. |
+| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs (deep teal in light mode, ocean teal `#7cc4d2` in dark mode across sheets, FABs, and primary actions). Add/Edit Restaurant manages photos solely from the top Live Cover card (`Camera | Gallery`, frosted one-tap `Remove`, and a compact top filmstrip for 2+ photos); Add/Edit Dish also leads with a Live Cover card. |
 | Map | Fills the window, muted tiles, teal pins. |
 
 ## Text on photos

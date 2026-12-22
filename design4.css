@@ -2026,6 +2026,193 @@ html.dark-theme {
   color: var(--d4-score);
 }
 
+.capture-cover-required[hidden],
+.capture-cover-remove-btn[hidden] {
+  display: none;
+}
+
+.capture-cover-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(16 16 14 / 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.capture-cover-remove-btn:hover {
+  background: rgb(161 62 52 / 0.88);
+}
+
+.capture-cover-remove-btn:active {
+  transform: scale(0.96);
+}
+
+.capture-cover-remove-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+/* Compact top photo filmstrip below Live Cover (visible for 2+ photos or recovery warnings) */
+.capture-cover-tray {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 8px 8px 4px 2px;
+  margin: -4px 0 0;
+  scrollbar-width: none;
+}
+
+.capture-cover-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.capture-cover-tray:empty {
+  display: none;
+}
+
+.capture-cover-tray.is-single-clean {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.capture-cover-tray .capture-tray-item {
+  flex: 0 0 auto;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.capture-cover-tray .capture-tray-thumb-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  overflow: visible;
+}
+
+.capture-cover-tray .capture-tray-thumb-wrap img {
+  display: block;
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+html.dark-theme .capture-cover-tray .capture-tray-thumb-wrap img {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+.capture-cover-tray .capture-tray-item.is-cover .capture-tray-thumb-wrap img {
+  box-shadow: 0 0 0 2px var(--accent-text, var(--accent));
+}
+
+.capture-cover-tray .capture-tray-select {
+  display: block;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.capture-cover-tray .capture-tray-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.capture-cover-tray .capture-tray-cover-badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(16 16 14 / 0.76);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.capture-cover-tray .capture-tray-remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 2px solid var(--d4-sheet-bg);
+  border-radius: 999px;
+  background: rgb(22 22 20 / 0.88);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.capture-cover-tray .capture-tray-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.capture-cover-tray .capture-tray-remove:hover {
+  background: #a13e34;
+}
+
+.capture-cover-tray .capture-tray-remove:active {
+  transform: scale(0.92);
+}
+
+.capture-cover-tray .capture-tray-remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.capture-cover-tray .capture-tray-status {
+  max-width: 140px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--danger, #a13e34);
+}
+
+html.dark-theme .capture-cover-tray .capture-tray-status {
+  color: #f0a496;
+}
+
 /* Keep the real <label> accessible for screen readers while the cover prompt carries the visual name once. */
 .capture-cover-card .restaurant-name-heading {
   position: absolute;
@@ -2312,20 +2499,6 @@ html.dark-theme {
   padding: 10px 14px;
 }
 
-#restaurantModal .restaurant-photo-targets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-#restaurantModal .photo-drop-target {
-  border: 1.5px dashed var(--d4-seg-active-line);
-  border-radius: 16px;
-  background: var(--d4-sheet-field);
-  min-height: 56px;
-  padding: 10px 12px;
-}
-
 /* ---------- Dish modal & review modals ---------- */
 
 #dishModal .dish-verdict-field {
@@ -2446,8 +2619,16 @@ html.dark-theme {
     gap: 5px;
   }
 
-  #restaurantModal .price-segments,
-  #restaurantModal .restaurant-photo-targets {
+  .capture-cover-remove-btn {
+    width: 44px;
+    padding: 0;
+  }
+
+  .capture-cover-remove-label {
+    display: none;
+  }
+
+  #restaurantModal .price-segments {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2470,6 +2651,12 @@ html.dark-theme {
   }
 
   .capture-cover-card .capture-cover-photo-btn {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  .capture-cover-card .capture-cover-remove-btn {
+    min-width: 36px;
     min-height: 36px;
     padding: 0 12px;
   }
