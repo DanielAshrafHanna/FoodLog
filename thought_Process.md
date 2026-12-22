@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-22. Design 4.0 is live from branch `design3.0` at `fc9fbc2`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-22. Design 4.0 is live from branch `design3.0` at `c2d3fee`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -95,6 +95,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **2026-12-22 Mobile Grid / Normal view switch live (`c2d3fee`).** Persisted segmented toggle beside Sort (`plate-log-mobile-layout-v1`) with sliding thumb, scroll-anchored WAAPI FLIP animation, and clean single-column Design 4.0 list cards.
 - **2026-12-22 Cover camera & single name prompt live (`fc9fbc2`).** Removed duplicate cover label (`Restaurant name` / `Place name` / `Dish name`) and added one-tap `Camera | Gallery` split glass pill on both Live Covers plus `Take photo | Choose photos` in More details.
 - **2026-12-22 Hybrid editor & filter sheets live (`7e06b22`).** D4-09: Live Cover cards on Add/Edit Restaurant and Add/Edit Dish plus borderless inset cards and teal CTAs across all editor, review, filter, auth, and settings sheets.
 - **2026-12-22 Design 4.0 mobile refinements live (`37aad65`).** Adaptive bright-photo scrims, smaller scores, 4-state filter rail fades clear of sticky actions, sliding dining-mode underline, 60px phone header, 1–2–1–2 feed rhythm, matching 17px no-photo tile titles, and slimmer dock with 72px fade.
