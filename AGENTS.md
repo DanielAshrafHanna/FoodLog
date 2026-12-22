@@ -14,7 +14,7 @@ These rules apply to work in this repository.
 
 ## Pushing & deploying to production
 
-- **Source of truth & target:** GitHub `DanielAshrafHanna/FoodLog` branch `design3.0` → Cloudflare Workers Builds → Worker `foodlog` (`https://food.danyhanna.uk`). Never push to production without Dany's approval in the current task. Design 4.0 lives on `design4.0-food-first`; it goes live only when Dany approves merging it into `design3.0`.
+- **Source of truth & target:** GitHub `DanielAshrafHanna/FoodLog` branch `design3.0` → Cloudflare Workers Builds → Worker `foodlog` (`https://food.danyhanna.uk`). Never push to production without Dany's approval in the current task. Design 4.0 is live on `design3.0`; the branch keeps its old name because Cloudflare deploys from it.
 - **Pre-push verification:** Run `npm run cloudflare:check` (syntax checks, Vitest unit/contract suite, `dist/` build, and `wrangler deploy --dry-run`) plus relevant Playwright E2E specs (`npx playwright test ...`) using disposable fixtures only. Never commit `dist/`, `config.js`, `build-id.txt`, or secrets.
 - **Deploy trigger:** Commit cleanly on `design3.0` and run `git push origin design3.0`. Cloudflare Workers Builds automatically runs `npm ci && npm run check && RELEASE_CHANNEL="Design 3.0" npm run build` and deploys via `npx wrangler deploy`, preserving the dashboard custom domain and runtime secrets (`keep_vars: true` in `wrangler.jsonc`). Do not manually edit a Worker `VERSION` or commit `dist/`.
 - **Post-push verification:** Wait ~60s for Workers Builds to finish, then verify live production independently from Git:

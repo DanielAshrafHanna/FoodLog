@@ -821,7 +821,7 @@ Catalog maintenance regressions: Clear Location/Cuisine must retain focus and dr
 - Mix in a non-image or an image above 20 MB. Identify the invalid item, keep the other photos and disable submission until the selection is valid. At 320px, verify a multilingual destination and both footer buttons fit.
 - Check keyboard focus, contrast, dismissal and viewport bounds in the account, place, dish and filter menus. See [photo review tests](tests/ux-upgrade-2026-12-02.e2e.spec.js) and [menu coverage](tests/menus-and-filters.e2e.spec.js).
 
-## Design 4.0 · 2026-12-22 (local, `design4.0-food-first`)
+## Design 4.0 · 2026-12-22 (live `394b066`)
 
 Earlier entries about card shape, spacing, control placement, pill bounce or thumbnail size describe Design 3 and no longer apply. Their data, focus, gesture and scroll rules still do.
 

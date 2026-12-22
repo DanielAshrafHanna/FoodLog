@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-22 for Design 4.0 (branch `design4.0-food-first`, local, not deployed). Production still runs `design3.0` at `f1ff5f8`.
+Updated 2026-12-22. Design 4.0 is live from branch `design3.0` at `394b066`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -94,7 +94,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
-- **2026-12-22 Design 4.0 built locally.** D4-01 to D4-08, plus: the left edge now always starts Back, and Map wording explains missing pins. An older `design4.0` branch (Bistro Atlas, 28 November) is unrelated and untouched.
+- **2026-12-22 Design 4.0 live (`394b066`).** Dany approved it after comparing a preview on his phone. D4-01 to D4-08, plus: the left edge now always starts Back, and Map wording explains missing pins. An older `design4.0` branch (Bistro Atlas, 28 November) is unrelated and untouched.
 - **2026-12-14 `f1ff5f8` live.** Fixed a guest startup crash: Supabase `rpc()` returns a thenable without `.catch()`, so wrap it in `Promise.resolve()`.
 - **2026-12-14 `6607ff7`, `063dc70` live.** Native Google sign-in, privacy page, accessibility fixes.
 - **2026-12-12 `64b01cd` live.** Offline changes separated by editor.
