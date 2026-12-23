@@ -10,15 +10,15 @@
   --d4-on-photo: #fff;
   --d4-on-photo-quiet: #f1ece4;
   --d4-score: #ffc766;
-  --d4-photo-control: rgb(18 18 15 / 0.58);
-  --d4-photo-control-hover: rgb(18 18 15 / 0.76);
-  --d4-photo-control-rim: rgb(255 255 255 / 0.18);
-  --d4-nav-glass: rgb(248 247 244 / 0.97);
+  --d4-photo-control: rgb(16 16 14 / 0.72);
+  --d4-photo-control-hover: rgb(16 16 14 / 0.86);
+  --d4-photo-control-rim: rgb(255 255 255 / 0.16);
+  --d4-nav-glass: rgb(248 247 244 / 0.98);
   --d4-gap: 3px;
 }
 
 html.dark-theme {
-  --d4-nav-glass: rgb(20 21 19 / 0.96);
+  --d4-nav-glass: rgb(20 21 19 / 0.98);
 }
 
 ::selection {
@@ -285,8 +285,8 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
 
 .card-media-bookmark {
   background: var(--d4-photo-control);
-  backdrop-filter: blur(10px) saturate(1.4);
-  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: #fff;
   border: 0;
   box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
@@ -468,8 +468,8 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     border: 0;
     border-radius: 50%;
     background: var(--d4-photo-control);
-    backdrop-filter: blur(10px) saturate(1.4);
-    -webkit-backdrop-filter: blur(10px) saturate(1.4);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     color: #fff;
     box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
     transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
@@ -1452,8 +1452,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
     translate: -50% 0;
     min-height: 36px;
     background: var(--d4-photo-control);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 0;
     box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
     transition: background-color 150ms var(--ease-out);
@@ -1501,8 +1501,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   min-height: 44px;
   border: 0;
   background: var(--d4-photo-control);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: #fff;
   box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
 }
@@ -1670,8 +1670,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
     right: 8px;
     z-index: 2;
     background: var(--d4-photo-control);
-    backdrop-filter: blur(10px) saturate(1.4);
-    -webkit-backdrop-filter: blur(10px) saturate(1.4);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     color: #fff;
     border: 0;
     box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
@@ -1775,7 +1775,8 @@ html.dark-theme {
   border-color: var(--d4-sheet-line);
 }
 
-:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-choice-heading) {
+:is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-header, .capture-choice-heading) {
+  background: var(--d4-sheet-bg);
   border-bottom: 0;
 }
 
@@ -1980,9 +1981,10 @@ html.dark-theme {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  background: rgb(16 16 14 / 0.56);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--d4-photo-control);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
   overflow: hidden;
 }
 
@@ -2041,11 +2043,11 @@ html.dark-theme {
   padding: 0 13px;
   border: 0;
   border-radius: 999px;
-  background: rgb(16 16 14 / 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--d4-photo-control);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: #fff;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
   font-family: var(--font-body);
   font-size: 0.875rem;
   font-weight: 650;
@@ -2741,8 +2743,8 @@ html.dark-theme #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) 
 
 .detail-panel.is-detail-scrolled .detail-mobile-nav {
   background: var(--d4-nav-glass);
-  backdrop-filter: blur(20px) saturate(1.5);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom-color: var(--d4-sheet-line);
   pointer-events: auto;
 }
@@ -2794,8 +2796,8 @@ html.dark-theme #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) 
 
   html.desktop-grid-view .detail-panel.is-detail-scrolled .detail-mobile-nav {
     background: var(--d4-nav-glass);
-    backdrop-filter: blur(20px) saturate(1.5);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-bottom-color: var(--d4-sheet-line);
   }
 
@@ -2952,8 +2954,8 @@ html.dark-theme .dish-card:not(.dish-card--row)::after {
 }
 
 .dish-card:not(.dish-card--row) .dish-verdict-badge {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-width: 1px;
   border-style: solid;
 }
@@ -3414,8 +3416,8 @@ html.dark-theme #dishReviewsSheet .dish-sheet-score-pill strong {
     display: grid;
     place-items: center;
     background: var(--d4-photo-control);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     color: #fff;
     box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
   }
@@ -3467,5 +3469,139 @@ html:not(.desktop-split-view):not(.mobile-list-view) .restaurant-loading-row .re
     grid-column: span 2;
     grid-row: span 2;
     min-height: 544px;
+  }
+}
+
+
+/* ---------- 8. Mobile GPU & Overlay Compositor Hardening ---------- */
+/*
+  Prevent Android Chromium (Skia/Vulkan) render-pass tearing and delayed menu
+  painting caused by stacked backdrop-filter blurs across dialogs, popovers,
+  backdrops, and scrolling photo lists, and by the legacy steps(1, end)
+  transparent-surface keyframe during FAB-sheet entrance.
+*/
+
+dialog::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgb(14 16 15 / 0.54);
+}
+
+html.dark-theme dialog::backdrop {
+  background: rgb(0 0 0 / 0.68);
+}
+
+dialog.place-action-sheet::backdrop {
+  background: rgb(0 0 0 / 0.16);
+}
+
+html.dark-theme dialog.place-action-sheet::backdrop {
+  background: rgb(0 0 0 / 0.36);
+}
+
+/* Crisp opaque surfaces for popup menus & sheets: paint on frame 1 with zero blur lag. */
+.account-menu-panel,
+.choice-menu,
+dialog.place-action-sheet > .sheet-card {
+  background: var(--menu-glass-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#accountMenu .account-menu-item:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#accountMenu .account-menu-item > svg {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--menu-tile);
+  color: var(--accent-text, var(--accent));
+  flex: none;
+}
+
+.detail-panel .detail-hero-circle,
+.detail-panel .detail-mobile-nav .detail-swipe-hint,
+.detail-section-nav,
+.top-rail.is-scrolled,
+#restaurantModalActions,
+#dishForm .capture-actions,
+.mobile-dock-pill:not([hidden]),
+#dishReviewsSheet .dish-sheet-mini-header,
+#dishReviewsSheet .dish-reviews-card.has-dish-photo .dish-sheet-header-actions .dish-sheet-circle-btn,
+#dishReviewsSheet .dish-photo-contributor-chip,
+#dishReviewsSheet .dish-detail-carousel .dish-photo-pagination,
+.dish-thumb-count,
+#placePhotoStage :is(.pending-photo-remove, #photoReviewPosition, #photoReviewFit svg) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.detail-section-nav {
+  background: var(--bg);
+}
+
+.top-rail.is-scrolled {
+  background: var(--panel);
+}
+
+html:not(.dark-theme) .top-rail.is-scrolled {
+  background: #fff;
+}
+
+.detail-panel .detail-hero-circle {
+  background: var(--d4-photo-control);
+  border-color: var(--d4-photo-control-rim);
+}
+
+#dishReviewsSheet .dish-sheet-mini-header {
+  background: var(--d4-sheet-bg);
+  border-bottom-color: var(--d4-sheet-line);
+}
+
+#dishReviewsSheet .dish-reviews-card.has-dish-photo .dish-sheet-header-actions .dish-sheet-circle-btn,
+#dishReviewsSheet .dish-photo-contributor-chip,
+#dishReviewsSheet .dish-detail-carousel .dish-photo-pagination {
+  background: var(--d4-photo-control);
+}
+
+.mobile-dock-pill:not([hidden]) {
+  background: var(--panel);
+}
+
+html.dark-theme .mobile-dock-pill:not([hidden]) {
+  background: var(--d4-sheet-card);
+}
+
+/* Keep FAB-origin sheet surface color aligned with Design 4.0, keep the card above
+   ::before, and never flip .modal-card/.capture-card to transparent via steps(1, end). */
+@keyframes d4-sheet-form-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 680px) and (prefers-reduced-motion: no-preference) {
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion],
+  html.dark-theme :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion] {
+    --add-sheet-surface: var(--d4-sheet-bg);
+  }
+
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion] > :is(.capture-card, .modal-card) {
+    position: relative;
+    z-index: 1;
+  }
+
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] > :is(.capture-card, .modal-card) {
+    animation: d4-sheet-form-in 180ms var(--ease-out) backwards;
+    background-color: var(--d4-sheet-bg);
+  }
+
+  :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] :is(.capture-header, .modal-header) {
+    animation: none;
+    background-color: var(--d4-sheet-bg);
   }
 }
