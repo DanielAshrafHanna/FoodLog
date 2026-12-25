@@ -36,6 +36,24 @@ async function boot(page, theme = 'light', records = places) {
 }
 const row = (page, id) => page.locator(`.restaurant-row[data-id="${id}"]`);
 
+test('short restaurant tabs show content after scrolling to the last dish', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const dishes = Array.from({ length: 20 }, (_, index) => ({ ...places[0].dishes[1], id: `soup-${index}` }));
+  await boot(page, 'dark', [{ ...places[0], dishes }]);
+  await row(page, 'lead').click();
+  const panel = page.locator('#detailPanel');
+  for (const [tab, item] of [['reviews', '#restaurantReviewsBody'], ['photos', '.library-tile']]) {
+    await page.locator('#detail-tab-dishes').click();
+    await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const last = panel.locator('.dish-card').last();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    expect((await last.boundingBox()).y + (await last.boundingBox()).height)
+      .toBeLessThanOrEqual((await page.locator('#detailFab').boundingBox()).y);
+    await page.locator(`#detail-tab-${tab}`).click();
+    await expect(panel.locator(item).first()).toBeInViewport();
+  }
+});
+
 for (const theme of ['light', 'dark']) test(`${theme} feed leads with one photo, pairs the rest, and stays readable from 320px`, async ({ page }, info) => {
   await boot(page, theme);
   const widths = info.project.name.includes('mobile') ? [320, 390, 430, 768] : [1024, 1440];

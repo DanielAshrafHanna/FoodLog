@@ -14519,6 +14519,15 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   const panel = els.detailPanel.querySelector(`#detail-${section}-panel`);
   if (preserveScroll) {
     els.detailPanel.scrollTop = scrollTop;
+    // A long menu can leave the entire next list above the sticky tabs.
+    // Drop the extra scroll extent only when there is no content in view.
+    if (changed && view.extents[section] > 0 && panel?.lastElementChild &&
+        panel.lastElementChild.getBoundingClientRect().bottom <=
+        els.detailPanel.querySelector('.detail-section-nav').getBoundingClientRect().bottom) {
+      view.extents[section] = 0;
+      applyDetailSection({ immediateIndicator: true });
+      els.detailPanel.scrollTop = detailSectionAnchor();
+    }
   } else if (changed || opener) els.detailPanel.scrollTop = detailSectionAnchor() + (view.scrolls[section] ?? 0);
   rememberDetailSectionPosition();
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});

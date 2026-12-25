@@ -252,14 +252,17 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   });
   expect(fabHitId).toBe("detailFab");
   const expectClearAction = async () => {
-    const bounds = await page.locator("#detailPanel").evaluate(panel => ({
-      viewportHeight: window.innerHeight,
-      scrollBottom: panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight,
-      actionTop: document.querySelector("#detailFab").getBoundingClientRect().top
-    }));
-    expect(bounds.viewportHeight - bounds.scrollBottom).toBeLessThanOrEqual(52);
-    expect(await detailFab.evaluate(button => button.offsetHeight)).toBeGreaterThanOrEqual(44);
-    expect(bounds.actionTop).toBeGreaterThanOrEqual(bounds.scrollBottom);
+    await expect.poll(() => page.locator("#detailPanel").evaluate(panel => {
+      const action = document.querySelector("#detailFab").getBoundingClientRect();
+      const content = panel.querySelector('[role="tabpanel"]:not([hidden])');
+      const remaining = panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+      return {
+        fullHeight: panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight >= innerHeight - 1,
+        bottomRight: Math.abs(innerWidth - action.right - 16) <= 1 && Math.abs(innerHeight - action.bottom - 16) <= 1,
+        touchTarget: action.height >= 44 && action.width >= 44,
+        lastItemClear: content.getBoundingClientRect().bottom - remaining <= action.top
+      };
+    })).toEqual({ fullHeight: true, bottomRight: true, touchTarget: true, lastItemClear: true });
   };
   await expectClearAction();
   const memberships = page.locator(".detail-playlists");

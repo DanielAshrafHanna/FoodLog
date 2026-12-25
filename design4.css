@@ -2689,23 +2689,46 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 /* ---------- Design 4.0 Full-Surface Polish & Tactile Overdrive ---------- */
 
-/* Keep the fixed action clear of scrolling dishes and the home indicator. */
-@media (max-width: 980px) {
-  body.has-detail-fab .list-layout.mobile-detail-open .detail-panel {
-    border-bottom-width: calc(52px + env(safe-area-inset-bottom));
-  }
-
-  .detail-floating-fab {
-    min-height: 44px;
-    bottom: calc(4px + env(safe-area-inset-bottom));
-    padding-inline: 20px;
-  }
+/* Floating creation controls share the softer teal used for selections.
+   The panel scrolls behind the button, with space to reveal the last item. */
+body.has-detail-fab .detail-panel {
+  border-bottom-width: 0;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
-/* 1. Unified Design 4.0 Primary Actions (calm deep teal light, luminous ocean teal dark) */
-.detail-floating-fab:not([hidden]),
+body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photos-view) {
+  padding-bottom: 0;
+}
+
+.detail-floating-fab {
+  inset-inline-start: auto;
+  inset-inline-end: calc(var(--action-end, 0px) + var(--action-gutter, 16px) + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding-inline: 16px;
+  gap: 6px;
+}
+
+@media (min-width: 981px) {
+  .desktop-grid-view .detail-floating-fab { --action-gutter: 24px; }
+  .desktop-split-view .detail-floating-fab { --action-gutter: 28px; }
+}
+
+.detail-floating-fab,
 .mobile-create-action,
-.quick-add-action,
+.quick-add-action {
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  border: 1px solid var(--d4-seg-active-line);
+}
+
+.detail-floating-fab,
+.mobile-create-action {
+  box-shadow: 0 2px 4px rgb(10 25 24 / 14%), 0 6px 18px rgb(10 25 24 / 18%);
+}
+
+/* In-form primary actions retain the stronger fill. */
 .detail-panel .detail-primary-cta,
 #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) {
   background: var(--d4-sheet-cta-bg);
@@ -2719,16 +2742,6 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 .detail-panel .detail-primary-cta:hover,
 #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review):hover {
   filter: brightness(1.06);
-}
-
-html.dark-theme .detail-floating-fab:not([hidden]),
-html.dark-theme .mobile-create-action,
-html.dark-theme .quick-add-action,
-html.dark-theme .detail-panel .detail-primary-cta,
-html.dark-theme #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) {
-  background: var(--d4-sheet-cta-bg);
-  color: var(--d4-sheet-cta-ink);
-  border-color: transparent;
 }
 
 @media (max-width: 980px) {
@@ -2875,42 +2888,47 @@ html.dark-theme #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) 
   background: var(--d4-chip-set-bg);
 }
 
-/* 3. Dishes Tab: Translucent Glass Verdict Chips over Photos + Inset No-Photo Dish Rows + Filter Pills */
+/* 3. One quiet filter treatment across dishes, reviews and photos. */
+.detail-dishes-view,
+.detail-photos-view {
+  padding-top: 8px;
+}
+
+.dishes-toolbar {
+  margin-bottom: 8px;
+}
+
 .review-filter-pills,
 .detail-photos-view .photo-library-filter,
 .dishes-filter-pills {
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--d4-sheet-field);
+  padding: 0;
   border: 0;
-}
-
-.detail-photos-view .photo-library-filter {
-  --seg-pill-bg: var(--d4-sheet-card);
+  background: transparent;
+  --seg-pill-bg: var(--d4-seg-active);
+  --seg-pill-ink: var(--d4-seg-active-ink);
   --seg-pill-radius: 999px;
-  --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  --seg-pill-shadow: none;
 }
 
+:is(.dishes-filter-pills, .review-filter-pills, .detail-photos-view .photo-library-filter) .seg-pill-thumb {
+  border-block: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+.review-filter-pill,
+.dishes-filter-pill,
 .detail-photos-view .photo-library-filter button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
   border-radius: 999px;
-}
-
-.detail-photos-view .photo-library-filter button[aria-pressed="true"] {
-  color: var(--accent-text, var(--ink));
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
 }
 
 .review-filter-pill {
   flex: 1 0 auto;
-  color: var(--muted);
-}
-
-.review-filter-pills[data-segmented-enhanced="true"] .review-filter-pill.is-active {
-  color: var(--d4-sheet-cta-ink);
-}
-
-.review-filter-pill,
-.dishes-filter-pill {
-  min-height: 44px;
 }
 
 @media (max-width: 359px) {
@@ -2919,27 +2937,12 @@ html.dark-theme #dishDetailFooter #dishReviewsWriteButton:not(.is-tonal-review) 
   }
 }
 
-.review-filter-pills[data-segmented-enhanced="true"],
-.dishes-filter-pills[data-segmented-enhanced="true"] {
-  --seg-pill-bg: var(--d4-sheet-cta-bg);
-  --seg-pill-ink: var(--d4-sheet-cta-ink);
-  --seg-pill-shadow: none;
+:is(.review-filter-pills, .dishes-filter-pills, .detail-photos-view .photo-library-filter) button[aria-pressed="true"] {
+  color: var(--d4-seg-active-ink);
 }
 
-.dishes-filter-pill {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-}
-
-.dishes-filter-pill.is-active {
-  background: var(--d4-sheet-cta-bg);
-  color: var(--d4-sheet-cta-ink);
-}
-
-.dishes-filter-pills[data-segmented-enhanced="true"] .dishes-filter-pill.is-active {
-  background: transparent;
-  color: var(--d4-sheet-cta-ink);
+:is(.review-filter-pills, .dishes-filter-pills, .detail-photos-view .photo-library-filter):not([data-segmented-enhanced="true"]) button[aria-pressed="true"] {
+  background: var(--d4-seg-active);
 }
 
 /* Photo dish cards: adaptive text scrim, glass verdict badges, crisp coral likes */
