@@ -1,5 +1,5 @@
 /*
-  Design 4.0: food first.
+  Design 4.1: food first.
   build.mjs wraps styles.css in @layer legacy and appends this file unlayered, so
   anything here wins without !important or selector stacking. Add new visual work
   here. Leave legacy state rules (hover, hidden, busy) alone unless you replace them.
@@ -13,12 +13,18 @@
   --d4-photo-control: rgb(16 16 14 / 0.72);
   --d4-photo-control-hover: rgb(16 16 14 / 0.86);
   --d4-photo-control-rim: rgb(255 255 255 / 0.16);
-  --d4-nav-glass: rgb(248 247 244 / 0.98);
   --d4-gap: 3px;
 }
 
-html.dark-theme {
-  --d4-nav-glass: rgb(20 21 19 / 0.98);
+/* Shared graphite surfaces keep the warmth in the typography and ratings. */
+.dark-theme {
+  --panel: #222524;
+  --panel-soft: #2d3130;
+  --surface-pressed: #383e3c;
+  --panel-glass: rgb(34 37 36 / 94%);
+  --menu-glass-solid: var(--panel-soft);
+  --menu-glass: rgb(45 49 48 / 96%);
+  --line: #404644;
 }
 
 ::selection {
@@ -1345,7 +1351,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   display: flex;
   align-items: flex-end;
   height: auto;
-  min-height: 248px;
+  min-height: clamp(208px, 58vw, 248px);
   aspect-ratio: auto;
   max-height: none;
   padding-top: calc(56px + env(safe-area-inset-top));
@@ -1356,7 +1362,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: 20px;
+  padding: 16px var(--detail-gutter);
   pointer-events: none;
 }
 
@@ -1510,11 +1516,11 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 .detail-sheet {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   width: auto;
   max-width: none;
   margin: 0;
-  padding: 18px 4px 8px;
+  padding: 14px 0 6px;
   background: none;
   border-radius: 0;
   box-shadow: none;
@@ -1538,7 +1544,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .detail-quote q {
   font-family: var(--font-display);
-  font-size: 1.3125rem;
+  font-size: clamp(1.125rem, 4.8vw, 1.3125rem);
   font-weight: 600;
   line-height: 1.28;
   letter-spacing: -0.015em;
@@ -1551,7 +1557,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .detail-quote-author {
   display: block;
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -1606,10 +1612,11 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .dish-card:not(.dish-card--row) {
   position: relative;
-  display: block;
-  min-height: 0;
-  height: clamp(200px, 56vw, 300px);
-  padding: 0;
+  display: grid;
+  align-items: end;
+  min-height: clamp(200px, 56vw, 300px);
+  height: auto;
+  padding: 52px 0 0;
   border: 0;
   border-radius: 16px;
   overflow: hidden;
@@ -1629,8 +1636,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   }
 
   & .dish-compact-content {
-    position: absolute;
-    inset: auto 0 0;
+    position: relative;
     padding: 14px;
   }
 
@@ -1639,7 +1645,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   }
 
   & .dish-card-open {
-    font-size: 1.25rem;
+    font-size: var(--dish-title-size, 1.375rem);
+    letter-spacing: -0.02em;
     line-height: 1.15;
   }
 
@@ -1666,26 +1673,25 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
   & .dish-more-action {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 4px;
+    right: 4px;
     z-index: 2;
-    background: var(--d4-photo-control);
+    /* Keep a 44px hit area around a smaller painted circle. */
+    background: var(--d4-photo-control) padding-box;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     color: #fff;
-    border: 0;
-    box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
+    border: 5px solid transparent;
+    box-shadow: none;
   }
 
   & .dish-more-action:hover {
-    background: var(--d4-photo-control-hover);
+    background-color: var(--d4-photo-control-hover);
   }
 }
 
 .dish-card--tile {
-  & .dish-card-open {
-    font-size: 1.0625rem;
-  }
+  --dish-title-size: 1.0625rem;
 
   & :is(.dish-compact-note, .dish-author-meta) {
     display: none;
@@ -1754,10 +1760,10 @@ html.dark-theme .leaflet-tile-pane {
 }
 
 html.dark-theme {
-  --d4-sheet-bg: #1a1917;
-  --d4-sheet-card: #252421;
-  --d4-sheet-field: #2f2e2a;
-  --d4-sheet-field-hover: #383632;
+  --d4-sheet-bg: #191b1a;
+  --d4-sheet-card: var(--panel);
+  --d4-sheet-field: var(--panel-soft);
+  --d4-sheet-field-hover: var(--surface-pressed);
   --d4-sheet-line: rgb(255 255 255 / 0.08);
   --d4-sheet-cta-bg: #7cc4d2;
   --d4-sheet-cta-ink: #0d1d20;
@@ -2762,13 +2768,22 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   }
 }
 
-/* 2. Place Page: Crisp Frosted Scrolled Nav (no text ghosting) + Desktop Scrolled Title + Hero Parallax */
+/* Switch the background and controls together so passing text cannot show
+   through the title. Keep the title reveal and the button press motion. */
+.detail-mobile-nav {
+  transition-property: border-color;
+}
+
+.detail-hero-circle {
+  transition-property: transform;
+}
+
 .detail-hero {
   overflow: hidden;
 }
 
 .detail-panel.is-detail-scrolled .detail-mobile-nav {
-  background: var(--d4-nav-glass);
+  background: var(--bg);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom-color: var(--d4-sheet-line);
@@ -2821,7 +2836,7 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   }
 
   html.desktop-grid-view .detail-panel.is-detail-scrolled .detail-mobile-nav {
-    background: var(--d4-nav-glass);
+    background: var(--bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border-bottom-color: var(--d4-sheet-line);
@@ -2858,9 +2873,10 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
 
 /* Place sheet calm cards & controls */
 .detail-sheet .detail-good-to-know {
-  padding: 12px 14px;
+  padding: 9px 12px;
+  gap: 7px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--d4-sheet-field);
 }
 
@@ -3015,11 +3031,11 @@ html.dark-theme .detail-panel .dish-grid > .dish-card.dish-card--row:last-child 
 }
 
 .detail-panel .dish-card.dish-card--row .dish-thumb-wrap--empty {
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
-  background: var(--d4-sheet-field);
-  color: var(--muted);
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--d4-chip-set-bg);
+  color: var(--d4-chip-set-ink);
   box-shadow: none;
 }
 
@@ -3619,5 +3635,172 @@ html.dark-theme .mobile-dock-pill:not([hidden]) {
   :is(#restaurantModal, #dishModal, #restaurantRatingModal)[data-add-motion="from-button"][open] :is(.capture-header, .modal-header) {
     animation: none;
     background-color: var(--d4-sheet-bg);
+  }
+}
+
+/* Design 4.1 · Let the food lead, even on a short phone. */
+html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
+  background: linear-gradient(transparent 24%, rgb(14 15 14 / 48%) 58%, var(--bg));
+}
+
+.detail-sheet .detail-meta-row {
+  gap: 8px;
+}
+
+.detail-people-text,
+.detail-chip,
+.detail-empty-card {
+  overflow-wrap: anywhere;
+}
+
+.detail-meta-row--with-actions .detail-maps-btn {
+  padding-inline: 12px;
+  font-size: 0.875rem;
+}
+
+.detail-chip {
+  border: 0;
+  background: var(--d4-sheet-field);
+}
+
+.detail-chips-row .inline-detail-action,
+.detail-playlists summary,
+.detail-good-to-know-more,
+.detail-good-to-know-edit {
+  min-height: 44px;
+}
+
+.detail-good-to-know-edit {
+  min-width: 44px;
+  margin: -9px -8px -9px 0;
+}
+
+.detail-good-to-know-more {
+  margin: 0 0 -8px;
+}
+
+@media (max-width: 359px) {
+  .detail-meta-row .detail-people-facepile {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+.dish-card--row .dish-card-open {
+  font-size: 1.0625rem;
+  letter-spacing: -0.015em;
+}
+
+.dish-card:not(.dish-card--row) .dish-compact-head {
+  padding-right: 0;
+}
+
+.dish-compact-meta {
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.dish-card .dish-score-pill {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-variant-numeric: proportional-nums;
+}
+
+.dish-card .dish-compact-note {
+  overflow-wrap: anywhere;
+}
+
+.dish-card-open:focus-visible::after {
+  outline-offset: -3px;
+}
+
+.detail-empty-card,
+.restaurant-list > .empty-state {
+  border: 0;
+  border-radius: 16px;
+  background: var(--d4-sheet-card);
+  text-wrap: pretty;
+}
+
+.detail-empty-card {
+  padding: 24px 16px;
+  gap: 8px;
+}
+
+@media (min-width: 981px) {
+  .detail-empty-card {
+    background: var(--d4-sheet-field);
+  }
+}
+
+.detail-empty-icon {
+  display: grid;
+}
+
+.detail-empty-card h3 {
+  margin: 0;
+  font: 700 1.125rem/1.2 var(--font-display);
+}
+
+.detail-empty-card p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 0.9375rem;
+}
+
+.detail-empty-card .dish-empty-cta {
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  border: 1px solid var(--d4-seg-active-line);
+}
+
+.toast {
+  width: max-content;
+  max-width: min(28rem, 100% - 32px);
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: var(--d4-sheet-cta-bg);
+  color: var(--d4-sheet-cta-ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+
+.toast:has(.toast-undo) {
+  padding: 6px 6px 6px 16px;
+}
+
+.toast-undo {
+  background: var(--d4-sheet-card);
+  color: var(--d4-seg-active-ink);
+  border: 0;
+  border-radius: 10px;
+}
+
+.toast-undo:hover {
+  background: var(--d4-seg-active);
+}
+
+/* The accessible name and target stay in place while reading down a menu. */
+@media (max-width: 980px) and (prefers-reduced-motion: no-preference) {
+  .detail-floating-fab.is-compact:not(:focus-visible) {
+    min-width: 44px;
+    padding-inline: 0;
+    width: 44px;
+  }
+
+  .detail-floating-fab.is-compact:not(:focus-visible) #detailFabLabel {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast.is-open:not(.is-toast-dragging) {
+    transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-out);
+  }
+
+  .photo-viewer[open] .gallery-viewport {
+    animation-duration: 220ms;
   }
 }

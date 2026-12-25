@@ -1,5 +1,5 @@
 ---
-name: FoodLog Design 4.0 — Food First
+name: FoodLog Design 4.1 — Food First
 description: A photo-led dining journal where food leads, friends' words follow, and controls stay quiet.
 colors:
   canvas: "#f8f7f4"
@@ -17,10 +17,10 @@ colors:
   warm-surface: "#f4eee9"
   warm-text: "#765c48"
   dark-canvas: "#141513"
-  dark-surface: "#282624"
-  dark-surface-soft: "#33312f"
-  dark-menu: "#30302f"
-  dark-selection: "#403c38"
+  dark-surface: "#222524"
+  dark-surface-soft: "#2d3130"
+  dark-menu: "#2d3130"
+  dark-selection: "#383e3c"
   dark-text: "#f8f5f0"
   dark-muted: "#cbc5bd"
   dark-accent: "#7cc4d2"
@@ -125,7 +125,7 @@ components:
     padding: "14px"
 ---
 
-# FoodLog Design 4.0: food first
+# FoodLog Design 4.1: food first
 
 **Intent.** For friends deciding where to eat, FoodLog should feel appetising, calm and certain, so the first thing they notice is the food.
 
@@ -147,9 +147,9 @@ This file describes the current look. It is a default, not a limit: a design req
 | Phone controls | 60px header plus safe area. Underline the dining mode beside Sort, and underline active filters. Switch Grid or Normal view from the Account menu or Settings & sync. Fade 28px of each overflowing edge, clear of sticky actions. Leave 96px plus safe area below the feed for the dock. |
 | Desktop Grid | 264px cards, 16px gaps, 14px corners, two-by-two lead; soft-filled search pill and quiet borderless browse/filter triggers that tint teal only when active. |
 | Desktop Split | Borderless inset list cards with calm teal selection tint and frosted cover camera icons beside the Place page. |
-| Place page | Photo with name, score and facts; photo-only parallax with fully opaque text and a hero that grows to fit long names; frosted scrolled header with title reveal on phone and desktop; quote; visit and Maps; warm inset Good to know note; tabs. A labeled action floats at the lower right, matching the soft teal home add button. Only the selected filter has a tinted background. |
-| Dishes & Reviews | Dishes share the feed rhythm (10px gaps, 16px corners) with translucent glass verdict chips over photos and warm inset rows for no-photo dishes. Reviews and Dish Detail use borderless inset cards, warm tonal avatars, and sentence-case section labels. |
-| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs (deep teal in light mode, ocean teal `#7cc4d2` in dark mode across sheets, FABs, and primary actions). Add/Edit Restaurant manages photos solely from the top Live Cover card (`Camera | Gallery`, frosted one-tap `Remove`, and a compact top filmstrip for 2+ photos); Add/Edit Dish also leads with a Live Cover card. |
+| Place page | Photo with name, score and facts; photo-only parallax with fully opaque text and a hero that grows to fit long names; opaque scrolled header with title reveal on phone and desktop; quote; visit and Maps; warm inset Good to know note; tabs. The floating action matches the soft teal home add button. On phones it shrinks to a 44px icon on downward scroll and regains its label on upward scroll or at the end. Keyboard focus and reduced motion keep the label. Only the selected filter has a tinted background. |
+| Dishes & Reviews | Dishes share the feed rhythm (10px gaps, 16px corners) with translucent glass verdict chips over photos and inset rows with a teal utensil tile for no-photo dishes. Photo cards grow to fit long names, with 22px titles on wide cards and 17px on pairs. Reviews and Dish Detail use borderless inset cards, warm tonal avatars, and sentence-case section labels. |
+| Editor & filter sheets | Warm porcelain or graphite sheets with borderless inset cards, soft filled fields, teal-tinted active pills and CTAs (deep teal in light mode, ocean teal `#7cc4d2` in dark mode for primary form actions). Add/Edit Restaurant manages photos solely from the top Live Cover card (`Camera | Gallery`, frosted one-tap `Remove`, and a compact top filmstrip for 2+ photos); Add/Edit Dish also leads with a Live Cover card. |
 | Map | Fills the window, muted tiles, teal pins. |
 
 ## Text on photos
@@ -164,7 +164,7 @@ Use one of six deep food tones, fixed per place, with the drawing large, faint a
 
 Schibsted Grotesk for names, titles, scores, prices and quotes. Atkinson Hyperlegible Next for everything read or typed; its slashed zero looks like code in prices, so prices use Schibsted. Name and score sizes are 22px and 17px on standard cards, 17px and 14px on phone pairs, up to 36px and 26px on phone leads, and 48px and 36px on desktop leads.
 
-Warm porcelain or graphite surfaces, deep teal or ivory actions, amber only for ratings and matches. Keep the supplied Dany's Palate artwork. The light wordmark has a white background, so the light header stays solid white.
+Warm porcelain or graphite surfaces, deep teal or ocean teal actions, amber only for ratings and matches. Keep the supplied Dany's Palate artwork. The light wordmark has a white background, so the light header stays solid white.
 
 ## Motion
 

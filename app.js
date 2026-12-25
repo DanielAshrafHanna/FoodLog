@@ -13799,6 +13799,7 @@ document.addEventListener("focusout", () => {
 });
 document.addEventListener("toggle", () => syncFloatingChromeBlocker(), true);
 
+let detailFabScrollOrigin = 0;
 function updateDetailFab(isPhone = window.innerWidth <= 980) {
   const fab = els.detailFab;
   if (!fab) return;
@@ -13820,6 +13821,10 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
     (isPhone ? state.mobileDetailOpen : (state.activeSurface === "places" && (state.desktopLayout === "split" || state.desktopDetailOpen)))
   );
   const wasVisible = !fab.hidden;
+  if (!visible || !isPhone || section !== fab.dataset.fabSection) {
+    fab.classList.remove("is-compact");
+    detailFabScrollOrigin = 0;
+  }
   if (fab.hidden !== !visible) fab.hidden = !visible;
   if (document.body.classList.contains("has-detail-fab") !== visible) {
     document.body.classList.toggle("has-detail-fab", visible);
@@ -14462,12 +14467,32 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   }
   updateDetailFab();
 }
+// Use the existing scroll frame. Accumulate small deltas so a light touch
+// or a change of direction near the threshold doesn't flicker the label.
+function syncDetailFabOnScroll() {
+  const fab = els.detailFab;
+  if (!fab || fab.hidden || !state.mobileDetailOpen) return;
+  const panel = els.detailPanel;
+  const y = Math.max(0, panel.scrollTop);
+  const compact = fab.classList.contains("is-compact");
+  const atEnd = panel.scrollHeight - panel.clientHeight - y <= 8;
+  const delta = y - detailFabScrollOrigin;
+  const shouldCompact = !atEnd && y > 96 && (compact ? delta > -20 : delta >= 48);
+  if (shouldCompact !== compact) {
+    fab.classList.toggle("is-compact", shouldCompact);
+    detailFabScrollOrigin = y;
+  } else if (compact ? delta > 0 : delta < 0) {
+    detailFabScrollOrigin = y;
+  }
+}
+
 let detailPanelScrollFrame = 0;
 els.detailPanel.addEventListener('scroll', () => {
   if (detailPanelScrollFrame) return;
   detailPanelScrollFrame = requestAnimationFrame(() => {
     detailPanelScrollFrame = 0;
     rememberDetailSectionPosition();
+    syncDetailFabOnScroll();
   });
 }, { passive: true });
 window.addEventListener('resize', () => {
@@ -14533,8 +14558,8 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});
   if (changed && animate) {
     const dir = swipeDirection || Math.sign(DETAIL_SECTIONS.indexOf(section) - DETAIL_SECTIONS.indexOf(previous));
-    const travel = swipeDirection ? 48 : 26;
-    const duration = swipeDirection ? Math.round(Math.max(165, Math.min(230, 230 - velocity * 45))) : 205;
+    const travel = swipeDirection ? 48 : 16;
+    const duration = swipeDirection ? Math.round(Math.max(165, Math.min(230, 230 - velocity * 45))) : 180;
     // Pure horizontal translate avoids scaling around the vertical midpoint of tall scrollable panels.
     const from = dir ? `translate3d(${dir * travel}px, 0, 0)` : 'translate3d(0, 4px, 0)';
     animateDetailSection(panel, from, 0.58, { duration });
@@ -15599,12 +15624,17 @@ function renderPhotoLibrary({ immediatePill = false } = {}) {
   const visible = filterPhotoLibrary(entries, filter);
   let markup;
   if (!visible.length) {
+    const canContribute = state.canEdit || !canUseSupabase;
     const empty = {
-      all: ['No photos yet', 'Add photos of the place here, or add dish photos from a dish.'],
+      all: ['No photos yet', 'Start with a photo of the menu, the dining room or the entrance.'],
       place: ['No place photos yet', 'Photos of the room, menu or outside belong here.'],
       dish: ['No dish photos yet', 'Add photos from a dish, or open a place photo and choose Make it a dish.']
     }[filter];
-    markup = `<div class="photo-library-empty"><strong>${empty[0]}</strong><p>${empty[1]}</p></div>`;
+    markup = `<div class="photo-library-empty detail-empty-card">
+      <div class="detail-empty-icon" aria-hidden="true">${cameraFallbackIcon}</div>
+      <h3>${empty[0]}</h3>
+      <p>${canContribute ? empty[1] : "Photos shared by editors will appear here."}</p>
+    </div>`;
   } else if (filter === 'dish') {
     markup = groupLibraryByDish(visible).map((group) => `<section class="photo-library-group" data-library-group="${escapeHtml(group.dishId)}" aria-label="${escapeHtml(group.dishName)}">
       <h3>${escapeHtml(group.dishName)} <span>${group.entries.length}</span></h3>

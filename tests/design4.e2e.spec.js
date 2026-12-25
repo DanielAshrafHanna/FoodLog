@@ -36,6 +36,59 @@ async function boot(page, theme = 'light', records = places) {
 }
 const row = (page, id) => page.locator(`.restaurant-row[data-id="${id}"]`);
 
+test('phone action tucks away while reading and stays labeled for reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const dishes = Array.from({ length: 18 }, (_, index) => ({ ...places[0].dishes[1], id: `item-${index}` }));
+  await boot(page, 'dark', [{ ...places[0], dishes }]);
+  await row(page, 'lead').click();
+  const fab = page.locator('#detailFab');
+  const label = page.locator('#detailFabLabel');
+  const panel = page.locator('#detailPanel');
+  const scroll = top => panel.evaluate(async (el, y) => {
+    el.scrollTop = y;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, top);
+  // Opening the drawer restores its saved scroll position when the slide finishes.
+  await expect(panel).toBeFocused();
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
+  await expect(label).toBeVisible();
+  await scroll(540);
+  await expect(label).toBeHidden();
+  await expect(fab).toHaveAccessibleName('Add dish');
+  await expect(fab).toHaveCSS('width', '44px');
+  await scroll(535);
+  await expect(label).toBeHidden();
+  await scroll(490);
+  await expect(label).toBeVisible();
+  await scroll(640);
+  await expect(label).toBeHidden();
+  await fab.click();
+  await expect(page.locator('#dishModal')).toBeVisible();
+  await page.locator('#closeDishModal').click();
+  await scroll(10000);
+  await expect(label).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await scroll(0);
+  await scroll(550);
+  await expect(label).toBeVisible();
+});
+
+test('long names on paired dishes clear their menus at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const dishes = ['Soup', 'Roasted aubergine with tahini, parsley and toasted pine nuts', 'Pasta']
+    .map((name, i) => ({ ...places[0].dishes[0], name, id: `dish-${i}` }));
+  await boot(page, 'light', [{ ...places[0], dishes }]);
+  await row(page, 'lead').click();
+  const tile = page.locator('.dish-card--tile').first();
+  await expect(tile).toBeVisible();
+  // Measure the layout box in CSS pixels, independent of the opening animation.
+  const menu = tile.locator('.dish-more-action');
+  expect(await menu.evaluate(el => Math.min(el.offsetWidth, el.offsetHeight))).toBeGreaterThanOrEqual(44);
+  expect(await tile.evaluate(el => el.querySelector('.dish-card-open').getBoundingClientRect().top >=
+    el.querySelector('.dish-more-action').getBoundingClientRect().bottom)).toBe(true);
+  expect(await tile.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+});
+
 test('short restaurant tabs show content after scrolling to the last dish', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   const dishes = Array.from({ length: 20 }, (_, index) => ({ ...places[0].dishes[1], id: `soup-${index}` }));
