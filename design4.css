@@ -2689,6 +2689,19 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 /* ---------- Design 4.0 Full-Surface Polish & Tactile Overdrive ---------- */
 
+/* Keep the fixed action clear of scrolling dishes and the home indicator. */
+@media (max-width: 980px) {
+  body.has-detail-fab .list-layout.mobile-detail-open .detail-panel {
+    border-bottom-width: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  .detail-floating-fab {
+    min-height: 44px;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+    padding-inline: 20px;
+  }
+}
+
 /* 1. Unified Design 4.0 Primary Actions (calm deep teal light, luminous ocean teal dark) */
 .detail-floating-fab:not([hidden]),
 .mobile-create-action,

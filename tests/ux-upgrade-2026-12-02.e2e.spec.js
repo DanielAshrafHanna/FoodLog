@@ -253,9 +253,12 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   expect(fabHitId).toBe("detailFab");
   const expectClearAction = async () => {
     const bounds = await page.locator("#detailPanel").evaluate(panel => ({
+      viewportHeight: window.innerHeight,
       scrollBottom: panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight,
       actionTop: document.querySelector("#detailFab").getBoundingClientRect().top
     }));
+    expect(bounds.viewportHeight - bounds.scrollBottom).toBeLessThanOrEqual(52);
+    expect(await detailFab.evaluate(button => button.offsetHeight)).toBeGreaterThanOrEqual(44);
     expect(bounds.actionTop).toBeGreaterThanOrEqual(bounds.scrollBottom);
   };
   await expectClearAction();
