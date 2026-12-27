@@ -2711,9 +2711,26 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   inset-inline-start: auto;
   inset-inline-end: calc(var(--action-end, 0px) + var(--action-gutter, 16px) + env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
+  min-width: 44px;
   min-height: 44px;
+  width: fit-content;
   padding-inline: 16px;
   gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.detail-floating-fab:not([hidden]) {
+  display: inline-grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-floating-fab #detailFabLabel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 @media (min-width: 981px) {
@@ -3784,14 +3801,41 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
 
 /* The accessible name and target stay in place while reading down a menu. */
 @media (max-width: 980px) and (prefers-reduced-motion: no-preference) {
+  .detail-floating-fab:not([hidden]) {
+    transition:
+      grid-template-columns 200ms var(--ease-out),
+      padding-inline 200ms var(--ease-out),
+      gap 200ms var(--ease-out),
+      transform 280ms var(--ease-jelly),
+      background-color 150ms var(--ease-out),
+      box-shadow 180ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+  }
+
+  .detail-floating-fab.is-morphing:not([hidden]) {
+    transition: none;
+  }
+
+  .detail-floating-fab #detailFabLabel {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 140ms var(--ease-out) 40ms,
+      visibility 0s linear 0s;
+  }
+
   .detail-floating-fab.is-compact:not(:focus-visible) {
-    min-width: 44px;
+    grid-template-columns: auto 0fr;
     padding-inline: 0;
-    width: 44px;
+    gap: 0;
   }
 
   .detail-floating-fab.is-compact:not(:focus-visible) #detailFabLabel {
-    display: none;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 110ms var(--ease-out),
+      visibility 0s linear 200ms;
   }
 }
 

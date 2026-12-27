@@ -73,6 +73,68 @@ test('phone action tucks away while reading and stays labeled for reduced motion
   await expect(label).toBeVisible();
 });
 
+test('phone action stays steady on short tabs, upward scrolls after switching, and mid-morph scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const dishes = Array.from({ length: 18 }, (_, index) => ({ ...places[0].dishes[1], id: `item-${index}` }));
+  await boot(page, 'dark', [{ ...places[0], dishes }]);
+  await row(page, 'lead').click();
+  const fab = page.locator('#detailFab');
+  const label = page.locator('#detailFabLabel');
+  const panel = page.locator('#detailPanel');
+  const scroll = top => panel.evaluate(async (el, y) => {
+    el.scrollTop = y;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, top);
+
+  await expect(panel).toBeFocused();
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
+
+  // 1. Scroll down on Dishes to compact, switch to Reviews (short tab), and scroll UP:
+  //    upward scroll after a tab switch must never flash compact.
+  await scroll(420);
+  await expect(fab).toHaveClass(/is-compact/);
+  await expect(fab).toHaveCSS('width', '44px');
+  await page.locator('#detail-tab-reviews').click();
+  await expect(fab).not.toHaveClass(/is-compact/);
+  await expect(label).toBeVisible();
+  const afterSwitchY = await panel.evaluate(el => el.scrollTop);
+  if (afterSwitchY > 40) {
+    await scroll(afterSwitchY - 30);
+    await expect(fab).not.toHaveClass(/is-compact/);
+    await expect(label).toBeVisible();
+  }
+
+  // 2. Scrolling down on a short Reviews or Photos tab whose content sits clear of the FAB
+  //    must not collapse the button over blank space.
+  for (const tab of ['reviews', 'photos']) {
+    await page.locator(`#detail-tab-${tab}`).click();
+    await scroll(0);
+    await scroll(180);
+    await expect(fab).not.toHaveClass(/is-compact/);
+    await expect(label).toBeVisible();
+  }
+
+  // 3. Scrolling down on a long tab while a tab-switch morph is in flight cancels inline width
+  //    so the pill never hangs wide without a label.
+  await page.locator('#detail-tab-dishes').click();
+  await panel.evaluate(async (el) => {
+    el.scrollTop = 0;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    el.scrollTop = 520;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(fab).toHaveClass(/is-compact/);
+  await expect(fab).not.toHaveClass(/is-morphing/);
+  expect(await fab.evaluate(el => el.style.width)).toBe('');
+  await expect(fab).toHaveCSS('width', '44px');
+  await expect(label).toBeHidden();
+  await expect.poll(() => fab.evaluate(el => {
+    const fr = el.getBoundingClientRect();
+    const ir = el.querySelector('#detailFabIcon').getBoundingClientRect();
+    return Math.abs((ir.left + ir.width / 2) - (fr.left + fr.width / 2));
+  })).toBeLessThan(1);
+});
+
 test('long names on paired dishes clear their menus at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const dishes = ['Soup', 'Roasted aubergine with tahini, parsley and toasted pine nuts', 'Pasta']

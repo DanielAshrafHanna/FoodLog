@@ -22,6 +22,7 @@ import {
   animateMorphPill,
   animateStarTick,
   bindToastSwipe,
+  cancelMorphPill,
   mapSwipeContentOffset
 } from './lib/micro-motion.js';
 import { galleryPhotos, mountGallery, mountDishCarousels, syncDishCarouselPosition, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
@@ -4086,6 +4087,7 @@ function captureDetailViewState(restaurantId) {
 
 function restoreDetailViewState(restaurantId, options) {
   detailViews.restore(restaurantId, options);
+  syncDetailFabScrollOrigin();
 }
 
 function flushPendingDetailRender() {
@@ -13800,6 +13802,9 @@ document.addEventListener("focusout", () => {
 document.addEventListener("toggle", () => syncFloatingChromeBlocker(), true);
 
 let detailFabScrollOrigin = 0;
+function syncDetailFabScrollOrigin() {
+  detailFabScrollOrigin = Math.max(0, els.detailPanel?.scrollTop ?? 0);
+}
 function updateDetailFab(isPhone = window.innerWidth <= 980) {
   const fab = els.detailFab;
   if (!fab) return;
@@ -13821,9 +13826,12 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
     (isPhone ? state.mobileDetailOpen : (state.activeSurface === "places" && (state.desktopLayout === "split" || state.desktopDetailOpen)))
   );
   const wasVisible = !fab.hidden;
-  if (!visible || !isPhone || section !== fab.dataset.fabSection) {
+  const wasCompact = fab.classList.contains("is-compact");
+  const prevSection = fab.dataset.fabSection;
+  if (!visible || !isPhone || section !== prevSection) {
+    if (!visible || !isPhone) cancelMorphPill(fab);
     fab.classList.remove("is-compact");
-    detailFabScrollOrigin = 0;
+    syncDetailFabScrollOrigin();
   }
   if (fab.hidden !== !visible) fab.hidden = !visible;
   if (document.body.classList.contains("has-detail-fab") !== visible) {
@@ -13848,10 +13856,9 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
     label = "Add photos";
     icon = icons.photos;
   }
-  const prevSection = fab.dataset.fabSection;
   const shouldMorph = wasVisible && Boolean(prevSection && prevSection !== section);
   if (!shouldMorph && prevSection === section && els.detailFabLabel?.textContent === label) return;
-  const prevWidth = shouldMorph ? fab.offsetWidth : 0;
+  const prevWidth = shouldMorph && !wasCompact ? fab.offsetWidth : 0;
   fab.dataset.fabSection = section;
   if (els.detailFabLabel && els.detailFabLabel.textContent !== label) els.detailFabLabel.textContent = label;
   if (els.detailFabIcon && fab.dataset.fabIcon !== label) {
@@ -13860,7 +13867,7 @@ function updateDetailFab(isPhone = window.innerWidth <= 980) {
   }
   if (fab.getAttribute("aria-label") !== label) fab.setAttribute("aria-label", label);
   if (shouldMorph) {
-    animateMorphPill(fab, els.detailFabIcon, prevWidth);
+    animateMorphPill(fab, els.detailFabIcon, prevWidth, { iconOnly: wasCompact });
   }
 }
 
@@ -14475,10 +14482,15 @@ function syncDetailFabOnScroll() {
   const panel = els.detailPanel;
   const y = Math.max(0, panel.scrollTop);
   const compact = fab.classList.contains("is-compact");
-  const atEnd = panel.scrollHeight - panel.clientHeight - y <= 8;
+  const sectionPanel = panel.querySelector(`#detail-${currentDetailSection()}-panel`);
+  const contentBottom = sectionPanel?.lastElementChild?.getBoundingClientRect().bottom ?? Infinity;
+  const fabTop = fab.getBoundingClientRect().top;
+  const atEnd = panel.scrollHeight - panel.clientHeight - y <= 8 || contentBottom <= fabTop - 8;
+  const hasContentBelowFab = compact ? !atEnd : (!atEnd && contentBottom > fabTop + 44);
   const delta = y - detailFabScrollOrigin;
-  const shouldCompact = !atEnd && y > 96 && (compact ? delta > -20 : delta >= 48);
+  const shouldCompact = hasContentBelowFab && y > 96 && (compact ? delta > -20 : delta >= 48);
   if (shouldCompact !== compact) {
+    cancelMorphPill(fab);
     fab.classList.toggle("is-compact", shouldCompact);
     detailFabScrollOrigin = y;
   } else if (compact ? delta > 0 : delta < 0) {
@@ -14505,6 +14517,7 @@ window.addEventListener('resize', () => {
     const position = detailSectionState()?.position ?? els.detailPanel.scrollTop;
     applyDetailSection({ immediateIndicator: true });
     els.detailPanel.scrollTop = position;
+    syncDetailFabScrollOrigin();
   });
 }, {passive:true});
 function animateDetailSection(panel, fromTransform, fromOpacity = 1, { duration, rebound = false } = {}) {
@@ -14555,6 +14568,7 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
     }
   } else if (changed || opener) els.detailPanel.scrollTop = detailSectionAnchor() + (view.scrolls[section] ?? 0);
   rememberDetailSectionPosition();
+  syncDetailFabScrollOrigin();
   if (opener && !opener.matches('[role="tab"]')) panel?.focus({preventScroll:true});
   if (changed && animate) {
     const dir = swipeDirection || Math.sign(DETAIL_SECTIONS.indexOf(section) - DETAIL_SECTIONS.indexOf(previous));
@@ -14575,6 +14589,7 @@ function updateDetailResults(update) {
   applyDetailSection();
   update();
   panel.scrollTop = scrollTop;
+  syncDetailFabScrollOrigin();
 }
 els.detailPanel.addEventListener('keydown', event => {
   const tab = event.target.closest('[role="tab"]');
