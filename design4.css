@@ -13,7 +13,7 @@
   --d4-photo-control: rgb(16 16 14 / 0.72);
   --d4-photo-control-hover: rgb(16 16 14 / 0.86);
   --d4-photo-control-rim: rgb(255 255 255 / 0.16);
-  --d4-gap: 3px;
+  --d4-gap: 8px;
 }
 
 /* Shared graphite surfaces keep the warmth in the typography and ratings. */
@@ -158,6 +158,12 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ti
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+/* Scores read as one decimal number, without the wide tabular decimal point. */
+.rating-badge .rating-badge-value,
+.detail-hero .rating-summary-pill strong {
+  font-variant-numeric: proportional-nums;
 }
 
 /* The two lines share one right edge. */
@@ -334,8 +340,8 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
   --card-score-size: clamp(1.375rem, 6vw, 1.625rem);
 
   & .restaurant-name-line h3 {
-    font-size: clamp(1.875rem, 8.2vw, 2.25rem);
-    line-height: 1.02;
+    font-size: clamp(1.75rem, 7.5vw, 2.25rem);
+    line-height: 1.18;
     letter-spacing: -0.03em;
   }
 
@@ -385,6 +391,12 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
       display: inline;
       white-space: nowrap;
       overflow-wrap: normal;
+    }
+
+    /* Keep the area or ordering channel intact instead of trailing fragments. */
+    & .restaurant-card-meta-copy:has(.meta-row) > :not(.meta-row),
+    & .restaurant-card-meta-copy .meta-row > span:not(:first-child) {
+      display: none;
     }
 
     /* The check alone marks a visit here; the card's label still says it in words. */
@@ -507,7 +519,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   .card-media-bookmark { width: 44px; height: 44px; }
 
-  /* Full-bleed photos rely on one fixed gutter. */
+  /* The feed sits slightly wider than the header text. */
   .content {
     gap: 5px;
     padding-inline: 16px;
@@ -517,7 +529,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "sections" "rail" "summary";
-    gap: 0;
+    row-gap: 4px;
     padding: 2px 16px 0;
     margin: 0 -16px;
   }
@@ -529,6 +541,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .journal-section-bar {
     grid-area: sections;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -574,6 +587,36 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     clip-path: inset(50%);
   }
 
+  .mobile-browse-count[data-filtered] {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .mobile-browse-count[data-filtered]::after { content: " " attr(data-unit); }
+
+  @media (max-width: 480px) {
+    .mobile-browse-count[data-filtered] + .mobile-sort-trigger #mobileSortLabel { display: none; }
+    .mobile-browse-count[data-filtered] + .mobile-sort-trigger svg { width: 18px; height: 18px; }
+  }
+
+  @media (max-width: 375px) {
+    .journal-section-bar { gap: 6px; }
+    .mobile-browse-meta { gap: 2px; }
+    .mobile-browse-count[data-filtered] {
+      font-weight: 700;
+      color: var(--d4-seg-active-ink);
+      background: var(--d4-seg-active);
+      padding: 3px 6px;
+      border-radius: 8px;
+    }
+    .mobile-browse-count[data-filtered]::after { content: none; }
+  }
+
   .mobile-sort-trigger {
     min-width: 44px;
     min-height: 44px;
@@ -614,9 +657,9 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     grid-area: rail;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
     margin-inline: -16px;
-    padding-inline: 16px;
+    padding-inline: 10px 16px;
     height: 44px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -646,15 +689,16 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     content: "";
     position: static;
     flex: none;
-    width: 1px;
-    height: 18px;
-    background: var(--line-strong);
+    width: 16px;
+    height: 16px;
+    background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2 5l6-3 6 3-6 3zM2 8l6 3 6-3M2 11l6 3 6-3'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 
   .browse-rail :is(.visit-filter, .playlist-switcher) {
     display: flex;
     flex: none;
-    gap: 14px;
+    gap: 6px;
     width: auto;
     min-height: 44px;
     padding: 0;
@@ -675,9 +719,9 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     min-width: 44px;
     height: 44px;
     min-height: 44px;
-    padding: 0;
+    padding: 0 9px;
     border: 0;
-    border-radius: 0;
+    border-radius: 12px;
     background: none;
     box-shadow: none;
     color: var(--muted);
@@ -688,9 +732,13 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   .browse-rail .playlist-bar .playlist-chip.active,
   .browse-rail .visit-filter .visit-chip.active {
-    color: var(--accent-text, var(--accent));
     font-weight: 700;
-    box-shadow: inset 0 -2px currentColor;
+    background: var(--d4-seg-active);
+    color: var(--d4-seg-active-ink);
+  }
+
+  .browse-rail .playlist-bar .playlist-chip {
+    padding-inline: 5px;
   }
 
   /* "All" already covers this until a playlist is chosen. */
@@ -702,7 +750,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     display: none;
   }
 
-  .browse-rail .active > :is(.visit-chip-count, .playlist-chip-count) {
+  .list-header:not(:has(.mobile-browse-count[data-filtered])) .browse-rail .active > :is(.visit-chip-count, .playlist-chip-count) {
     display: inline;
     margin-inline-start: 5px;
     padding: 0;
@@ -748,8 +796,8 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--d4-gap);
     padding: 0;
-    margin: 4px -16px 0;
-    /* New cards slide in sideways; edge to edge, that would widen the page. */
+    margin: 6px -6px 0;
+    /* Clip the sideways entry of new cards. */
     overflow-x: clip;
   }
 
@@ -760,16 +808,12 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   .restaurant-list > .restaurant-row {
-    border-radius: 0;
+    border-radius: 16px;
     box-shadow: none;
   }
 
   .restaurant-list > [data-layout="lead"] {
     min-height: clamp(276px, 84vw, 460px);
-  }
-
-  .restaurant-list > .restaurant-row:not([data-layout]) {
-    border-radius: 0;
   }
 
   .restaurant-list > [data-layout="wide"] {
@@ -1234,12 +1278,60 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 /* ---------- Dock ---------- */
 
 @media (max-width: 980px) {
-  .mobile-floating-dock { bottom: calc(10px + env(safe-area-inset-bottom)); }
-  .mobile-floating-dock:not([hidden])::before { height: calc(72px + env(safe-area-inset-bottom)); }
-  .mobile-dock-pill { padding: 3px; }
-  .mobile-dock-tab { min-width: 44px; min-height: 44px; padding: 0 13px; }
+  /* A solid edge keeps passing text out of the controls and their gaps. */
+  .mobile-floating-dock {
+    inset-inline: 0;
+    bottom: 0;
+    justify-content: center;
+    pointer-events: auto;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    padding: 8px calc(16px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+
+  .mobile-floating-dock::before { content: none; }
+
+  .mobile-dock-pill {
+    flex: 1;
+    min-width: 0;
+    max-width: 340px;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .mobile-dock-tab {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 0.9375rem;
+  }
+
+  .mobile-dock-tab svg { width: 18px; height: 18px; }
+  .mobile-dock-count { font-size: 0.75rem; }
   .mobile-create-action { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
-  body.has-mobile-create .content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+  @media (min-width: 360px) {
+    .mobile-create-action:not([hidden]) {
+      width: auto;
+      padding-inline: 16px 20px;
+      gap: 6px;
+    }
+
+    .mobile-create-action .primary-nav-icon { width: 20px; height: 20px; }
+    .mobile-create-label {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      font-size: 0.9375rem;
+      font-weight: 700;
+    }
+  }
+
+  body.has-mobile-create .content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 
   .mobile-dock-pill .seg-pill-thumb {
     box-shadow: none;
@@ -1351,7 +1443,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   display: flex;
   align-items: flex-end;
   height: auto;
-  min-height: clamp(208px, 58vw, 248px);
+  min-height: clamp(222px, 66vw, 284px);
   aspect-ratio: auto;
   max-height: none;
   padding-top: calc(56px + env(safe-area-inset-top));
@@ -1371,8 +1463,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -50px 0 0;
-  background: linear-gradient(transparent, rgb(10 8 6 / 64%) 70px, rgb(10 8 6 / 20%));
+  inset: -68px 0 0;
+  background: linear-gradient(transparent, rgb(10 8 6 / 72%) 80px, rgb(10 8 6 / 32%));
 }
 
 .detail-hero--placeholder:has(.detail-hero-add-photo) {
@@ -1398,7 +1490,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   max-width: none;
   margin: 0;
   font-weight: 700;
-  font-size: clamp(2rem, 10.6vw, 2.75rem);
+  font-size: clamp(1.875rem, 8.5vw, 2.625rem);
   line-height: 1;
   letter-spacing: -0.03em;
   color: inherit;
@@ -1419,7 +1511,7 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .detail-hero .rating-summary-pill strong {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 9vw, 2.375rem);
+  font-size: clamp(1.375rem, 6vw, 1.875rem);
   line-height: 1;
   letter-spacing: -0.03em;
   color: inherit;
@@ -2572,6 +2664,12 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 /* ---------- Filter sheet ---------- */
 
+/* Android browser bars reduce the visible height while the dialog stays open. */
+#filterSheet > .sheet-card {
+  max-height: min(90dvh, 720px);
+  gap: 12px;
+}
+
 #filterSheet .sheet-body {
   display: flex;
   flex-direction: column;
@@ -2581,6 +2679,40 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 #filterSheet .sheet-grid {
   padding: 14px 16px;
   gap: 12px;
+}
+
+#filterSheet .sheet-grid :is(label, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#filterSheet .sheet-grid select {
+  appearance: none;
+  padding-inline: 10px 30px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2352635e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+}
+
+.dark-theme #filterSheet .sheet-grid select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23cbc5bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 480px) {
+  #filterSheet .sheet-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  #filterSheet .sheet-grid:first-child label:not([hidden], .sheet-grid-full) {
+    display: grid;
+    grid-template-columns: 31% minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+  }
 }
 
 #filterSheet .filter-refinements {
@@ -2595,6 +2727,27 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 #filterSheet .switch-row {
   padding: 12px 16px;
+}
+
+@media (min-width: 361px) and (max-width: 480px) {
+  #filterSheet .sheet-footer {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  #clearFiltersButton {
+    width: auto;
+    flex: none;
+  }
+
+  #applyFiltersButton {
+    min-width: 0;
+    flex: 1;
+  }
+
+  #filterSheet .reset-filter-suffix {
+    display: none;
+  }
 }
 
 #filterSheet .sheet-footer button {
@@ -2746,8 +2899,9 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   border: 1px solid var(--d4-seg-active-line);
 }
 
-.detail-floating-fab,
-.mobile-create-action {
+.mobile-create-action { box-shadow: none; }
+
+.detail-floating-fab {
   box-shadow: 0 2px 4px rgb(10 25 24 / 14%), 0 6px 18px rgb(10 25 24 / 18%);
 }
 
@@ -3738,6 +3892,23 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
   border-radius: 16px;
   background: var(--d4-sheet-card);
   text-wrap: pretty;
+}
+
+.empty-state--filtered h3 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.restaurant-list .empty-recovery-actions .secondary-action {
+  border: 0;
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  min-height: 44px;
+}
+
+.restaurant-list .empty-recovery-actions .secondary-action:hover {
+  background: var(--d4-sheet-field-hover);
+  color: var(--ink);
 }
 
 .detail-empty-card {

@@ -204,7 +204,7 @@ __MODULE_PRELOADS__
       <div class="mobile-floating-dock" id="mobileFloatingDock">
         <nav class="mobile-dock-pill" id="mobileDockNav" aria-label="Feed view">
           <button class="mobile-dock-tab active" id="mobileDockFeedButton" type="button" data-mobile-dock="feed" aria-pressed="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>
             <span>Feed</span>
           </button>
           <button class="mobile-dock-tab" id="mobileDockSavedButton" type="button" data-mobile-dock="saved" aria-pressed="false" disabled aria-busy="true">
@@ -217,7 +217,7 @@ __MODULE_PRELOADS__
           <svg class="primary-nav-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
             <path d="M10 4.5v11M4.5 10h11" />
           </svg>
-          <span class="mobile-create-label">Add restaurant</span>
+          <span class="mobile-create-label">Add</span>
         </button>
       </div>
 
@@ -546,6 +546,14 @@ __MODULE_PRELOADS__
         </div>
         <div class="sheet-body">
           <div class="sheet-grid">
+            <label>
+              Playlist
+              <select id="browsePlaylistFilter" name="browsePlaylistFilter"></select>
+            </label>
+            <label>
+              <span id="browseStatusLabel">Visit status</span>
+              <select id="browseStatusFilter" name="browseStatusFilter"></select>
+            </label>
             <label id="locationFilterField">
               Location
               <select id="locationFilter" name="locationFilter"></select>
@@ -598,7 +606,7 @@ __MODULE_PRELOADS__
           </label>
         </div>
         <div class="sheet-footer">
-          <button class="secondary-action" id="clearFiltersButton" type="button">Reset filters and sort</button>
+          <button class="secondary-action" id="clearFiltersButton" type="button" aria-label="Reset filters and sort"><span>Reset<span class="reset-filter-suffix"> filters and sort</span></span></button>
           <button class="primary-action compact" id="applyFiltersButton" type="button">Show places</button>
         </div>
       </div>

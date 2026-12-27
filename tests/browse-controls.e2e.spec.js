@@ -221,3 +221,99 @@ test('Saved only suggests matching bookmarks and resetting filters stays in Save
   await expect(page.locator('.restaurant-row')).toHaveCount(1);
   await expect(page.locator('.restaurant-name-line')).toContainText('Sun Bakery');
 });
+
+test('Filters combines playlists and visit status and keeps the rail in sync', async ({ page }) => {
+  await boot(page);
+  const open = page.getByRole('button', { name: 'Open filters', exact: true });
+  const playlist = page.locator('#browsePlaylistFilter');
+  const status = page.locator('#browseStatusFilter');
+  await open.click();
+  await playlist.selectOption('Asian');
+  await status.selectOption('been');
+  await expect(page.locator('#applyFiltersButton')).toHaveText('Show 4 places');
+  await page.locator('#applyFiltersButton').click();
+  await expect(page.locator('.restaurant-row')).toHaveCount(4);
+  await expect(page.locator('[data-playlist="Asian"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-visit="been"]')).toHaveAttribute('aria-pressed', 'true');
+  await open.click();
+  await expect(playlist).toHaveValue('Asian');
+  await expect(status).toHaveValue('been');
+  await page.locator('#clearFiltersButton').click();
+  await expect(playlist).toHaveValue('all');
+  await expect(status).toHaveValue('all');
+  await expect(page.locator('#applyFiltersButton')).toHaveText('Show 12 places');
+  await page.locator('#applyFiltersButton').click();
+  await page.locator('#journalSectionSwitch [data-section="order_in"]').click();
+  await open.click();
+  await expect(status).toHaveAccessibleName('Order status');
+  await expect(status.locator('option')).toHaveText(['All', 'Not ordered', 'Ordered']);
+});
+
+test('short phone keeps both filter actions visible and starts changed results at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await boot(page);
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await page.locator('#filterButton').click();
+  const apply = page.locator('#applyFiltersButton');
+  const reset = page.locator('#clearFiltersButton');
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  // Measure in the same frame while the sheet slides into view.
+  const [resetY, applyY] = await page.locator('#filterSheet .sheet-footer button')
+    .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().y));
+  expect(resetY).toBeCloseTo(applyY, 0);
+  await page.locator('#browsePlaylistFilter').selectOption('Asian');
+  await apply.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator('#filterBadge')).toHaveText('1');
+  await expect(page.locator('.restaurant-row').first()).toBeInViewport();
+});
+
+test('Reset escapes a playlist with no saved places while keeping Saved active', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 740});
+  await boot(page);
+  await page.locator('[data-playlist="Asian"]').click();
+  await page.locator('#mobileDockSavedButton').click();
+  await page.locator('[data-browse-recovery="filters"]').click();
+  await expect(page.locator('#mobileDockSavedButton')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-playlist="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', {name:'View feed'})).toBeVisible();
+});
+
+test('phone search reports visible results and can drop just the playlist', async ({page}) => {
+  await page.setViewportSize({width:390, height:700});
+  await boot(page);
+  await page.locator('[data-playlist="Asian"]').click();
+  await page.evaluate(() => scrollTo(0, 450));
+  const search = page.locator('#searchInput');
+  await search.fill('Fixture Table');
+  await expect(page.locator('#mobileBrowseCount[data-filtered]')).toHaveText('6');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await search.fill('Table 3');
+  await expect(page.locator('#mobileBrowseCount[data-filtered]')).toHaveText('0');
+  await expect(page.locator('.empty-state h3')).toContainText('Asian');
+  await page.getByRole('button', {name:'Clear playlist', exact:true}).click();
+  await expect(search).toHaveValue('Table 3');
+  await expect(page.locator('#mobileBrowseCount[data-filtered]')).toHaveText('1');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+});
+
+test('narrow phone keeps Sort reachable with enlarged text and three-digit result totals', async ({ page }) => {
+  await page.setViewportSize({width:320, height:640});
+  await boot(page);
+  await page.evaluate(data => localStorage.setItem('plate-log-data-v1', JSON.stringify(
+    Array.from({length:112}, (_, i) => ({...data[0], id:'many-' + i, wantToGo:true}))
+  )), fixture);
+  await page.reload();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  await page.locator('#searchInput').fill('Fixture');
+  await page.locator('#searchInput').blur();
+  await expect(page.locator('#mobileBrowseCount[data-filtered]')).toHaveText('112');
+  await expect(page.locator('#mobileDockSavedCount')).toHaveText('112');
+  for (const control of ['#mobileSortButton', '#mobileDockSavedButton', '#dockAddButton']) {
+    await expect(page.locator(control)).toBeInViewport({ratio:1});
+    await page.locator(control).click({trial:true});
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

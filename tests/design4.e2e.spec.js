@@ -179,7 +179,7 @@ for (const theme of ['light', 'dark']) test(`${theme} feed leads with one photo,
     const [lead, a, b] = await Promise.all(['lead', 'tile-a', 'tile-b'].map(box));
     expect(lead.width).toBeGreaterThan(a.width * 1.8);
     if (width <= 980) {
-      expect(lead.width).toBe(width);
+      expect(lead.width).toBe(width - 20);
       expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

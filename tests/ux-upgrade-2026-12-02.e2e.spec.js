@@ -152,12 +152,13 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   // No dice / Pick for me anywhere
   await expect(page.getByText(/pick for me/i)).toHaveCount(0);
 
-  // Floating dock (Feed | Saved) + circular '+' FAB
+  // Dock with a labeled Add action
   await expect(page.locator("#mobileFloatingDock")).toBeVisible();
   await expect(page.locator("#mobileDockFeedButton")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#dockAddButton")).toBeVisible();
   const fabBox = await page.locator("#dockAddButton").boundingBox();
-  expect(fabBox.width).toBeCloseTo(48, 0);
+  expect(fabBox.width).toBeGreaterThanOrEqual(48);
+  await expect(page.locator("#dockAddButton .mobile-create-label")).toBeVisible();
   expect(fabBox.height).toBeCloseTo(48, 0);
 
   // No duplicate top Bookmarks/filter bar on phones; Saved lives in dock, Filters live in Search bar
@@ -170,8 +171,8 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const searchBox = await page.locator(".top-search").boundingBox();
   const brand = await page.locator(".brand-wordmark").boundingBox();
   const firstCard = await page.locator(".restaurant-row").first().boundingBox();
-  expect(firstCard.x).toBe(0);
-  expect(firstCard.width).toBe(390);
+  expect(firstCard.x).toBe(10);
+  expect(firstCard.width).toBe(370);
   expect(firstCard.y).toBeLessThan(200);
   expect(brand.x + brand.width).toBeLessThanOrEqual(searchBox.x);
   expect(Math.abs(brand.y + brand.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(3);

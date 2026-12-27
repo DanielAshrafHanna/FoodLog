@@ -924,6 +924,9 @@ const els = {
   filterButton: document.querySelector("#filterButton"),
   desktopFilterButton: document.querySelector("#desktopFilterButton"),
   filterBadge: document.querySelector("#filterBadge"),
+  browsePlaylistFilter: document.querySelector("#browsePlaylistFilter"),
+  browseStatusFilter: document.querySelector("#browseStatusFilter"),
+  browseStatusLabel: document.querySelector("#browseStatusLabel"),
   filterSheet: document.querySelector("#filterSheet"),
   closeFilterSheet: document.querySelector("#closeFilterSheet"),
   sortFilter: document.querySelector("#sortFilter"),
@@ -2279,7 +2282,7 @@ function loadFilterPrefs() {
 // Count active (non-default) Filter Sheet filters for the Search Filter button badge.
 // Primary on-screen switchers (Dine in/Order in, All/Not visited/Visited, Feed/Saved) stay self-evident without lighting up the sheet badge.
 function activeFilterCount() {
-  let count = 0;
+  let count = state.playlistFilter === "all" ? 0 : 1;
   if (state.section !== "order_in" && els.locationFilter && els.locationFilter.value && els.locationFilter.value !== "all") count += 1;
   if (els.cuisineFilter && els.cuisineFilter.value && els.cuisineFilter.value !== "all") count += 1;
   if (els.priceFilter && els.priceFilter.value && els.priceFilter.value !== "all") count += 1;
@@ -5823,6 +5826,16 @@ function syncPlaylistScrollEdges(event) {
   scroller.toggleAttribute("data-overflow-end", width > 0 && maxScroll - offset > 2);
 }
 
+// Keep the sheet and the scrollable rail on the same choices, including empty playlists.
+function syncBrowseSelect(select, options, value) {
+  const signature = JSON.stringify(options.map(({ value, label }) => [value, label]));
+  if (select.dataset.signature !== signature) {
+    select.replaceChildren(...options.map(item => new Option(item.label, item.value)));
+    select.dataset.signature = signature;
+  }
+  if (select.value !== value) select.value = value;
+}
+
 function renderPlaylistFilter(matchingCount) {
   if (!els.playlistSwitcher) return;
 
@@ -5857,6 +5870,9 @@ function renderPlaylistFilter(matchingCount) {
     state.playlistFilter = "all";
   }
 
+  // A retired playlist can reset the active filter while rebuilding the chips.
+  const visibleCount = selected === state.playlistFilter ? matchingCount : filteredRestaurants().length;
+  syncBrowseSelect(els.browsePlaylistFilter, chips, state.playlistFilter);
   reconcileKeyedChildren(els.playlistSwitcher, chips, {
     getKey: (chip) => chip.value,
     create: (chip) => {
@@ -5892,8 +5908,6 @@ function renderPlaylistFilter(matchingCount) {
   });
 
   const activeChip = chips.find((chip) => chip.value === state.playlistFilter) ?? chips[0];
-  // A retired playlist can reset the active filter while rebuilding the chips.
-  const visibleCount = selected === state.playlistFilter ? matchingCount : filteredRestaurants().length;
   const totalCount = activeChip?.count ?? 0;
   const isNarrowed = visibleCount < totalCount;
   const resetCount = totalCount;
@@ -5905,6 +5919,10 @@ function renderPlaylistFilter(matchingCount) {
       : "";
   }
   if (els.mobileBrowseCount) {
+    // Filtered totals belong to the result set, independent of the visit and playlist totals.
+    const filtered = !state.loading && (Boolean(els.searchInput.value.trim()) || activeFilterCount() > 0);
+    els.mobileBrowseCount.toggleAttribute("data-filtered", filtered);
+    els.mobileBrowseCount.dataset.unit = visibleCount === 1 ? "place" : "places";
     els.mobileBrowseCount.textContent = state.loading ? "" : String(visibleCount);
     els.mobileBrowseCount.setAttribute("aria-label", state.loading ? "" : `${visibleCount} ${visibleCount === 1 ? "place" : "places"}`);
   }
@@ -5962,7 +5980,10 @@ function renderVisitFilter() {
     { value: "want", label: isOrderInSection ? "Not ordered" : "Not visited", count: counts.want },
     { value: "been", label: isOrderInSection ? "Ordered" : "Visited", count: counts.been }
   ];
-  els.visitFilter.setAttribute("aria-label", isOrderInSection ? "Order status" : "Visit status");
+  const statusLabel = isOrderInSection ? "Order status" : "Visit status";
+  els.visitFilter.setAttribute("aria-label", statusLabel);
+  if (els.browseStatusLabel.textContent !== statusLabel) els.browseStatusLabel.textContent = statusLabel;
+  syncBrowseSelect(els.browseStatusFilter, options, selected);
   els.visitFilter.querySelectorAll("[data-visit]").forEach((button) => {
     const option = options.find((item) => item.value === button.dataset.visit);
     const isActive = selected === button.dataset.visit;
@@ -6891,8 +6912,6 @@ function renderAuth() {
     els.dockAddButton.setAttribute('aria-busy', String(accessPending));
     els.dockAddButton.setAttribute("aria-label", addPlaceBaseLabel);
     els.dockAddButton.title = addPlaceBaseLabel;
-    const mobileLabel = els.dockAddButton.querySelector(".mobile-create-label");
-    if (mobileLabel) mobileLabel.textContent = addPlaceBaseLabel;
     els.dockAddButton.dataset.requiresSignIn = String(!canAddPlace);
   }
   updatePlaylistManageControls();
@@ -7071,7 +7090,19 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
     const crossMatchButton = crossMatch.count > 0
       ? `<button type="button" class="primary-action compact" data-switch-section-search="${crossMatch.otherSection}">See ${crossMatch.count} ${crossMatch.count === 1 ? "match" : "matches"} in ${journalSectionLabel(crossMatch.otherSection)}</button>`
       : "";
-    els.restaurantList.innerHTML = `<div class="empty-state"><p>No places match those filters${isOrderInSection ? " in Order in" : ""}.</p><div class="empty-recovery-actions">${crossMatchButton}${els.searchInput.value.trim() ? '<button type="button" class="secondary-action" data-browse-recovery="search">Clear search</button>' : ''}<button type="button" class="secondary-action" data-browse-recovery="filters">Reset filters</button></div></div>`;
+    const playlistName = state.playlistFilter === "__none__" ? "Unsorted" : state.playlistFilter;
+    const scoped = state.playlistFilter !== "all";
+    const scope = scoped ? playlistName : journalSectionLabel(state.section);
+    const heading = state.wantToGoFilter ? "No saved places match" : "No places match";
+    els.restaurantList.innerHTML = `<div class="empty-state empty-state--filtered">
+      <h3>${heading} in ${escapeHtml(scope)}</h3>
+      <div class="empty-recovery-actions">
+        ${crossMatchButton}
+        ${scoped ? '<button type="button" class="secondary-action" data-browse-recovery="playlist">Clear playlist</button>' : ''}
+        ${els.searchInput.value.trim() ? '<button type="button" class="secondary-action" data-browse-recovery="search">Clear search</button>' : ''}
+        <button type="button" class="secondary-action" data-browse-recovery="filters">Reset filters</button>
+      </div>
+    </div>`;
     return;
   }
 
@@ -7198,7 +7229,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp = false, layout = "wi
               </div>
             </div>
             <div class="restaurant-card-meta-line">
-              <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
+              <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.map(segment => `<span>${segment}</span>`).join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
               ${visitStatusHtml}
             </div>
             ${quote ? `<p class="card-quote"><q>${escapeHtml(quote.text)}</q> <span class="card-quote-author">${escapeHtml(quote.author)}</span></p>` : ""}
@@ -8632,6 +8663,7 @@ function setJournalSection(section) {
   browseSelectionChanged = true;
   syncPrimaryNavUI();
   saveFilterPrefs();
+  showFirstBrowseResult();
   void paintWithTransition(() => {
     render();
   }, { transition: false });
@@ -12555,14 +12587,17 @@ window.addEventListener("resize", () => {
   // page jump. Only re-render when the width actually changes, and debounce to stay smooth.
   const width = window.innerWidth;
   if (width === lastLayoutWidth) return;
-  if ((width <= 980) !== (lastLayoutWidth <= 980)) {
+  const changedLayout = (width <= 980) !== (lastLayoutWidth <= 980);
+  if (changedLayout) {
     const detailOpen = state.mobileDetailOpen || state.desktopDetailOpen;
     state.mobileDetailOpen = width <= 980 && detailOpen;
     state.desktopDetailOpen = width > 980 && detailOpen && state.desktopLayout === "grid" && state.activeSurface === "places";
   }
   lastLayoutWidth = width;
   clearTimeout(resizeRenderTimer);
-  resizeRenderTimer = setTimeout(render, 150);
+  // Keep dock visibility and its reserved space in sync with the CSS breakpoint.
+  if (changedLayout) render();
+  else resizeRenderTimer = setTimeout(render, 150);
 });
 
 buildStarInputs();
@@ -12965,21 +13000,22 @@ recentPanel.addEventListener("click", event => {
   hideRecentSearches();
 });
 
-// Debounce the free-text search so typing doesn't rebuild the whole list on every keystroke.
+function applyBrowseSearch() {
+  clearPendingSearchDebounce();
+  saveFilterPrefs();
+  showFirstBrowseResult();
+  render();
+}
+
+// Debounce typing, but submit and clear immediately.
 els.searchInput?.addEventListener("input", () => {
   syncSearchClearButton();
   clearPendingSearchDebounce();
-  searchDebounceTimer = setTimeout(() => {
-    searchDebounceTimer = null;
-    saveFilterPrefs();
-    render();
-  }, 110);
+  searchDebounceTimer = setTimeout(applyBrowseSearch, 110);
 });
 els.searchInput?.addEventListener("search", () => {
   syncSearchClearButton();
-  clearPendingSearchDebounce();
-  saveFilterPrefs();
-  render();
+  applyBrowseSearch();
 });
 els.searchClearButton?.addEventListener("pointerdown", (event) => {
   event.preventDefault();
@@ -12992,8 +13028,7 @@ els.searchClearButton?.addEventListener("click", () => {
   els.searchInput.value = "";
   els.searchInput.focus({ preventScroll: true });
   syncSearchClearButton();
-  saveFilterPrefs();
-  render();
+  applyBrowseSearch();
 });
 
 document.querySelectorAll("[data-sort]").forEach((button) => {
@@ -13191,7 +13226,9 @@ function updateFilterResultAction(count) {
   if (summary) summary.textContent = `${els.ratingFilter.selectedOptions[0]?.textContent ?? 'Any rating'} · ${els.sortFilter.selectedOptions[0]?.textContent ?? 'Recent'}`;
 }
 // Filter bottom sheet.
+let sheetBrowseKey;
 function openFilterSheet() {
+  sheetBrowseKey = currentBrowseFilterKey();
   if (els.sortFilter) els.sortFilter.value = state.sort;
   if (els.fastFoodFilter) els.fastFoodFilter.checked = Boolean(state.fastFoodFilter);
   if (els.fastFoodFilterRow) els.fastFoodFilterRow.hidden = state.section !== "order_in";
@@ -13205,6 +13242,8 @@ function openFilterSheet() {
 function closeFilterSheet() {
   els.filterSheet?.close();
 }
+els.browsePlaylistFilter.addEventListener("change", () => setPlaylistFilter(els.browsePlaylistFilter.value));
+els.browseStatusFilter.addEventListener("change", () => setVisitFilter(els.browseStatusFilter.value));
 els.filterButton?.addEventListener("click", openFilterSheet);
 els.desktopFilterButton?.addEventListener("click", openFilterSheet);
 els.closeFilterSheet?.addEventListener("click", closeFilterSheet);
@@ -13212,8 +13251,10 @@ els.applyFiltersButton?.addEventListener("click", () => {
   saveFilterPrefs();
   render();
   closeFilterSheet();
+  if (sheetBrowseKey !== currentBrowseFilterKey()) showFirstBrowseResult();
 });
 els.clearFiltersButton?.addEventListener("click", () => {
+  state.playlistFilter = "all";
   clearNarrowingBrowseFilters();
   state.sort = "recent";
   if (els.sortFilter) els.sortFilter.value = "recent";
@@ -13720,8 +13761,8 @@ els.mobileSortButton?.addEventListener("click", (event) => {
 });
 
 const mobileTabScrollOffsets = new Map();
-function mobileTabScrollKey(wantToGo = state.wantToGoFilter) {
-  return `${state.section}:${wantToGo ? "saved" : "feed"}`;
+function mobileTabScrollKey() {
+  return `${state.section}:${state.wantToGoFilter ? "saved" : "feed"}`;
 }
 function switchMobileDockTab(targetSaved) {
   if (targetSaved && !isWantToGoVisible()) return;
@@ -13732,13 +13773,18 @@ function switchMobileDockTab(targetSaved) {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     return;
   }
-  mobileTabScrollOffsets.set(mobileTabScrollKey(state.wantToGoFilter), window.scrollY || 0);
+  mobileTabScrollOffsets.set(mobileTabScrollKey(), {
+    query: currentBrowseFilterKey(), layout: state.mobileLayout, y: window.scrollY
+  });
   state.wantToGoFilter = Boolean(targetSaved);
   browseOrder.accept();
   saveFilterPrefs();
   render();
   hideReturningBrowseHeader({ immediate: true });
-  const savedY = mobileTabScrollOffsets.get(mobileTabScrollKey(state.wantToGoFilter)) ?? 0;
+  // A new search, sort or layout has a different first screen.
+  const previous = mobileTabScrollOffsets.get(mobileTabScrollKey());
+  const savedY = previous?.query === currentBrowseFilterKey() && previous.layout === state.mobileLayout
+    ? previous.y : 0;
   markProgrammaticBrowseScroll(180);
   window.scrollTo({ top: savedY, behavior: "auto" });
 }
@@ -13750,10 +13796,31 @@ const trackedDialogs = [...document.querySelectorAll("dialog")];
 let floatingChromeBlocked = false;
 let floatingChromeFocusCheckQueued = false;
 
+// On Android, Back dismisses the keyboard without blurring the search input.
+// Only restore navigation after observing a keyboard-sized viewport contraction.
+let searchKeyboardOpen = false;
+let searchKeyboardDismissed = false;
+els.searchInput.addEventListener("blur", () => {
+  searchKeyboardOpen = searchKeyboardDismissed = false;
+});
+window.visualViewport?.addEventListener("resize", () => {
+  if (document.activeElement !== els.searchInput || window.innerWidth > 980) return;
+  const inset = window.innerHeight - window.visualViewport.height;
+  if (inset > 120) {
+    searchKeyboardOpen = true;
+    searchKeyboardDismissed = false;
+  } else if (searchKeyboardOpen && inset < 40) {
+    searchKeyboardOpen = false;
+    searchKeyboardDismissed = true;
+  } else return;
+  syncFloatingChromeBlocker();
+});
+
 function hasFloatingChromeBlocker(overrideTarget = null, overrideOpen = null) {
   const active = document.activeElement;
   const activeInsideClosing = Boolean(overrideTarget && overrideOpen === false && active && overrideTarget.contains(active));
-  if (active && !activeInsideClosing && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+  const searchWithoutKeyboard = active === els.searchInput && searchKeyboardDismissed;
+  if (active && !activeInsideClosing && !searchWithoutKeyboard && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
   for (let i = 0; i < trackedDialogs.length; i += 1) {
     const dialog = trackedDialogs[i];
     const isOpen = dialog === overrideTarget ? Boolean(overrideOpen) : dialog.open;
@@ -13898,6 +13965,13 @@ let browseHeaderExitTimer = 0;
 
 function markProgrammaticBrowseScroll(durationMs = 180) {
   programmaticBrowseScrollUntil = Math.max(programmaticBrowseScrollUntil, performance.now() + durationMs);
+}
+
+function showFirstBrowseResult() {
+  if (window.innerWidth > 980 || !window.scrollY) return;
+  hideReturningBrowseHeader({ immediate: true });
+  markProgrammaticBrowseScroll();
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function showReturningBrowseHeader() {
@@ -14218,10 +14292,18 @@ els.restaurantList.addEventListener("click", (event) => {
     if (recovery.dataset.browseRecovery === 'search') {
       els.searchInput.value = '';
       syncSearchClearButton();
+    } else if (recovery.dataset.browseRecovery === 'playlist') {
+      state.playlistFilter = 'all';
     } else if (recovery.dataset.browseRecovery === 'saved') {
+      if (window.innerWidth <= 980) {
+        switchMobileDockTab(false);
+        els.mobileDockFeedButton.focus({ preventScroll: true });
+        return;
+      }
       state.wantToGoFilter = false;
     } else {
       clearNarrowingBrowseFilters();
+      state.playlistFilter = "all";
     }
     saveFilterPrefs();
     render();

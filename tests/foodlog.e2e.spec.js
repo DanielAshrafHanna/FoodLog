@@ -930,6 +930,12 @@ test("account menu supports keyboard navigation and focus restoration", async ({
   await page.keyboard.press("End");
   await expect(page.getByRole("menuitem", { name: "Refresh log", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowUp");
+  if (page.viewportSize().width <= 980) {
+    await expect(menu.getByRole("menuitemradio", { name: "Normal", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(menu.getByRole("menuitemradio", { name: "Grid", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+  }
   await expect(page.getByRole("menuitemradio", { name: "Auto (match device)", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -1307,10 +1313,10 @@ test("keeps Settings reachable and touch controls large enough on mobile", async
   expect(mobileVisualContract.listFill).toBe("rgba(0, 0, 0, 0)");
   for (const surface of mobileVisualContract.rowSurfaces) {
     expect(surface.depth === "none" || surface.depth.includes("inset") || surface.depth.includes("0.04")).toBe(true);
-    expect(Number.parseFloat(surface.radius)).toBe(0);
+    expect(Number.parseFloat(surface.radius)).toBe(16);
     expect(surface.fill).not.toBe("rgba(0, 0, 0, 0)");
   }
-  expect(Math.abs(mobileVisualContract.rowGap - 3)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mobileVisualContract.rowGap - 8)).toBeLessThanOrEqual(1);
   await expect(page.locator(".restaurant-row .restaurant-card-meta-line").first()).toBeVisible();
   expect(mobileVisualContract.rating).not.toBeNull();
   expect(mobileVisualContract.rating?.fill).toBe("rgba(0, 0, 0, 0)");
@@ -1511,7 +1517,7 @@ test("renders stable ticket media and supports dark and reduced-motion modes", a
   });
   expect(darkPalette).toEqual({
     background: "#141513",
-    panel: "#282624",
+    panel: "#222524",
     accent: "#7cc4d2",
     highlight: "#7cc4d2"
   });

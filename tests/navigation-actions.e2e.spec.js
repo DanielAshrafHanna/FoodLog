@@ -188,3 +188,66 @@ test('mobile cover transition starts in sync with drawer slide and cancels clean
   await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
   await expect(page.locator('.opening-cover')).toHaveCount(0);
 });
+
+test('View feed restores the previous position, but changed filters start at the first result', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const saved = page.locator('#mobileDockSavedButton');
+  const feed = page.locator('#mobileDockFeedButton');
+  const y = () => page.evaluate(() => scrollY);
+  await page.evaluate(() => scrollTo(0, 520));
+  await expect.poll(y).toBe(520);
+  await saved.click();
+  await page.getByRole('button', { name: 'View feed' }).click();
+  await expect(feed).toBeFocused();
+  await expect.poll(y).toBe(520);
+  await saved.click();
+  await page.locator('[data-visit="want"]').click();
+  await feed.click();
+  await expect(page.locator('.restaurant-row')).toHaveCount(24);
+  await expect.poll(y).toBe(0);
+});
+
+test('dock fits long Saved counts and clears the final row in both sections', async ({ page }) => {
+  await page.evaluate(data => localStorage.setItem('plate-log-data-v1', JSON.stringify(
+    data.flatMap(place => [place, { ...place, id: 'delivery-' + place.id, journalSection: 'order_in' }])
+      .map(place => ({ ...place, wantToGo: true }))
+  )), places);
+  await page.reload();
+  for (const width of [320, 360, 390, 768]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const section of ['dine_in', 'order_in']) {
+      await page.locator(`#journalSectionSwitch [data-section="${section}"]`).click();
+      await expect(page.locator('#mobileDockSavedCount')).toHaveText('24');
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const dock = page.locator('#mobileFloatingDock');
+      await expect(dock).toBeVisible();
+      const box = await dock.boundingBox();
+      const last = await page.locator('.restaurant-row').last().boundingBox();
+      expect(last.y + last.height).toBeLessThanOrEqual(box.y);
+      expect(await dock.evaluate(node => [...node.querySelectorAll('button')].every(button => {
+        const r = button.getBoundingClientRect();
+        return r.height >= 44 && r.width >= 44 && r.left >= 0 && r.right <= innerWidth
+          && button.scrollWidth <= button.clientWidth + 1
+          && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }))).toBe(true);
+    }
+  }
+});
+
+test('Android keyboard dismissal returns the dock without stealing search focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const dock = page.locator('#mobileFloatingDock');
+  const search = page.locator('#searchInput');
+  const keyboard = height => page.evaluate(value => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value });
+    visualViewport.dispatchEvent(new Event('resize'));
+  }, height);
+  await search.focus();
+  await keyboard(490);
+  await expect(dock).toBeHidden();
+  await keyboard(800);
+  await expect(dock).toBeVisible();
+  await expect(search).toBeFocused();
+  await keyboard(490);
+  await expect(dock).toBeHidden();
+});
