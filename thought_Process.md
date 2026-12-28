@@ -96,6 +96,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **Design default · 2026-12-28 Navigation improvements live.** Lighter dock and tab transitions, deferred offscreen menu photos and restored reading position after a short tab. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **2026-12-27 Detail FAB scroll & morph fix live (`cb885f1`).** Synced `#detailFab` scroll origin across tab switches/restores, added smooth `200ms` CSS Grid compact/expand transitions with morph cancellation, and skipped compacting on short tabs whose content clears the button.
 - **2026-12-25 Design 4.1 live (`2706b51`).** Compact restaurant details, adaptive dish cards, scrolling actions, graphite surfaces and shared empty states.
@@ -105,4 +106,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **2026-12-23 Add restaurant single top-cover photo capture & removal live (`ff81d0d`).** Removed the duplicate bottom photo section from More details, added a frosted one-tap `× Remove` control on the top Live Cover (`44×44` circular `×` at ≤360px), and added a compact top filmstrip with individual `×` removal and one-tap cover switching for 2+ photos.
 - **2026-12-23 Full-surface Design 4.0 & tactile overdrive live (`3d55ce5`).** Polished Place hero/nav, dark-glass dish verdicts, inset Reviews & Dish Detail, uncluttered Mobile Normal cards, calm Desktop Grid/Split, unified dark ocean-teal CTAs, scoped hero parallax, expanded cover morph, lead+pair skeletons, and left-24px edge-swipe reliability over filter pills.
 - **2026-12-22 Grid / Normal switcher moved to settings menus live (`a9f08f0`).** Removed the toggle from the phone home bar and added synced `Feed view` (`Grid | Normal`) controls inside both the Account menu and Settings & sync modal.
-- **2026-12-22 Mobile Grid / Normal view switch live (`c2d3fee`).** Persisted segmented toggle beside Sort (`plate-log-mobile-layout-v1`) with sliding thumb, scroll-anchored WAAPI FLIP animation, and clean single-column Design 4.0 list cards.
