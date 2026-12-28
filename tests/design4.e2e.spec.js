@@ -48,7 +48,7 @@ test('phone action tucks away while reading and stays labeled for reduced motion
     el.scrollTop = y;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, top);
-  // Opening the drawer restores its saved scroll position when the slide finishes.
+  // Wait for the opening slide before testing manual scrolling.
   await expect(panel).toBeFocused();
   await expect(page.locator('html')).not.toHaveClass(/is-detail-swipe-(dragging|settling)/);
   await expect(label).toBeVisible();
@@ -595,4 +595,43 @@ test('Add restaurant manages photos solely from the top Live Cover with clean on
   })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
   expect(violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('long menus keep distant photo dishes reachable after scrolling, switching tabs and searching', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  const dishes = Array.from({ length: 42 }, (_, index) => ({
+    ...places[0].dishes[0],
+    id: `menu-${index}`,
+    name: index === 41 ? 'Grilled aubergine with mint and toasted sesame' : `Bowl ${index}`,
+    photos: index % 9 === 0 ? [] : [pic(`pic-${index}`)]
+  }));
+  await boot(page, 'dark', [{ ...places[0], dishes }]);
+  await row(page, 'lead').click();
+  const panel = page.locator('#detailPanel');
+  await expect(panel).toBeFocused();
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-(preparing|swipe-settling)/);
+  const last = panel.locator('[data-dish-id="menu-41"].dish-card');
+  const button = last.locator('.dish-card-open');
+  await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(button).toBeInViewport();
+  await expect.poll(() => last.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await page.locator('#detail-tab-reviews').click();
+  await expect(page.locator('#detail-reviews-panel')).toBeInViewport();
+  await page.locator('#detail-tab-dishes').click();
+  await expect(button).toBeInViewport();
+  // A deliberate scroll up to the hero takes precedence over the saved offset.
+  await page.locator('#detail-tab-reviews').click();
+  await panel.evaluate(el => { el.scrollTop = 0; });
+  await page.locator('#detail-tab-dishes').click();
+  await expect(panel.locator('.detail-hero')).toBeInViewport();
+  await page.goBack();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await page.getByRole('searchbox').fill('aubergine');
+  await expect(row(page, 'lead').locator('.matched-dish-hint')).toBeVisible();
+  await row(page, 'lead').click();
+  await expect(panel).toBeFocused();
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-(preparing|swipe-settling)/);
+  await expect(button).toBeInViewport();
+  await button.click();
+  await expect(page.locator('#dishReviewsSheet')).toBeVisible();
 });

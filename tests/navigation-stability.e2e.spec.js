@@ -353,3 +353,17 @@ test('Update order keeps the count and filter chips usable at narrow and desktop
     await page.screenshot({path:testInfo.outputPath(`order-${width}-${theme}-${testInfo.project.name}.png`)});
   }
 });
+
+test('a dish search reopens a cached restaurant on the matching dish after the slide', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await boot(page);
+  await openA(page);
+  await page.locator('#detail-tab-reviews').click();
+  await page.goBack();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await page.getByRole('searchbox').fill('Dish A 3');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
+  await openA(page);
+  await expect(page.locator('#detail-tab-dishes')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.dish-card[data-dish-id="A-dish-3"]')).toBeInViewport();
+});

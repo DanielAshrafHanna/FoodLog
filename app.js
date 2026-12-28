@@ -40,6 +40,7 @@ import {
   FOODLOG_OWNER_EMAIL,
   RESTAURANT_PRICE_BANDS,
   activeRecords,
+  isActiveRecord,
   canManageContribution,
   createDebouncedIdRefresh,
   dishVerdictLabel,
@@ -2443,19 +2444,20 @@ function activeSectionRestaurants(section = state.section) {
 function currentRestaurant() {
   if (waitingForLinkedPlace()) return restaurantById(state.selectedId);
   const pinned = isDetailSelectionPinned() && restaurantById(state.selectedId);
-  if (!pinned && isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) return null;
+  if (pinned) return pinned;
+  if (isEditablePlaylist(state.playlistFilter) && playlistPlaceCount(state.playlistFilter) === 0) return null;
   const sectionPlaces = activeSectionRestaurants();
-  if (!pinned && !sectionPlaces.length) return null;
+  if (!sectionPlaces.length) return null;
   return restaurantById(state.selectedId) ?? sectionPlaces[0] ?? null;
 }
 
-function isDetailSelectionPinned(narrowLayout = window.innerWidth <= 980) {
+function isDetailSelectionPinned(narrowLayout = lastLayoutWidth <= 980) {
   return state.mobileDetailOpen || (!narrowLayout && state.desktopDetailOpen) || (!narrowLayout && !browseSelectionChanged
     && (lastPaintFingerprint.browseQuery !== undefined || readPlaceFromUrl() === state.selectedId));
 }
 
 function restaurantById(id) {
-  return activeRecords(state.data).find((restaurant) => restaurant.id === id) ?? null;
+  return state.data.find(restaurant => restaurant.id === id && isActiveRecord(restaurant)) ?? null;
 }
 
 function restaurantToRow(restaurant) {
@@ -3111,11 +3113,11 @@ function getReviewFilter(scopeKey) {
   return reviewFilters.get(scopeKey) ?? "all";
 }
 
-function syncReviewFilterButtons(container, filter) {
+function syncReviewFilterButtons(container, filter, { immediate = false } = {}) {
   for (const button of container.querySelectorAll('.review-filter-pill')) {
     const selected = button.dataset.reviewFilter === filter;
     button.classList.toggle('is-active', selected);
-    button.setAttribute('aria-pressed', String(selected));
+    if (button.getAttribute('aria-pressed') !== String(selected)) button.setAttribute('aria-pressed', String(selected));
   }
   const track = container.querySelector('.review-filter-pills');
   if (track) {
@@ -3125,7 +3127,7 @@ function syncReviewFilterButtons(container, filter) {
     syncSegmentedSlot(slot, track, {
       itemSelector: ".review-filter-pill",
       variant: "strong"
-    });
+    }, { immediate });
   }
 }
 
@@ -3233,11 +3235,7 @@ function renderRestaurantReviewsSheet() {
         const replacement = summary.querySelector(`[data-review-filter="${CSS.escape(filter)}"]`) ?? els.restaurantReviewsBody;
         replacement.focus({ preventScroll: true });
       }
-      syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
-      syncSegmentedSlot("restaurantReviewsFilter", summary.querySelector(".review-filter-pills"), {
-        itemSelector: ".review-filter-pill",
-        variant: "strong"
-      }, { immediate: true });
+      syncReviewFilterButtons(summary, getReviewFilter(scopeKey), { immediate: true });
     } else {
       syncReviewFilterButtons(summary, getReviewFilter(scopeKey));
     }
@@ -4137,7 +4135,7 @@ function settleMobileDetailClosed(onComplete, { historyCommitted = false } = {})
   const settleMs = detailSwipeSettleDuration(targetX - currentX, 0, { maxMs: DETAIL_SWIPE_SETTLE_MS });
   clearDetailSwipeTimers();
   setDetailSwipeSettling(false);
-  setDetailSwipeDragging(true);
+  setDetailSwipeDragging(true, { gesture: false });
   applyDetailSwipeProgress(currentX);
   void els.detailPanel.offsetWidth;
   setDetailSwipeDragging(false);
@@ -4180,7 +4178,7 @@ function resetDetailSwipeStyles({ invalidate = true } = {}) {
   detailCarouselTouchActive = false;
   els.detailPanel.classList.remove("is-swipe-dragging", "is-swipe-settling");
   els.listLayout?.classList.remove("is-swipe-dragging", "is-swipe-settling");
-  document.documentElement.classList.remove("is-detail-swipe-dragging", "is-detail-swipe-settling");
+  document.documentElement.classList.remove("is-detail-swipe-dragging", "is-detail-swipe-settling", "is-detail-preparing");
   els.detailPanel.style.removeProperty("transform");
   [els.listHeader, els.listPanel, els.detailUnderlayScrim].forEach((node) => {
     if (!node) return;
@@ -4202,10 +4200,13 @@ function applyDetailSwipeProgress(deltaX) {
   if (els.detailUnderlayScrim) els.detailUnderlayScrim.style.opacity = String(underlay.scrimOpacity);
 }
 
-function setDetailSwipeDragging(active) {
-  els.detailPanel.classList.toggle("is-swipe-dragging", active);
-  els.listLayout?.classList.toggle("is-swipe-dragging", active);
-  document.documentElement.classList.toggle("is-detail-swipe-dragging", active);
+function setDetailSwipeDragging(active, { gesture = true } = {}) {
+  // A tap needs a stationary starting frame, without changing text selection
+  // across every restaurant and dish as a real pointer drag does.
+  document.documentElement.classList.toggle("is-detail-preparing", active && !gesture);
+  els.detailPanel.classList.toggle("is-swipe-dragging", active && gesture);
+  els.listLayout?.classList.toggle("is-swipe-dragging", active && gesture);
+  document.documentElement.classList.toggle("is-detail-swipe-dragging", active && gesture);
 }
 
 function setDetailSwipeSettling(active) {
@@ -4251,7 +4252,7 @@ function queueDetailOpenAnimation({ fromCurrent = false } = {}) {
   pendingDetailOpenAnimation = window.innerWidth <= 980 && !prefersReducedMotion();
   pendingDetailOpenX = currentX;
   if (!pendingDetailOpenAnimation) return;
-  setDetailSwipeDragging(true);
+  setDetailSwipeDragging(true, { gesture: false });
   if (currentX !== null) applyDetailSwipeProgress(currentX);
 }
 
@@ -4276,10 +4277,9 @@ function playDetailOpenAnimation({ onStart } = {}) {
   const intent = detailNavigation.current();
   const settleMs = detailSwipeSettleDuration(initialX, 0, { maxMs: DETAIL_SWIPE_SETTLE_MS });
   applyDetailSwipeProgress(initialX);
-  setDetailSwipeDragging(true);
+  setDetailSwipeDragging(true, { gesture: false });
   void els.detailPanel.offsetWidth;
   if (!detailNavigation.isCurrent(intent) || !state.mobileDetailOpen || detailSwipeGesture) return;
-  restoreDetailViewState(state.selectedId);
   setDetailSwipeDragging(false);
   setDetailSwipeDuration(settleMs);
   setDetailSwipeSettling(true);
@@ -4288,7 +4288,6 @@ function playDetailOpenAnimation({ onStart } = {}) {
   waitForDetailSwipeSettle(intent, settleMs, () => {
     setDetailSwipeSettling(false);
     setDetailSwipeDuration(0);
-    restoreDetailViewState(state.selectedId);
     flushPendingDetailRender();
   });
 }
@@ -7696,7 +7695,7 @@ function cancelDetailDesktopAnimation() {
   detailDesktopAnimation = null;
 }
 
-function renderDetail({ preserveScroll = false } = {}) {
+function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <= 980 } = {}) {
   const restaurant = currentRestaurant();
   const previousRestaurantId = els.detailPanel.dataset.restaurantId ?? "";
   if (previousRestaurantId && previousRestaurantId !== restaurant?.id) {
@@ -7748,7 +7747,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   }
 
   if (els.detailPanel.dataset.restaurantId === restaurant.id) rememberDetailSectionPosition();
-  if (els.detailPanel.dataset.restaurantId === restaurant.id || window.innerWidth > 980) captureDetailViewState();
+  if (els.detailPanel.dataset.restaurantId === restaurant.id || !narrowLayout) captureDetailViewState();
   const activeDetailControl = els.detailPanel.contains(document.activeElement) ? document.activeElement : null;
   const previousLocationChooser = els.detailPanel.dataset.restaurantId === restaurant.id
     ? els.detailPanel.querySelector(".restaurant-location-chooser")
@@ -7832,7 +7831,7 @@ function renderDetail({ preserveScroll = false } = {}) {
   const photoEntries = restaurantPhotoLibrary(restaurant);
   const primaryMedia = restaurantPrimaryMedia(restaurant);
   let showSwipeHint = false;
-  if (window.innerWidth <= 980) {
+  if (narrowLayout) {
     try {
       showSwipeHint = localStorage.getItem(DETAIL_SWIPE_HINT_KEY) !== "1";
       if (showSwipeHint) localStorage.setItem(DETAIL_SWIPE_HINT_KEY, "1");
@@ -8050,7 +8049,7 @@ function renderDetail({ preserveScroll = false } = {}) {
             ? `<div class="detail-empty-card">
                 <div class="detail-empty-icon" aria-hidden="true">${dishPlaceholderIcon}</div>
                 <h3>No dishes logged yet</h3>
-                <p>${!isVisited && window.innerWidth > 980
+                <p>${!isVisited && !narrowLayout
                   ? (isOrderIn ? "Save dishes you want to order here. Add ratings and photos when you try them." : "Save dishes you want to try here. Add ratings and photos after your visit.")
                   : "Start with the name — add ratings and photos whenever you're ready."}</p>
                 <button class="primary-action compact dish-empty-cta" type="button" data-action="add-dish"><span aria-hidden="true">+</span> Add first dish</button>
@@ -8101,7 +8100,6 @@ function renderDetail({ preserveScroll = false } = {}) {
     else closeDishReviewsSheet({ restoreFocus: false });
   }
   restoreDetailViewState(restaurant.id, { useAnchor: !preserveScroll });
-  updateActiveDetailSection();
   observeDetailHeaderTitle();
   if (focusIdentity && !activeDetailControl.isConnected) {
     let locationReplacement = null;
@@ -8501,7 +8499,7 @@ function syncJournalSectionIndicator({ immediate = false } = {}) {
 
 function syncPrimaryNavUI() {
   const isOrderInSection = state.section === "order_in";
-  document.documentElement.dataset.journalSection = state.section;
+  if (document.documentElement.dataset.journalSection !== state.section) document.documentElement.dataset.journalSection = state.section;
   els.journalSectionSwitch?.querySelectorAll("[data-section]").forEach((button) => {
     const active = button.dataset.section === state.section;
     button.classList.toggle("active", active);
@@ -8526,12 +8524,11 @@ function syncPrimaryNavUI() {
 
 const mobileLayoutAnimations = new WeakMap();
 
-function syncMobileLayoutUI() {
+function syncMobileLayoutUI(narrow = window.innerWidth <= 980) {
   const mode = state.mobileLayout === "list" ? "list" : "grid";
-  const narrow = window.innerWidth <= 980;
   document.documentElement.classList.toggle("mobile-list-view", narrow && mode === "list");
   document.querySelectorAll("[data-layout-mode]").forEach((switcher) => {
-    switcher.dataset.layoutMode = mode;
+    if (switcher.dataset.layoutMode !== mode) switcher.dataset.layoutMode = mode;
   });
   document.querySelectorAll("[data-mobile-layout]").forEach((button) => {
     const active = button.dataset.mobileLayout === mode;
@@ -8866,7 +8863,7 @@ function render() {
   document.documentElement.classList.toggle("desktop-grid-view", desktopGridMode);
   document.documentElement.classList.toggle("desktop-split-view", desktopSplitMode);
   document.documentElement.classList.toggle("desktop-grid-detail-open", desktopGridDetailOpen);
-  syncMobileLayoutUI();
+  syncMobileLayoutUI(narrowLayout);
   if (els.desktopDetailScrim) els.desktopDetailScrim.hidden = !desktopGridDetailOpen;
   const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
   const mobileDockAvailable = narrowLayout && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
@@ -8912,7 +8909,7 @@ function render() {
     if (detailVisible && fingerprints.detail !== lastPaintFingerprint.detail) {
       const interacting = detailSwipeGesture || detailCarouselTouchActive || isDetailSwipeSettling();
       if (interacting && els.detailPanel.dataset.restaurantId === selected?.id) pendingDetailRender = true;
-      else { renderDetail(); detailPainted = true; pendingDetailRender = false; }
+      else { renderDetail({ narrowLayout }); detailPainted = true; pendingDetailRender = false; }
     }
   }
   if (showMap && (fingerprints.list !== lastPaintFingerprint.list || fingerprints.surface !== lastPaintFingerprint.surface
@@ -13773,6 +13770,11 @@ function switchMobileDockTab(targetSaved) {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     return;
   }
+  // Back focuses a feed row. Move focus before filtering it out so the
+  // browser doesn't have to resolve focus partway through removing rows.
+  if (els.restaurantList.contains(document.activeElement)) {
+    (targetSaved ? els.mobileDockSavedButton : els.mobileDockFeedButton).focus({ preventScroll: true });
+  }
   mobileTabScrollOffsets.set(mobileTabScrollKey(), {
     query: currentBrowseFilterKey(), layout: state.mobileLayout, y: window.scrollY
   });
@@ -14430,7 +14432,17 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
         parseFloat(getComputedStyle(cover.closest(".restaurant-row") ?? cover).borderTopLeftRadius) || 0
       )
     : 0;
-  if (match) chooseDetailSection(detailSectionState(), "dishes");
+  if (match) {
+    // A previously selected tab or dish filter can hide the search result
+    // when reopening the same cached panel.
+    const view = detailSectionState();
+    view.returnSection = null;
+    if (view.selected !== "dishes" || view.dishFilter !== "all") {
+      chooseDetailSection(view, "dishes");
+      view.dishFilter = "all";
+      lastPaintFingerprint.detail = "";
+    }
+  }
   if (opensMobileDetail || (state.desktopLayout === "grid" && !state.desktopDetailOpen)) {
     // The browse entry retains the selected row for focus return.
     state.mobileDetailOpen = false;
@@ -14452,7 +14464,7 @@ function openRestaurantFromList(id, { preserveScrollY = false } = {}) {
         carryCoverIntoDetail(cover, from, 240, { desktop: true, sourceRadius: coverSourceRadius });
       }));
     }
-    if (window.innerWidth <= 980) {
+    if (opensMobileDetail) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
         restoreDetailViewState(state.selectedId);
@@ -14491,13 +14503,13 @@ els.restaurantList.addEventListener("keydown", (event) => {
 const detailSections = new Map();
 let detailSectionAnimation = null;
 function detailSectionState() {
-  const id = currentRestaurant()?.id;
+  const restaurant = currentRestaurant();
+  const id = restaurant?.id;
   if (!id) return null;
   if (!detailSections.has(id)) detailSections.set(id, {selected:'dishes',auto:true,scrolls:{},extents:{},position:0,filter:'all',dishFilter:'all'});
   const view = detailSections.get(id);
   // Until someone picks a tab, lead with whichever of Dishes or Reviews has content.
   if (view.auto) {
-    const restaurant = currentRestaurant();
     view.selected = !activeRecords(restaurant.dishes ?? []).length && restaurantRatings(restaurant).length ? 'reviews' : 'dishes';
   }
   return view;
@@ -14542,8 +14554,7 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
   if (indicator && tabs.length) {
     animateTabIndicator(indicator, activeIndex, { immediate: immediateIndicator });
   }
-  const photosPanel = els.detailPanel.querySelector('#detail-photos-panel');
-  const wasPhotosHidden = Boolean(photosPanel?.hidden);
+
   const sectionExtents = detailSectionState()?.extents;
   for (const panel of els.detailPanel.querySelectorAll('[role="tabpanel"]')) {
     const isTarget = panel.id === `detail-${selected}-panel`;
@@ -14551,7 +14562,8 @@ function applyDetailSection({ immediateIndicator = false } = {}) {
     if (panel.style.minHeight !== nextMinHeight) panel.style.minHeight = nextMinHeight;
     if (panel.hidden !== !isTarget) panel.hidden = !isTarget;
   }
-  if (selected === 'photos' && (wasPhotosHidden || immediateIndicator)) {
+  // On entry renderPhotoLibrary measures the filter after updating its counts.
+  if (selected === 'photos' && immediateIndicator) {
     syncSegmentedPills(["photoLibrary"], { immediate: true });
   }
   updateDetailFab();
@@ -14617,10 +14629,21 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   const view = detailSectionState();
   if (!view || !DETAIL_SECTIONS.includes(section)) return;
   if (detailSwipeGesture?.sectionSwipe) clearDetailSwipeGesture();
+  if (view.selected === section && opener?.matches('[role="tab"]')) {
+    view.auto = false;
+    return;
+  }
   const scrollTop = els.detailPanel.scrollTop;
   const previous = view.selected, changed = previous !== section;
-  if (changed) view.scrolls[previous] = Math.max(0,els.detailPanel.scrollTop-detailSectionAnchor());
-  view.extents[section] = preserveScroll ? Math.max(0, scrollTop - detailSectionAnchor()) : (view.scrolls[section] ?? 0);
+  const anchor = detailSectionAnchor();
+  const offset = Math.max(0, scrollTop - anchor);
+  if (changed) view.scrolls[previous] = offset;
+  // A short tab can force us back to its start. Undo that jump on a
+  // direct return, unless the user has scrolled back up into the hero.
+  const resume = changed && preserveScroll && view.returnSection === section && scrollTop >= anchor - 1;
+  if (changed) view.returnSection = null;
+  const targetTop = resume ? anchor + view.scrolls[section] : scrollTop;
+  view.extents[section] = preserveScroll ? Math.max(0, targetTop - anchor) : (view.scrolls[section] ?? 0);
   chooseDetailSection(view, section);
   detailSectionAnimation?.cancel(); detailSectionAnimation = null;
   applyDetailSection();
@@ -14638,12 +14661,13 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   }
   const panel = els.detailPanel.querySelector(`#detail-${section}-panel`);
   if (preserveScroll) {
-    els.detailPanel.scrollTop = scrollTop;
+    els.detailPanel.scrollTop = targetTop;
     // A long menu can leave the entire next list above the sticky tabs.
     // Drop the extra scroll extent only when there is no content in view.
     if (changed && view.extents[section] > 0 && panel?.lastElementChild &&
         panel.lastElementChild.getBoundingClientRect().bottom <=
         els.detailPanel.querySelector('.detail-section-nav').getBoundingClientRect().bottom) {
+      if (!resume) view.returnSection = previous;
       view.extents[section] = 0;
       applyDetailSection({ immediateIndicator: true });
       els.detailPanel.scrollTop = detailSectionAnchor();
@@ -15712,10 +15736,14 @@ function renderPhotoLibrary({ immediatePill = false } = {}) {
   const entries = restaurantPhotoLibrary(restaurant);
   const counts = photoLibraryCounts(entries);
   const filter = photoLibrary.filter;
-  document.querySelector('#photoLibraryPlace').textContent = restaurant.name;
+  const placeLabel = document.querySelector('#photoLibraryPlace');
+  if (placeLabel.textContent !== restaurant.name) placeLabel.textContent = restaurant.name;
   for (const button of photoLibrary.dialog.querySelectorAll('[data-library-filter]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.libraryFilter === filter));
-    button.querySelector('[data-library-count]').textContent = counts[button.dataset.libraryFilter];
+    const pressed = String(button.dataset.libraryFilter === filter);
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+    const badge = button.querySelector('[data-library-count]');
+    const count = String(counts[button.dataset.libraryFilter]);
+    if (badge.textContent !== count) badge.textContent = count;
   }
   syncSegmentedPills(["photoLibrary"], { immediate: immediatePill });
   const visible = filterPhotoLibrary(entries, filter);

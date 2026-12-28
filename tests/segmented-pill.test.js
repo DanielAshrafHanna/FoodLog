@@ -243,10 +243,13 @@ describe("bindSegmentedPill DOM & gesture contracts", () => {
     const ctrl = bindSegmentedPill(track, { itemSelector: ".tab", variant: "tonal" });
     const thumb = track.querySelector(".seg-pill-thumb");
     const restTransform = thumb.style.transform;
+    const restWidth = thumb.style.width;
 
     ctrl.scrub(0.45);
     expect(track.classList.contains("is-seg-animating")).toBe(true);
     expect(thumb.style.transform).not.toBe(restTransform);
+    expect(thumb.style.width).toBe(restWidth);
+    expect(thumb.style.transform).toContain("scaleX(");
 
     ctrl.scrub(null, { settle: true });
     ctrl.sync({ immediate: true });

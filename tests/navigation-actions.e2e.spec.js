@@ -251,3 +251,16 @@ test('Android keyboard dismissal returns the dock without stealing search focus'
   await keyboard(490);
   await expect(dock).toBeHidden();
 });
+
+test('dock activation keeps focus when Saved removes the focused restaurant', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const row = page.locator('.restaurant-row').first();
+  await row.focus();
+  await expect(row).toBeFocused();
+  const saved = page.locator('#mobileDockSavedButton');
+  // Assistive activation can deliver a click without moving focus first.
+  await saved.evaluate(button => button.click());
+  await expect(page.locator('.restaurant-row')).toHaveCount(0);
+  await expect(saved).toBeFocused();
+  await expect(saved).toHaveAttribute('aria-pressed', 'true');
+});

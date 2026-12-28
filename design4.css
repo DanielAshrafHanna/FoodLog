@@ -1782,6 +1782,13 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   }
 }
 
+/* Photo cards reserve their minimum height even before their contents
+   render. Keep the first rows eager and text-only dishes fully measured. */
+.dish-grid > :is(.dish-card--lead, .dish-card--tile, .dish-card--wide):nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 0px;
+}
+
 .dish-card--tile {
   --dish-title-size: 1.0625rem;
 
@@ -4017,5 +4024,17 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
 
   .photo-viewer[open] .gallery-viewport {
     animation-duration: 220ms;
+  }
+}
+
+@media (max-width: 980px) {
+  .is-detail-preparing .detail-panel {
+    transition: none;
+    will-change: transform;
+  }
+
+  .is-detail-preparing .detail-floating-fab {
+    opacity: 0;
+    pointer-events: none;
   }
 }

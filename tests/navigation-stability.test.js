@@ -142,7 +142,13 @@ describe('dish photo continuity through metadata updates',()=>{
  it('retains mounted images and focus on the first nested review refresh',()=>{
   const p=setup(),cards=[...p.querySelectorAll('.dish-card')],images=[...p.querySelectorAll('img')];
   const photo=cards[0].querySelector('button');photo.focus();
-  reconcileDetailMarkup(p,markup('Fresh review'));
+  const create = vi.spyOn(document, 'createElement');
+  try {
+    reconcileDetailMarkup(p,markup('Fresh review'));
+    expect(create.mock.calls.filter(([tag]) => tag === 'template')).toHaveLength(1);
+  } finally {
+    create.mockRestore();
+  }
   expect([...p.querySelectorAll('.dish-card')].every((n,i)=>n===cards[i])).toBe(true);
   expect([...p.querySelectorAll('img')].every((n,i)=>n===images[i])).toBe(true);
   expect(document.activeElement).toBe(photo);expect(cards[0].textContent).toContain('Fresh review');

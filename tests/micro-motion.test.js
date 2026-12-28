@@ -8,6 +8,7 @@ import {
   animateMorphPill,
   animateStarTick,
   bindToastSwipe,
+  cancelMorphPill,
   mapSwipeContentOffset,
   mapToastDragY
 } from "../lib/micro-motion.js";
@@ -67,6 +68,24 @@ describe("micro-motion WAAPI helpers", () => {
     animateChipPop(el);
     expect(calls).toHaveLength(0);
     delete document.documentElement.dataset.overlayInput;
+  });
+
+  it("retargets the action without changing layout width or jumping on rapid taps", () => {
+    const pill = makeAnimatable("button").el;
+    let width = 150;
+    Object.defineProperty(pill, "offsetWidth", { get: () => width });
+    try {
+      animateMorphPill(pill, null, 120);
+      expect(pill.style.transform).toBe("scaleX(0.8)");
+      width = 100;
+      animateMorphPill(pill, null, 150);
+      expect(pill.style.transform).toBe("scaleX(1.2)");
+      expect(pill.style.width).toBe("");
+    } finally {
+      cancelMorphPill(pill);
+    }
+    expect(pill.style.transform).toBe("");
+    expect(pill.classList.contains("is-morphing")).toBe(false);
   });
 
   it("morphs pill cleanly and falls back to pop when width is unchanged", () => {

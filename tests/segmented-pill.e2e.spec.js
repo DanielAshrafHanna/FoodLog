@@ -252,7 +252,7 @@ test.describe("Sticky-resistance segmented pill selectors", () => {
         if (dock.classList.contains("is-seg-animating")) window.__dockTapProbe.sawAnimating = true;
         const m = thumb.style.transform.match(/scaleY\(([0-9.]+)\)/);
         if (m) window.__dockTapProbe.minScaleY = Math.min(window.__dockTapProbe.minScaleY, Number(m[1]));
-        const w = parseFloat(thumb.style.width) || baseW;
+        const w = thumb.getBoundingClientRect().width;
         window.__dockTapProbe.maxWidthRatio = Math.max(window.__dockTapProbe.maxWidthRatio, w / baseW);
         if (performance.now() - start < 260) requestAnimationFrame(probe);
       };
