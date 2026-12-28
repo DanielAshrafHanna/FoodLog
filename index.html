@@ -1462,6 +1462,18 @@ __MODULE_PRELOADS__
       <p class="choice-menu-empty" role="status" data-choice-empty hidden>No matches. Try another search.</p>
     </div>
 
+    <dialog class="sheet place-action-sheet dish-matches" id="dishMatches" aria-labelledby="dishMatchesTitle">
+      <div class="sheet-card">
+        <div class="sheet-header">
+          <h2 class="place-action-title" id="dishMatchesTitle">Matching dishes</h2>
+          <button type="button" class="icon-button ghost" aria-label="Close matching dishes" autofocus>
+            <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+        </div>
+        <div class="dish-match-list"></div>
+      </div>
+    </dialog>
+
     <dialog class="sheet place-action-sheet" id="placeActionSheet" aria-label="Place actions">
       <div class="sheet-card place-action-card">
         <div class="sheet-handle" aria-hidden="true"></div>

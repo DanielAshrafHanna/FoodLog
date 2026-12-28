@@ -130,6 +130,26 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ti
   pointer-events: none;
 }
 
+.matched-dish-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0;
+  font: 650 1rem/1.35 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.matched-dish-hint svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.matched-dish-hint mark {
+  padding-inline: 2px;
+  border-radius: 3px;
+}
+
 .restaurant-row .card-quote {
   margin: 8px 0 0;
   font-size: 0.9375rem;
@@ -279,10 +299,12 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
     margin-top: 6px;
   }
 
-  & :is(.restaurant-card-meta-copy, .restaurant-card-meta-copy *, .card-footer-visit, .card-footer-visit *, .matched-dish-hint, .card-must-order-line, .card-must-order-line *) {
+  & :is(.restaurant-card-meta-copy, .restaurant-card-meta-copy *, .card-footer-visit, .card-footer-visit *, .card-must-order-line, .card-must-order-line *) {
     color: var(--d4-on-photo-quiet);
     background: none;
   }
+
+  & .matched-dish-hint { color: inherit; }
 
   & mark {
     background: var(--d4-score);
@@ -830,7 +852,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   }
 
   .restaurant-list > .empty-state {
-    margin: 12px 16px;
+    margin: 0;
     border-radius: 16px;
   }
 
@@ -3082,6 +3104,55 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   background: var(--d4-chip-set-bg);
 }
 
+/* Keep the photograph square and give the dish name its own space. */
+.detail-photos-view .photo-library-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+  gap: 16px 10px;
+  align-items: start;
+}
+
+.detail-photos-view .library-tile {
+  aspect-ratio: auto;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 0;
+}
+
+.detail-photos-view .library-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.detail-photos-view .library-tile:hover img {
+  transform: none;
+  filter: brightness(0.93);
+}
+
+.detail-photos-view .library-tile-dish {
+  position: static;
+  align-items: flex-start;
+  background: none;
+  padding: 7px 2px 0;
+  gap: 5px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.library-tile-dish svg {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.library-tile-dish span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
 /* 3. One quiet filter treatment across dishes, reviews and photos. */
 .detail-dishes-view,
 .detail-photos-view {
@@ -3448,7 +3519,7 @@ html.dark-theme #dishReviewsSheet .dish-sheet-score-pill strong {
   }
 
   .top-rail .top-search:focus-within {
-    border-color: var(--accent-text, var(--accent));
+    border-color: transparent;
     background: var(--d4-sheet-card);
   }
 
@@ -3901,7 +3972,53 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
   text-wrap: pretty;
 }
 
-.empty-state--filtered h3 {
+.restaurant-list > .empty-state {
+  min-width: 0;
+  text-align: center;
+  align-content: center;
+  padding: clamp(28px, 6vw, 52px) 16px;
+}
+
+.restaurant-list .empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  margin-bottom: 4px;
+}
+
+.restaurant-list .empty-state p {
+  color: var(--muted);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.restaurant-list .empty-recovery-actions {
+  max-width: 100%;
+  align-items: center;
+}
+
+.empty-recovery-actions :is(.primary-action, .secondary-action) {
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 999px;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.empty-recovery-actions .primary-action {
+  background: var(--d4-sheet-cta-bg);
+  color: var(--d4-sheet-cta-ink);
+}
+
+.restaurant-list > .empty-state h3 {
+  font: 700 1.25rem/1.2 var(--font-display);
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -4037,4 +4154,116 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
     opacity: 0;
     pointer-events: none;
   }
+}
+
+/* A single continuous surface, including the focused field and clear action. */
+.top-search .search-pill:focus {
+  background: transparent;
+}
+
+.top-search .search-pill:not(:placeholder-shown) {
+  padding-inline-end: 44px;
+}
+
+.top-search:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* A broad dish search still leaves room to see the restaurant. */
+.restaurant-main:has([data-show-matches]) {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.matched-dish-hint > span {
+  min-width: 0;
+}
+
+.matched-dish-hint [data-show-matches] {
+  flex: none;
+  margin-inline-start: auto;
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  font: 700 0.875rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+:is(.mobile-list-view, .desktop-split-view) .matched-dish-hint {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 0.9375rem;
+}
+
+:is(.mobile-list-view, .desktop-split-view) .matched-dish-hint > svg {
+  display: none;
+}
+
+:is(.mobile-list-view, .desktop-split-view) .matched-dish-hint > span {
+  flex: 1 1 10rem;
+}
+
+:is(.mobile-list-view, .desktop-split-view) [data-show-matches] {
+  margin-inline-start: 0;
+}
+
+.dish-matches .sheet-header {
+  flex: none;
+}
+
+.dish-match-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 60dvh;
+}
+
+.dish-match-list button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr) 16px;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: 650 1rem/1.3 var(--font-display);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.dish-match-list button:is(:hover, :focus-visible) {
+  background: var(--d4-seg-active);
+}
+
+.dish-match-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.dish-match-list button > :first-child {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--d4-seg-active);
+}
+
+.dish-match-list button > svg:first-child {
+  padding: 10px;
+  color: var(--d4-seg-active-ink);
+}
+
+.dish-match-list mark {
+  background: transparent;
+  color: var(--accent-text);
 }

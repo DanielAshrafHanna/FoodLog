@@ -635,3 +635,86 @@ test('long menus keep distant photo dishes reachable after scrolling, switching 
   await button.click();
   await expect(page.locator('#dishReviewsSheet')).toBeVisible();
 });
+
+test('a broad search lets you jump to a specific dish and keeps the photo readable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 660 });
+  const dishes = Array.from({ length: 25 }, (_, i) => ({
+    ...places[0].dishes[0], id: `bowl-${i}`, name: `Garden bowl ${i}`,
+    photos: i === 4 ? [] : [pic(`photo-${i}`)]
+  }));
+  await boot(page, 'dark', [{ ...places[0], dishes }]);
+  await page.getByRole('searchbox').fill('bowl');
+  const result = row(page, 'lead');
+  const more = result.getByRole('button', { name: 'Show all 25 matching dishes' });
+  await expect(more).toHaveText('24 more');
+  await expect(result.locator('.card-quote')).toHaveCount(0);
+  expect((await result.boundingBox()).height).toBeLessThan(330);
+  await more.click();
+  const dialog = page.getByRole('dialog', { name: 'Matching dishes' });
+  await expect(dialog.getByRole('button', { name: /Garden bowl/ })).toHaveCount(25);
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await more.press('Enter');
+  await dialog.getByRole('button', { name: 'Garden bowl 24', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#detailPanel')).toHaveAttribute('data-restaurant-id','lead');
+  await expect(page.locator('html')).not.toHaveClass(/is-detail-(preparing|swipe-settling)/);
+  await expect(page.locator('.dish-card[data-dish-id="bowl-24"]')).toBeInViewport();
+  await expect(page.locator('.dish-card[data-dish-id="bowl-24"] .dish-card-open')).toBeFocused();
+  await page.goBack();
+  await expect(page.locator('body')).not.toHaveClass(/mobile-detail-view/);
+  await expect(page.getByRole('searchbox')).toHaveValue('bowl');
+  await expect(more).toBeVisible();
+});
+
+test('Saved can recover an unsaved search result without clearing the query', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await boot(page);
+  await page.locator('#mobileDockSavedButton').click();
+  const search = page.getByRole('searchbox');
+  await search.fill('no-match');
+  const empty = page.locator('.empty-state--filtered');
+  await expect(empty.getByRole('button')).toHaveCount(1);
+  await expect(empty.getByRole('button')).toHaveText('Clear search');
+  await search.fill('bowl');
+  await empty.getByRole('button', {name: 'See 1 match in Feed'}).click();
+  await expect(search).toHaveValue('bowl');
+  await expect(page.locator('#mobileDockFeedButton')).toHaveAttribute('aria-pressed','true');
+  await expect(row(page, 'lead').locator('.matched-dish-hint')).toContainText('Garden bowl');
+});
+
+test('photo captions wrap outside the image without clipping long dish names', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const name = 'Roasted aubergine with garlic, lemon and toasted sesame';
+  await boot(page, 'light', [{ ...places[0], dishes: [{ ...places[0].dishes[0], name }] }]);
+  await row(page, 'lead').click();
+  await page.locator('#detail-tab-photos').click();
+  const caption = page.locator('.library-tile-dish span');
+  await expect(caption).toHaveText(name);
+  expect(await caption.evaluate(el => {
+    const image = el.closest('button').querySelector('img').getBoundingClientRect();
+    return el.getBoundingClientRect().top >= image.bottom && el.scrollWidth <= el.clientWidth + 1 &&
+      el.scrollHeight <= el.clientHeight + 1 && Math.abs(image.width - image.height) < 1;
+  })).toBe(true);
+});
+
+test('Normal view keeps a long match legible beside a missing photo at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const dishes = ['Strawberry sorbet with roasted hazelnuts', 'Strawberry cake'].map((name, i) => ({
+    ...places[0].dishes[0], id: 'berry-' + i, name, photos: []
+  }));
+  await boot(page, 'light', [{ ...places[0], photos: [], dishes }]);
+  await page.locator('#accountMenuButton').click();
+  await page.locator('#accountMenu [data-mobile-layout="list"]').click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('searchbox').fill('strawberry');
+  const result = row(page, 'lead');
+  const name = result.locator('.matched-dish-hint > span');
+  await expect(name).toContainText(dishes[0].name);
+  await expect(name).toHaveCSS('color', await result.locator('h3').evaluate(el => getComputedStyle(el).color));
+  expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  const more = result.locator('[data-show-matches]');
+  expect((await more.boundingBox()).y).toBeGreaterThanOrEqual(await name.evaluate(el => el.getBoundingClientRect().bottom));
+  await more.click();
+  await expect(page.getByRole('dialog', { name: 'Matching dishes' })).toBeVisible();
+});

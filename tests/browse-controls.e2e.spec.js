@@ -214,7 +214,12 @@ test('Saved only suggests matching bookmarks and resetting filters stays in Save
   await page.locator('#searchInput').fill('Moon');
   await expect(page.locator('#restaurantList .empty-state')).toBeVisible();
   await expect(page.locator('[data-switch-section-search]')).toHaveCount(0);
-  await page.locator('[data-browse-recovery=filters]').click();
+  await expect(page.locator('.empty-recovery-actions button')).toHaveText(['Clear search']);
+  await page.locator('[data-visit="been"]').click();
+  await page.getByRole('button', { name: 'Clear search and filters', exact: true }).click();
+  await expect(page.locator('#searchInput')).toHaveValue('');
+  await expect(page.locator('[data-visit="all"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.restaurant-row')).toHaveCount(1);
   await expect(saved).toHaveAttribute('aria-pressed','true');
   await page.locator('#searchInput').fill('Bakery');
   await page.getByRole('button',{name:'See 1 match in Order in'}).click();

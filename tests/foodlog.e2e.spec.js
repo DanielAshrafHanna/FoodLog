@@ -159,6 +159,7 @@ test("preserves the places and map navigation", async ({ page }, testInfo) => {
 });
 
 test("restores a saved map destination with an accessible list on phones", async ({ page }, testInfo) => {
+  await page.route("https://unpkg.com/leaflet@*/**", route => route.abort());
   await page.evaluate(() => {
     localStorage.setItem("plate-log-filters-v1", JSON.stringify({ view: "map" }));
   });
@@ -170,6 +171,7 @@ test("restores a saved map destination with an accessible list on phones", async
   } else {
     await expect(page.locator("#mapPanel")).toBeVisible();
     await expect(page.locator("#listLayout")).toBeHidden();
+    await expect(page.locator("#retryMapButton")).toBeVisible();
     await page.getByRole("button", { name: "Split", exact: true }).click();
   }
   await expect(page.locator(".restaurant-row")).toHaveCount(3);
@@ -1703,4 +1705,32 @@ test('aligns More details and lets long lookup lists scroll on touch and keyboar
   await cuisineList.evaluate((list) => { list.scrollTop = list.scrollHeight; });
   await dialog.getByRole('option', {name:/Cuisine 8 Existing/}).click();
   await expect(cuisine).toHaveValue('Cuisine 8');
+});
+
+test("a stalled map stylesheet offers retry and leaves Split usable", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Map is desktop only.");
+  await page.clock.install();
+  let requests = 0;
+  let release;
+  const stalled = new Promise(resolve => { release = resolve; });
+  await page.route("https://unpkg.com/leaflet@*/**", async route => {
+    if (++requests === 1) await stalled;
+    await route.abort();
+  });
+  try {
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    const map = page.locator("#restaurantMap");
+    await expect.poll(() => requests).toBe(1);
+    await expect(map).toHaveAttribute("aria-busy", "true");
+    await page.clock.fastForward(8100);
+    await expect(map).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator("[data-leaflet-asset]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Retry map" }).click();
+    await expect.poll(() => requests).toBe(2);
+    await expect(page.locator("#retryMapButton")).toBeVisible();
+    await page.getByRole("button", { name: "Split", exact: true }).click();
+    await expect(page.locator("#listLayout")).toBeVisible();
+  } finally {
+    release();
+  }
 });
