@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-28. Design 4.1 is live from branch `design3.0` at `d6f3513`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-28. Design 4.1 is live from branch `design3.0` at `f94a31e`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -96,6 +96,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **Design default · 2026-12-28 Pixel 5 critique P0–P2 polish live (`f94a31e`).** Promoted photo lead cards, removed browse-card `Needs details` badges, synced dark/viewer `theme-color`, stopped popover click-through, moved review moderation into `•••`, calmed Dark dock/avatar/toasts with Saved Undo, cut mobile pair-tile image weight with eager LCP lead, and polished Filters, Add Restaurant, Dish Detail, and fullscreen Place headers. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Search picker, captions & map retry live (`d6f3513`).** Compact dish search picker, wrapping photo captions, 320px Normal contrast/wrapping, Saved search recovery and stalled map asset retry. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Navigation improvements live.** Lighter dock and tab transitions, deferred offscreen menu photos and restored reading position after a short tab. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -105,4 +106,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **2026-12-25 Mobile restaurant action bar live (`00753ab`).** Dishes, Reviews and Photos now leave 14px more room for content.
 - **2026-12-23 Mobile menu & modal compositor fix live (`c8fbfbf`).** Removed stacked `backdrop-filter` blurs across dialog backdrops, popup menus, sticky footers, and photo pills to fix Android Skia tile tearing and slow menu rendering; kept FAB-to-sheet spring solid and fast with a 380ms lifecycle fallback; aligned `#accountMenu` Trash icon (`32×32`).
 - **2026-12-23 Add restaurant single top-cover photo capture & removal live (`ff81d0d`).** Removed the duplicate bottom photo section from More details, added a frosted one-tap `× Remove` control on the top Live Cover (`44×44` circular `×` at ≤360px), and added a compact top filmstrip with individual `×` removal and one-tap cover switching for 2+ photos.
-- **2026-12-23 Full-surface Design 4.0 & tactile overdrive live (`3d55ce5`).** Polished Place hero/nav, dark-glass dish verdicts, inset Reviews & Dish Detail, uncluttered Mobile Normal cards, calm Desktop Grid/Split, unified dark ocean-teal CTAs, scoped hero parallax, expanded cover morph, lead+pair skeletons, and left-24px edge-swipe reliability over filter pills.
