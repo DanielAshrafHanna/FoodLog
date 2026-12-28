@@ -385,7 +385,8 @@ test("captures a name-only restaurant, marks missing details, and bookmarks it b
   if (await back.isVisible()) await back.click();
 
   const row = page.locator(".restaurant-row").filter({ hasText: "Quick Capture Cafe" });
-  await expect(row.getByText("Needs details")).toBeVisible();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".needs-details-badge")).toHaveCount(0);
   await expect(row.locator(".restaurant-card-open")).toHaveAccessibleName(/Not visited/);
   await expect(row.locator(".card-media-bookmark")).toHaveAttribute("aria-pressed", "true");
 });

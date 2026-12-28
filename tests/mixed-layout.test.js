@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { COVER_TONES, coverTone, featuredReview, mixedLayout } from "../lib/render-list.js";
+import { COVER_TONES, coverTone, featuredReview, mixedLayout, orderForMixedFeed } from "../lib/render-list.js";
 
 const plan = (pattern, options) => [...mixedLayout([...pattern].map((kind, id) => ({ id, photo: kind === "p" })), { hasPhoto: item => item.photo, ...options }).values()];
 
 describe("mixed photo layout", () => {
+  it("promotes the first photo item to lead when the newest entry has no photo", () => {
+    const items = [
+      { id: "cover-1", photo: false },
+      { id: "photo-1", photo: true },
+      { id: "photo-2", photo: true }
+    ];
+    expect(orderForMixedFeed(items, { hasPhoto: item => item.photo }).map(item => item.id)).toEqual(["photo-1", "cover-1", "photo-2"]);
+    expect(orderForMixedFeed(items, { hasPhoto: item => item.photo, uniform: true }).map(item => item.id)).toEqual(["cover-1", "photo-1", "photo-2"]);
+  });
+
   it("leads once, then alternates pairs with a wide break", () => {
     expect(plan("ppppppppp")).toEqual(["lead", "tile", "tile", "wide", "tile", "tile", "wide", "tile", "tile"]);
   });

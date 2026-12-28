@@ -123,7 +123,7 @@ import { createDetailViewStore, reconcileDetailMarkup, updateDishGrid } from './
 import {
   coverTone,
   featuredReview,
-  mixedLayout, paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
+  mixedLayout, orderForMixedFeed, paintFingerprint, reconcileKeyedChildren, restaurantDetailFingerprint, restaurantFilterFingerprint, restaurantRowFingerprint } from "./lib/render-list.js";
 import { additionalLocations, restaurantLocations, safeMapsLink } from "./lib/restaurant-locations.js";
 import { createCaptureChoiceSheet, phoneChoiceLayout } from "./lib/capture-choice-sheet.js";
 import { createIndexedDbPhotoStore, createMemoryPhotoStore, createPhotoWriteCoordinator, retainPhotoFile, queuedPhotoRecord } from "./lib/photo-queue.js";
@@ -243,11 +243,22 @@ function themePreference() {
   return saved === "dark" || saved === "light" ? saved : "system";
 }
 
+function syncThemeColor() {
+  const isDark = document.documentElement.classList.contains("dark-theme");
+  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (!themeMeta) return;
+  const viewerOpen = Boolean(
+    document.querySelector("#sharedGallery")?.open
+    || document.querySelector("#photoLightbox")?.open
+  );
+  themeMeta.setAttribute("content", viewerOpen ? "#0b0a09" : isDark ? "#141513" : "#F8F7F4");
+}
+
 function applyThemePreference(preference = themePreference()) {
   const isDark = preference === "system" ? Boolean(systemDarkQuery?.matches) : preference === "dark";
   document.documentElement.classList.toggle("dark-theme", isDark);
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
+  syncThemeColor();
   updateThemeControl();
   void googleAuth?.refreshButtons?.();
 }
@@ -2115,7 +2126,7 @@ function showToast(message, action = null) {
       clearTimeout(toastTimer);
       button.disabled = true;
       try { await action(); }
-      catch (error) { showToast(`Could not undo: ${error.message} You can restore the review from Trash.`); }
+      catch (error) { showToast(`Could not undo: ${error.message}`); }
     });
     els.toast.append(button);
     els.toast.onfocusin = () => {
@@ -2741,7 +2752,10 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
       controls.forEach(button => animateBookmarkPop(button.querySelector("svg"), { animate }));
       animateCountBump(els.mobileDockSavedCount, { animate });
     }
-    showToast(want ? "Added to Saved" : "Removed from Saved");
+    showToast(
+      want ? "Added to Saved" : "Removed from Saved",
+      want ? null : () => setWantToGo(restaurantId, true)
+    );
     if (canUseSupabase) void loadRemoteData();
   } catch (error) {
     if (state.session?.user?.id === owner) showToast(`Bookmark was not updated: ${error.message}`);
@@ -3764,25 +3778,50 @@ async function undoOwnReview(context) {
   showToast('Your review was restored');
 }
 
-function reviewActionsButton(type, id, email) {
-  return `<button class="review-more-action" type="button" data-action="review-actions" data-review-type="${type}" data-review-id="${escapeHtml(id)}" data-review-email="${escapeHtml(email)}" aria-label="Actions for your review" aria-haspopup="dialog" aria-controls="reviewActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
+function reviewActionsButton(type, id, email, { moderation = false, label = "" } = {}) {
+  const ariaLabel = moderation
+    ? `Actions for ${escapeHtml(label || email)}'s review`
+    : "Actions for your review";
+  const moderationAttrs = moderation
+    ? ` data-review-moderation="true" data-review-author="${escapeHtml(label || email)}"`
+    : "";
+  return `<button class="review-more-action" type="button" data-action="review-actions" data-review-type="${type}" data-review-id="${escapeHtml(id)}" data-review-email="${escapeHtml(email)}"${moderationAttrs} aria-label="${ariaLabel}" aria-haspopup="dialog" aria-controls="reviewActionSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
+}
+
+function moderationReviewRecord(context) {
+  if (!context || !isSuperuser()) return null;
+  const parent = context.type === 'dish'
+    ? dishById(context.id, context.restaurantId ? restaurantById(context.restaurantId) : currentRestaurant())
+    : restaurantById(context.id);
+  if (!parent || parent.deletedAt) return null;
+  const record = (parent.ratings ?? []).find(entry => entry.email.toLowerCase() === context.email.toLowerCase() && !entry.deletedAt);
+  return record ? { parent, record } : null;
 }
 
 function openOwnReviewActions(target) {
+  const moderation = target.dataset.reviewModeration === "true";
   const context = {
     type: target.dataset.reviewType, id: target.dataset.reviewId, email: target.dataset.reviewEmail,
-    restaurantId: currentRestaurant()?.id
+    restaurantId: currentRestaurant()?.id,
+    moderation,
+    author: target.dataset.reviewAuthor || ""
   };
-  const found = ownReviewRecord(context);
+  const found = moderation ? moderationReviewRecord(context) : ownReviewRecord(context);
   if (!found) return;
   const sheet = document.querySelector('#reviewActionSheet');
+  const editButton = document.querySelector('#editOwnReview');
+  const trashButton = document.querySelector('#trashOwnReview');
   reviewActionContext = { ...context, opener: target.closest('[data-own-review]')?.querySelector('.review-more-action') ?? target };
-  document.querySelector('#reviewActionTitle').textContent = `Your review · ${found.parent.name}`;
+  const authorLabel = context.author || ratingLabelFor(found.record);
+  document.querySelector('#reviewActionTitle').textContent = moderation
+    ? `${authorLabel}'s review · ${found.parent.name}`
+    : `Your review · ${found.parent.name}`;
+  if (editButton) editButton.hidden = moderation;
   if (!sheet?.open && reviewActionContext.opener?.isConnected && reviewActionContext.opener !== document.body) {
     reviewActionContext.opener.focus?.({ preventScroll: true });
   }
   openAnchoredMenuDialog(sheet, reviewActionContext.opener, 300);
-  document.querySelector('#editOwnReview').focus();
+  (moderation ? trashButton : editButton)?.focus();
 }
 
 function closeOwnReviewActions({ restoreFocus = true } = {}) {
@@ -7089,11 +7128,16 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
       && state.visitFilter === "all"
       && state.playlistFilter === "all";
     if (onlyEmptySaved) {
+      const otherSection = isOrderInSection ? "dine_in" : "order_in";
+      const otherSavedCount = activeSectionRestaurants(otherSection).filter(isWantToGo).length;
+      const otherLabel = journalSectionLabel(otherSection);
       const savedHeading = isOrderInSection ? "No saved places in Order in" : "No saved places yet";
-      const savedCopy = isOrderInSection
-        ? "Tap the bookmark icon on any order-in spot to keep it handy for next time."
-        : "Tap the bookmark icon on any restaurant to save it for later.";
-      els.restaurantList.innerHTML = `<div class="empty-state empty-state--saved"><div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></div><h3>${savedHeading}</h3><p>${savedCopy}</p><div class="empty-recovery-actions"><button type="button" class="secondary-action" data-browse-recovery="saved">View feed</button></div></div>`;
+      const savedCopy = otherSavedCount > 0
+        ? `You have ${otherSavedCount} saved ${otherSavedCount === 1 ? "place" : "places"} in ${otherLabel}.`
+        : isOrderInSection
+          ? "Tap the bookmark icon on any order-in spot to keep it handy for next time."
+          : "Tap the bookmark icon on any restaurant to save it for later.";
+      els.restaurantList.innerHTML = `<div class="empty-state empty-state--saved"><div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></div><h3>${savedHeading}</h3><p>${savedCopy}</p><div class="empty-recovery-actions">${otherSavedCount > 0 ? `<button type="button" class="primary-action compact" data-switch-section-saved="${otherSection}">See ${otherSavedCount} saved in ${otherLabel}</button>` : ""}<button type="button" class="secondary-action" data-browse-recovery="saved">View feed</button></div></div>`;
       return;
     }
     const crossMatch = crossSectionSearchMatches();
@@ -7130,13 +7174,22 @@ function renderList(restaurants, rowFingerprints, narrowLayout) {
     els.restaurantList.replaceChildren();
   }
   const media = new Set(restaurants.filter(restaurantPrimaryMedia).map(restaurant => restaurant.id));
-  const primaryLcpId = restaurants.find(restaurant => media.has(restaurant.id))?.id ?? null;
+  const uniform = Boolean(els.searchInput.value.trim());
+  const isListLayout = window.innerWidth <= 980 ? state.mobileLayout === "list" : state.desktopLayout === "split";
+  // In Grid view, promote the first photo-bearing place into the lead slot so the
+  // opening screen leads with food even when the newest entry has no photo yet.
+  const ordered = isListLayout
+    ? restaurants
+    : orderForMixedFeed(restaurants, { hasPhoto: restaurant => media.has(restaurant.id), uniform });
   // Search results stay uniform so matched dish names have room and scan evenly.
-  const feedLayout = mixedLayout(restaurants, {
+  const feedLayout = mixedLayout(ordered, {
     hasPhoto: restaurant => media.has(restaurant.id),
-    uniform: Boolean(els.searchInput.value.trim())
+    uniform
   });
-  reconcileKeyedChildren(els.restaurantList, restaurants, {
+  const primaryLcpId = ordered.find(restaurant => feedLayout.get(restaurant.id) === "lead")?.id
+    ?? ordered.find(restaurant => media.has(restaurant.id))?.id
+    ?? null;
+  reconcileKeyedChildren(els.restaurantList, ordered, {
     getKey: (restaurant) => restaurant.id,
     create: (restaurant) => htmlToElement(restaurantRowHtml(restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId, layout: feedLayout.get(restaurant.id) })),
     update: (node, restaurant) => updateRestaurantRow(node, restaurant, rowFingerprints.get(restaurant.id), { isPrimaryLcp: restaurant.id === primaryLcpId, layout: feedLayout.get(restaurant.id) })
@@ -7245,7 +7298,6 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout, matches, med
                 <h3>${highlightSearch(restaurant.name)}</h3>
                 ${isFastFood ? '<span class="fast-food-badge">Fast food</span>' : ""}
                 ${branchExtra ? `<span class="restaurant-branch-pill" aria-label="${locations.length} locations">+${branchExtra}</span>` : ""}
-                ${restaurantNeedsDetails(restaurant) ? '<span class="needs-details-badge">Needs details</span>' : ""}
                 ${restaurant.pendingSync ? '<span class="pending-sync-badge">Unsynced</span>' : ""}
               </div>
               <div class="restaurant-row-end">
@@ -7258,7 +7310,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout, matches, med
               <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.map(segment => `<span>${segment}</span>`).join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
               ${visitStatusHtml}
             </div>
-            ${quote ? `<p class="card-quote"><q>${escapeHtml(quote.text)}</q> <span class="card-quote-author">${escapeHtml(quote.author)}</span></p>` : ""}
+            ${quote ? `<div class="card-quote"><span class="card-quote-text"><q>${escapeHtml(quote.text)}</q></span><span class="card-quote-author">${escapeHtml(quote.author)}</span></div>` : ""}
             ${matches.length ? matchedDishHint(matches) : ""}
             ${highlightMarkup}
           </div>`;
@@ -7359,8 +7411,9 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp, layout, media }) {
     : "";
   if (media) {
     const src = displayPhotoSrc(media, "thumb");
+    const useSrcSet = layout !== "tile" && layout !== "row" && Boolean(photoSrcSet(media));
     return `<div class="restaurant-ticket-media">
-      <img src="${escapeHtml(src)}"${photoSrcSet(media) ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="${restaurantCardImageSizes(layout)}"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
+      <img src="${escapeHtml(src)}"${useSrcSet ? ` srcset="${escapeHtml(photoSrcSet(media))}" sizes="${restaurantCardImageSizes(layout)}"` : ""} alt="" width="640" height="360"${isPrimaryLcp ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />
       ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     </div>`;
   }
@@ -7473,9 +7526,7 @@ function renderAdaptiveReviewsMarkup({
     const isLong = notesText.length > 180 || (notesText.match(/\n/g)?.length ?? 0) >= 3;
     const isExpanded = expandedReviewKeys.has(reviewKey);
     const removeBtn = canModerate && !isMine
-      ? isDish
-        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
-        : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+      ? reviewActionsButton(mode, entityId, entry.email, { moderation: true, label: displayName })
       : "";
     const inlineDate = reviewTimestampMarkup(entry.updatedAt);
 
@@ -7507,9 +7558,7 @@ function renderAdaptiveReviewsMarkup({
     const isMine = entry.email.toLowerCase() === myEmail.toLowerCase();
     const displayName = ratingLabelFor(entry);
     const removeBtn = canModerate && !isMine
-      ? isDish
-        ? `<button class="rating-remove" type="button" data-action="remove-dish-rating" data-dish-id="${escapeHtml(entityId)}" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s review" title="Remove this review"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
-        : `<button class="rating-remove" type="button" data-action="remove-rating" data-email="${escapeHtml(entry.email)}" aria-label="Remove ${escapeHtml(displayName)}'s rating" title="Remove this rating"><svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg></button>`
+      ? reviewActionsButton(mode, entityId, entry.email, { moderation: true, label: displayName })
       : "";
     const dateEl = reviewTimestampMarkup(entry.updatedAt);
 
@@ -7983,7 +8032,8 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
 
   const sectionView = detailSectionState();
   const hasMustOrderDishes = activeDishes.some((dish) => normalizeDishVerdict(dish.verdict) === "must_order");
-  const hasTopRatedDishes = activeDishes.length >= 2 && activeDishes.some((dish) => (averageDishRating(dish) ?? 0) >= 4);
+  const topRatedDishesCount = activeDishes.filter((dish) => (averageDishRating(dish) ?? 0) >= 4).length;
+  const hasTopRatedDishes = activeDishes.length >= 2 && topRatedDishesCount > 0 && topRatedDishesCount < activeDishes.length;
   const showDishToolbar = hasMustOrderDishes || hasTopRatedDishes;
   const requestedDishFilter = sectionView?.dishFilter ?? "all";
   const currentDishFilter =
@@ -10822,10 +10872,12 @@ function openPhotoLightbox(src) {
   if (!src) return;
   els.lightboxImage.src = src;
   els.photoLightbox.showModal();
+  syncThemeColor();
 }
 
 function closePhotoLightbox() {
   els.photoLightbox.close();
+  syncThemeColor();
 }
 
 async function saveDish(event) {
@@ -12526,12 +12578,18 @@ document.querySelector('#trashOwnReview').addEventListener('click', async event 
   const button = event.currentTarget;
   button.disabled = true;
   try {
+    if (context.moderation) {
+      if (reviewActionSheet.open) closeOwnReviewActions({ restoreFocus: false });
+      if (context.type === 'dish') await removeDishRating(context.id, context.email);
+      else await removeRating(context.email);
+      return;
+    }
     await trashOwnReview(context);
     if (context.type === 'dish') closeDishReviewsSheet({ restoreFocus: false });
     if (reviewActionSheet.open) closeOwnReviewActions();
     const key = context.type === 'dish' ? dishReviewDraftKey(context.id, context.email) : `foodlog-restaurant-review-draft-v1:${context.email.toLowerCase()}:${context.id}`;
     sessionStorage.removeItem(key);
-  } catch (error) { showToast(`Could not move your review to Trash: ${error.message}`); }
+  } catch (error) { showToast(`Could not move review to Trash: ${error.message}`); }
   finally { button.disabled = false; }
 });
 [els.detailPanel, els.dishReviewsBody].forEach(root => bindOwnReviewPress(root, openOwnReviewActions));
@@ -13049,7 +13107,9 @@ els.searchClearButton?.addEventListener("mousedown", (event) => {
 els.searchClearButton?.addEventListener("click", () => {
   clearPendingSearchDebounce();
   els.searchInput.value = "";
-  els.searchInput.focus({ preventScroll: true });
+  const keepFocus = document.activeElement === els.searchInput && !searchKeyboardDismissed;
+  if (keepFocus) els.searchInput.focus({ preventScroll: true });
+  else els.searchInput.blur();
   syncSearchClearButton();
   applyBrowseSearch();
 });
@@ -13247,6 +13307,13 @@ function updateFilterResultAction(count) {
   els.applyFiltersButton.textContent = `Show ${count} ${count === 1 ? 'place' : 'places'}`;
   const summary = document.querySelector('#filterRefinementsSummary');
   if (summary) summary.textContent = `${els.ratingFilter.selectedOptions[0]?.textContent ?? 'Any rating'} · ${els.sortFilter.selectedOptions[0]?.textContent ?? 'Recent'}`;
+  if (els.clearFiltersButton) {
+    const hasResettableState = activeFilterCount() > 0
+      || state.visitFilter !== "all"
+      || state.playlistFilter !== "all"
+      || state.sort !== "recent";
+    els.clearFiltersButton.disabled = !hasResettableState;
+  }
 }
 // Filter bottom sheet.
 let sheetBrowseKey;
@@ -13828,8 +13895,22 @@ let floatingChromeFocusCheckQueued = false;
 // Only restore navigation after observing a keyboard-sized viewport contraction.
 let searchKeyboardOpen = false;
 let searchKeyboardDismissed = false;
+function syncSearchKeyboardDismissedClass() {
+  document.body.classList.toggle("is-search-kb-dismissed", searchKeyboardDismissed);
+}
+els.searchInput.addEventListener("focus", () => {
+  searchKeyboardDismissed = false;
+  syncSearchKeyboardDismissedClass();
+});
+els.searchInput.addEventListener("input", () => {
+  if (searchKeyboardDismissed) {
+    searchKeyboardDismissed = false;
+    syncSearchKeyboardDismissedClass();
+  }
+});
 els.searchInput.addEventListener("blur", () => {
   searchKeyboardOpen = searchKeyboardDismissed = false;
+  syncSearchKeyboardDismissedClass();
 });
 window.visualViewport?.addEventListener("resize", () => {
   if (document.activeElement !== els.searchInput || window.innerWidth > 980) return;
@@ -13841,6 +13922,7 @@ window.visualViewport?.addEventListener("resize", () => {
     searchKeyboardOpen = false;
     searchKeyboardDismissed = true;
   } else return;
+  syncSearchKeyboardDismissedClass();
   syncFloatingChromeBlocker();
 });
 
@@ -14313,12 +14395,21 @@ function showDishMatches(opener) {
   const dishes = matchingDishes(restaurant);
   if (!dishes.length) return;
   dishMatches.dataset.restaurantId = restaurant.id;
+  const dishMatchesPlace = dishMatches.querySelector("#dishMatchesPlace");
+  if (dishMatchesPlace) {
+    dishMatchesPlace.textContent = restaurant.name;
+    dishMatchesPlace.hidden = !restaurant.name;
+  }
   dishMatchList.innerHTML = dishes.map(dish => {
     const photo = galleryPhotos(dish)[0];
     const thumb = photo
       ? `<img alt="" loading="lazy" width="44" height="44" src="${escapeHtml(displayPhotoSrc(photo, "thumb"))}">`
       : libraryDishIcon;
-    return `<button type="button" data-match-id="${escapeHtml(dish.id)}">${thumb}<span>${highlightSearch(dish.name)}</span>
+    const avg = averageDishRating(dish);
+    const scoreMarkup = avg !== null
+      ? `<span class="dish-match-score" aria-hidden="true"><span>★</span> ${formatRating(avg)}</span>`
+      : "";
+    return `<button type="button" data-match-id="${escapeHtml(dish.id)}"${avg !== null ? ` aria-description="Rated ${formatRating(avg)} out of 5"` : ""}>${thumb}<span class="dish-match-copy"><span>${highlightSearch(dish.name)}</span>${scoreMarkup}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
     </button>`;
   }).join("");
@@ -14359,6 +14450,12 @@ els.restaurantList.addEventListener("click", (event) => {
   const crossSectionButton = event.target.closest('[data-switch-section-search]');
   if (crossSectionButton) {
     setJournalSection(crossSectionButton.dataset.switchSectionSearch);
+    return;
+  }
+  const crossSectionSavedButton = event.target.closest('[data-switch-section-saved]');
+  if (crossSectionSavedButton) {
+    state.wantToGoFilter = true;
+    setJournalSection(crossSectionSavedButton.dataset.switchSectionSaved);
     return;
   }
   const recovery = event.target.closest('[data-browse-recovery]');
@@ -14545,7 +14642,13 @@ function openRestaurantFromList(id, { preserveScrollY = false, matchId = null } 
     if (opensMobileDetail) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
         window.scrollTo({ top: mobileListScrollY, behavior: "auto" });
-        restoreDetailViewState(state.selectedId);
+        if (preserveScrollY) {
+          restoreDetailViewState(state.selectedId);
+        } else {
+          els.detailPanel.scrollTop = 0;
+          els.detailPanel.classList.remove("is-detail-scrolled");
+          syncDetailFabScrollOrigin();
+        }
         if (match) revealMatch();
         const coverEligible = Boolean(from && from.top >= 0 && from.bottom <= window.innerHeight);
         playDetailOpenAnimation({
@@ -14883,6 +14986,34 @@ els.closePhotoLightbox.addEventListener("click", closePhotoLightbox);
 els.photoLightbox.addEventListener("click", (event) => {
   if (event.target === els.photoLightbox) closePhotoLightbox();
 });
+els.photoLightbox.addEventListener("close", syncThemeColor);
+document.querySelector("#sharedGallery")?.addEventListener("close", syncThemeColor);
+
+// Prevent tapping outside the Account popover from clicking through to underlying cards.
+(() => {
+  const menu = els.accountMenu;
+  if (!menu) return;
+  let guardTimer = null;
+  const clearGuard = () => {
+    if (guardTimer) { clearTimeout(guardTimer); guardTimer = null; }
+    document.removeEventListener("click", suppressAccountDismissClick, true);
+  };
+  function suppressAccountDismissClick(event) {
+    clearGuard();
+    if (menu.contains(event.target) || els.accountMenuButton?.contains(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  document.addEventListener("pointerdown", (event) => {
+    try {
+      if (!menu.matches(":popover-open")) return;
+    } catch { return; }
+    if (menu.contains(event.target) || els.accountMenuButton?.contains(event.target)) return;
+    clearGuard();
+    document.addEventListener("click", suppressAccountDismissClick, true);
+    guardTimer = setTimeout(clearGuard, 350);
+  }, { capture: true, passive: true });
+})();
 
 els.importInput.addEventListener("change", () => {
   const file = els.importInput.files[0];
@@ -15727,6 +15858,7 @@ function openDishGallery(dishId, photoId, focusReturner) {
         }
       : null
   });
+  syncThemeColor();
 }
 
 document.querySelector('#closeSharedGallery').onclick = () => document.querySelector('#sharedGallery').close();
@@ -15771,6 +15903,7 @@ function openLibraryViewer(restaurant, entries, startKey, focusTarget) {
       requestAnimationFrame(() => { if (!dialog.open) focusTarget()?.focus({ preventScroll: true }); });
     }
   });
+  syncThemeColor();
 }
 
 function canMakeDishFromPhoto(photo) {

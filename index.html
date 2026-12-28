@@ -28,6 +28,7 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
         } catch { /* Render defaults when storage is disabled. */ }
         const isDark = savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.classList.toggle("dark-theme", isDark);
+        document.documentElement.style.colorScheme = isDark ? "dark" : "light";
         if (window.innerWidth > 980) {
           document.documentElement.classList.add(desktopLayout === "split" ? "desktop-split-view" : "desktop-grid-view");
         } else if (mobileLayout === "list") {
@@ -562,8 +563,8 @@ __MODULE_PRELOADS__
               Cuisine
               <select id="cuisineFilter" name="cuisineFilter"></select>
             </label>
-            <label class="sheet-grid-full">
-              Price (EGP per person)
+            <label>
+              <span>Price<span class="visually-hidden"> (EGP per person)</span></span>
               <select id="priceFilter" name="priceFilter">
                 <option value="all">All prices</option>
                 <option value="$">Quick bite · 0–450 EGP</option>
@@ -590,7 +591,7 @@ __MODULE_PRELOADS__
                 <select id="sortFilter" name="sortFilter">
                   <option value="recent">Recent</option>
                   <option value="rating">Top rated</option>
-                  <option value="price_asc">Price ↑</option>
+                  <option value="price_asc">Price: low to high</option>
                   <option value="name">A-Z</option>
                 </select>
               </label>
@@ -1465,7 +1466,10 @@ __MODULE_PRELOADS__
     <dialog class="sheet place-action-sheet dish-matches" id="dishMatches" aria-labelledby="dishMatchesTitle">
       <div class="sheet-card">
         <div class="sheet-header">
-          <h2 class="place-action-title" id="dishMatchesTitle">Matching dishes</h2>
+          <div class="dish-matches-heading">
+            <h2 class="place-action-title" id="dishMatchesTitle">Matching dishes</h2>
+            <p class="dish-matches-place" id="dishMatchesPlace" hidden></p>
+          </div>
           <button type="button" class="icon-button ghost" aria-label="Close matching dishes" autofocus>
             <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           </button>
@@ -1619,6 +1623,7 @@ __MODULE_PRELOADS__
           const swUrl = buildId ? `sw.js?v=${buildId}` : "sw.js";
           navigator.serviceWorker.register(swUrl)
             .then((reg) => {
+              if (!reg) return;
               console.log("Service Worker registered:", reg.scope, swUrl);
               reg.update();
             })

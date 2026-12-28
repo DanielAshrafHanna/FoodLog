@@ -6,7 +6,7 @@
 */
 
 :root {
-  --d4-scrim: linear-gradient(180deg, transparent 26%, rgb(14 12 9 / 0.5) 60%, rgb(14 12 9 / 0.84));
+  --d4-scrim: linear-gradient(180deg, transparent 22%, rgb(14 12 9 / 0.22) 40%, rgb(14 12 9 / 0.62) 64%, rgb(14 12 9 / 0.88) 100%);
   --d4-on-photo: #fff;
   --d4-on-photo-quiet: #f1ece4;
   --d4-score: #ffc766;
@@ -52,6 +52,16 @@ html.dark-theme ::selection {
   html.dark-theme :is(.detail-panel, .list-panel, #dishReviewsSheet .dish-reviews-body) {
     scrollbar-color: rgb(203 197 189 / 0.26) transparent;
   }
+}
+
+html {
+  background: var(--bg);
+  color-scheme: light;
+}
+
+html.dark-theme {
+  background: var(--bg);
+  color-scheme: dark;
 }
 
 body {
@@ -145,16 +155,28 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ti
   flex: none;
 }
 
-.matched-dish-hint mark {
-  padding-inline: 2px;
+.matched-dish-hint mark,
+.restaurant-row mark {
+  padding: 0 2px;
+  line-height: inherit;
   border-radius: 3px;
 }
 
+html:not(.desktop-split-view, .mobile-list-view) .restaurant-row .needs-details-badge {
+  color: var(--d4-on-photo-quiet);
+}
+
 .restaurant-row .card-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 8px 0 0;
   font-size: 0.9375rem;
   line-height: 1.35;
   color: var(--d4-on-photo-quiet);
+}
+
+.card-quote-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -162,12 +184,16 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) .restaurant-ti
 }
 
 .card-quote-author {
+  font-size: 0.8125rem;
+  line-height: 1.25;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 0.86;
 }
 
 .card-quote-author::before {
-  content: "· ";
+  content: "— ";
 }
 
 .restaurant-row[data-layout="tile"] .card-quote {
@@ -373,21 +399,27 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
 }
 
 .restaurant-row[data-layout="tile"]:not([data-cover]) {
-  --d4-scrim: linear-gradient(transparent 34%, rgb(14 12 9 / 0.28) 55%, rgb(14 12 9 / 0.72) 80%, rgb(14 12 9 / 0.87));
+  --d4-scrim: linear-gradient(180deg, transparent 24%, rgb(14 12 9 / 0.26) 42%, rgb(14 12 9 / 0.68) 66%, rgb(14 12 9 / 0.9) 100%);
 }
 
-/* Small sizes for pairs: name, score, place. */
+/* Small sizes for pairs: name leads cleanly, followed by score and place. */
 @media (max-width: 980px) {
   html:not(.desktop-split-view) .restaurant-row[data-layout="tile"] {
     & .restaurant-main {
       padding: 12px;
     }
 
-    /* Score above the name gives long names the full width. */
     & .restaurant-row-heading {
-      flex-direction: column-reverse;
-      align-items: flex-start;
-      gap: 3px;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    & .restaurant-name-line {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: flex-start;
     }
 
     & .restaurant-name-line h3 {
@@ -395,10 +427,25 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
       line-height: 1.15;
     }
 
+    & .restaurant-row-end {
+      flex: none;
+    }
+
     --card-score-size: 0.875rem;
 
     & :is(.rating-badge-sub, .card-footer-visit.visit-status--want) {
       display: none;
+    }
+
+    & .card-footer-visit.visit-status--been {
+      flex: none;
+      font-size: 0.75rem;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    & .card-visit-check {
+      font-size: 0.75rem;
     }
 
     & .restaurant-card-meta-copy {
@@ -419,21 +466,6 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
     & .restaurant-card-meta-copy:has(.meta-row) > :not(.meta-row),
     & .restaurant-card-meta-copy .meta-row > span:not(:first-child) {
       display: none;
-    }
-
-    /* The check alone marks a visit here; the card's label still says it in words. */
-    & .card-footer-visit {
-      flex: none;
-      font-size: 0;
-    }
-
-    & .card-visit-check {
-      font-size: 0.875rem;
-    }
-
-    & .restaurant-name-line {
-      justify-content: flex-start;
-      width: 100%;
     }
   }
 }
@@ -615,26 +647,21 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     height: auto;
     clip-path: none;
     white-space: nowrap;
-    color: var(--muted);
-    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--d4-seg-active-ink);
+    background: var(--d4-seg-active);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.8125rem;
   }
 
   .mobile-browse-count[data-filtered]::after { content: " " attr(data-unit); }
 
-  @media (max-width: 480px) {
-    .mobile-browse-count[data-filtered] + .mobile-sort-trigger #mobileSortLabel { display: none; }
-    .mobile-browse-count[data-filtered] + .mobile-sort-trigger svg { width: 18px; height: 18px; }
-  }
-
-  @media (max-width: 375px) {
+  @media (max-width: 420px) {
     .journal-section-bar { gap: 6px; }
-    .mobile-browse-meta { gap: 2px; }
+    .mobile-browse-meta { gap: 6px; }
     .mobile-browse-count[data-filtered] {
-      font-weight: 700;
-      color: var(--d4-seg-active-ink);
-      background: var(--d4-seg-active);
-      padding: 3px 6px;
-      border-radius: 8px;
+      padding: 3px 7px;
     }
     .mobile-browse-count[data-filtered]::after { content: none; }
   }
@@ -659,20 +686,20 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     grid-area: rail;
     pointer-events: none;
     z-index: 1;
-    width: 28px;
+    width: 42px;
   }
 
   .list-header:has(.browse-rail[data-overflow-start])::before {
     content: "";
     margin-left: calc(var(--rail-start, 0px) - 16px);
-    background: linear-gradient(to right, var(--bg), transparent);
+    background: linear-gradient(to right, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 46%, transparent 100%);
   }
 
   .list-header:has(.browse-rail[data-overflow-end])::after {
     content: "";
     justify-self: end;
     margin-right: calc(var(--rail-end, 0px) - 16px);
-    background: linear-gradient(to left, var(--bg), transparent);
+    background: linear-gradient(to left, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 46%, transparent 100%);
   }
 
   .browse-rail {
@@ -913,10 +940,23 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   --seg-pill-shadow: 0 1px 3px rgb(0 0 0 / 14%);
 }
 
-html.dark-theme .layout-choice-group {
-  --seg-pill-bg: var(--surface-pressed, #3d3b37);
-  --seg-pill-ink: var(--ink);
+html.dark-theme .layout-choice-group,
+html.dark-theme .theme-choice-group {
+  --seg-pill-bg: var(--d4-seg-active);
+  --seg-pill-ink: var(--d4-seg-active-ink);
   --seg-pill-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+}
+
+html.dark-theme .theme-choice[aria-checked="true"] {
+  background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
+  box-shadow: inset 0 0 0 1px var(--d4-seg-active-line);
+}
+
+html.dark-theme .theme-choice-group[data-segmented-enhanced="true"] .theme-choice[aria-checked="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--d4-seg-active-ink);
 }
 
 .layout-choice {
@@ -1254,12 +1294,17 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   }
 
   html.mobile-list-view .restaurant-row:not([data-loading]) .card-quote {
-    display: -webkit-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     margin: 2px 0 0;
     font-size: 0.84375rem;
     line-height: 1.35;
-    -webkit-line-clamp: 1;
     color: var(--muted);
+  }
+
+  html.mobile-list-view .restaurant-row:not([data-loading]) .card-quote-text {
+    -webkit-line-clamp: 1;
   }
 
   /* Bookmark sits cleanly at the top-right of the card on both photo and cover rows. */
@@ -1568,9 +1613,10 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   .detail-hero .hero-photos-button {
     position: absolute;
     z-index: 2;
-    inset: calc(14px + env(safe-area-inset-top)) auto auto 50%;
+    inset: calc(10px + env(safe-area-inset-top)) auto auto 50%;
     translate: -50% 0;
-    min-height: 36px;
+    min-height: 44px;
+    padding-inline: 14px;
     background: var(--d4-photo-control);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1630,11 +1676,11 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 .detail-sheet {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: auto;
   max-width: none;
   margin: 0;
-  padding: 14px 0 6px;
+  padding: 10px 0 4px;
   background: none;
   border-radius: 0;
   box-shadow: none;
@@ -2150,9 +2196,34 @@ html.dark-theme {
 }
 
 .capture-cover-required {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--d4-score);
+  display: none;
+}
+
+#restaurantModal .capture-cover-card .restaurant-name-heading {
+  display: block;
+  margin-bottom: 2px;
+}
+
+#restaurantModal .capture-cover-card .restaurant-name-heading label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--d4-on-photo-quiet);
+}
+
+#restaurantModal .capture-cover-card .restaurant-name-heading label::after {
+  content: "· Required";
+  font-weight: 500;
+  opacity: 0.8;
 }
 
 .capture-cover-required[hidden],
@@ -2480,14 +2551,36 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
   padding: 12px 14px;
 }
 
+#restaurantModal .section-choice-options {
+  border-radius: 14px;
+  --seg-pill-radius: 10px;
+}
+
+#restaurantModal .section-choice-card {
+  border-radius: 10px;
+}
+
+#restaurantModal .capture-actions {
+  border-top: 1px solid var(--d4-sheet-line);
+  box-shadow: 0 -8px 18px rgb(0 0 0 / 0.08);
+}
+
+html.dark-theme #restaurantModal .capture-actions {
+  box-shadow: 0 -8px 18px rgb(0 0 0 / 0.28);
+}
+
 #restaurantModal .visit-status-card > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
   font-size: 0.8125rem;
   font-weight: 650;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin: 0 0 8px;
 }
 
 #restaurantModal .visit-status-card .intent-options {
+  clear: both;
   background: var(--d4-sheet-field);
 }
 
@@ -2703,6 +2796,12 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 99 94 / 0.28) transparent;
+}
+
+html.dark-theme #filterSheet .sheet-body {
+  scrollbar-color: rgb(203 197 189 / 0.22) transparent;
 }
 
 #filterSheet .sheet-grid {
@@ -2746,12 +2845,27 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 #filterSheet .filter-refinements {
   padding: 12px 16px;
+  border: 0;
+  box-shadow: none;
+}
+
+#filterSheet .filter-refinements > summary {
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 #filterSheet .filter-refinements .sheet-grid {
-  padding: 12px 0 0;
+  padding: 10px 0 0;
   background: transparent;
+  border: 0;
   border-radius: 0;
+}
+
+#clearFiltersButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 #filterSheet .switch-row {
@@ -2921,14 +3035,19 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
 }
 
 .detail-floating-fab,
-.mobile-create-action,
 .quick-add-action {
   background: var(--d4-seg-active);
   color: var(--d4-seg-active-ink);
   border: 1px solid var(--d4-seg-active-line);
 }
 
-.mobile-create-action { box-shadow: none; }
+/* Fill belongs to the primary creation action; navigation tabs stay tonal. */
+.mobile-create-action {
+  background: var(--d4-sheet-cta-bg);
+  color: var(--d4-sheet-cta-ink);
+  border: 0;
+  box-shadow: none;
+}
 
 .detail-floating-fab {
   box-shadow: 0 2px 4px rgb(10 25 24 / 14%), 0 6px 18px rgb(10 25 24 / 18%);
@@ -2950,21 +3069,50 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   filter: brightness(1.06);
 }
 
+/* Calm top-right account trigger so chrome never out-shouts food photography. */
+#accountMenuButton .account-avatar {
+  background: var(--d4-sheet-field);
+  color: var(--ink);
+  border: 1px solid var(--d4-sheet-line);
+  box-shadow: none;
+}
+
+#accountSignOutButton {
+  border-top: 1px solid var(--d4-sheet-line);
+  margin-top: 4px;
+  padding-top: 12px;
+  color: var(--danger);
+}
+
+#accountSignOutButton svg {
+  color: var(--danger);
+}
+
 @media (max-width: 980px) {
-  html.dark-theme .mobile-dock-pill {
-    --seg-pill-bg: var(--d4-sheet-cta-bg);
-    --seg-pill-ink: var(--d4-sheet-cta-ink);
+  #filterChoiceMenu {
+    max-width: min(260px, calc(100vw - 24px));
   }
 
-  html.dark-theme .mobile-dock-tab.active,
-  html.dark-theme #mobileDockNav[data-segmented-enhanced="true"] .mobile-dock-tab.active {
-    color: var(--d4-sheet-cta-ink);
+  .mobile-dock-pill {
+    --seg-pill-bg: var(--d4-seg-active);
+    --seg-pill-ink: var(--d4-seg-active-ink);
+  }
+
+  .mobile-dock-tab.active,
+  #mobileDockNav[data-segmented-enhanced="true"] .mobile-dock-tab.active {
+    color: var(--d4-seg-active-ink);
+  }
+
+  .mobile-dock-tab.active .mobile-dock-count,
+  .seg-pill-mirror .mobile-dock-count {
+    background: rgb(16 63 71 / 0.14);
+    color: var(--d4-seg-active-ink);
   }
 
   html.dark-theme .mobile-dock-tab.active .mobile-dock-count,
   html.dark-theme .seg-pill-mirror .mobile-dock-count {
-    background: rgb(13 29 32 / 0.16);
-    color: var(--d4-sheet-cta-ink);
+    background: rgb(124 196 210 / 0.2);
+    color: var(--d4-seg-active-ink);
   }
 }
 
@@ -3002,6 +3150,15 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
 .detail-panel.is-detail-scrolled .detail-hero-circle:hover {
   background: var(--d4-sheet-field);
   color: var(--ink);
+}
+
+.detail-panel.is-detail-scrolled .detail-bookmark-action[aria-pressed="true"] {
+  background: transparent;
+  color: var(--rating-amber);
+}
+
+html.dark-theme .detail-panel.is-detail-scrolled .detail-bookmark-action[aria-pressed="true"] {
+  color: var(--d4-score);
 }
 
 @media (min-width: 981px) {
@@ -3048,13 +3205,20 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   }
 }
 
-/* Let the title use the space between actual controls, including when Saved is hidden. */
+/* Let the title use the space cleanly beside Back on phones, and drop fullscreen top radii. */
 @media (max-width: 980px) {
+  .detail-panel,
+  .detail-title .detail-hero,
+  .detail-title .detail-hero--placeholder {
+    border-radius: 0;
+  }
+
   .detail-mobile-nav .detail-nav-name {
     position: static;
     flex: 1;
     max-width: none;
-    text-align: center;
+    text-align: left;
+    padding-inline: 4px 8px;
     transform: translateY(6px);
   }
 
@@ -3420,23 +3584,29 @@ html.dark-theme .also-rated-list > li:nth-child(3n + 2) .also-rated-avatar:not(.
   --seg-pill-radius: 10px;
 }
 
+#dishReviewsSheet .dish-sheet-verdict-bar {
+  gap: 6px;
+}
+
 #dishReviewsSheet .dish-sheet-verdict-bar .verdict-choice {
-  min-height: 40px;
-  border: 0;
+  min-height: 44px;
+  border: 1px solid var(--d4-sheet-line);
   border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
+  background: var(--d4-sheet-field);
+  color: var(--ink);
   font-weight: 600;
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar .verdict-choice[aria-pressed="true"] {
   background: var(--d4-seg-active);
+  border-color: var(--d4-seg-active-line);
   color: var(--d4-seg-active-ink);
   font-weight: 700;
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar[data-segmented-enhanced="true"] .verdict-choice[aria-pressed="true"] {
   background: transparent;
+  border-color: transparent;
   color: var(--d4-seg-active-ink);
 }
 
@@ -3912,7 +4082,22 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
   background: var(--d4-sheet-field);
 }
 
-.detail-chips-row .inline-detail-action,
+.detail-chips-row .inline-detail-action {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--d4-sheet-line);
+  border-style: solid;
+  border-radius: 999px;
+  background: var(--d4-sheet-field);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.detail-chips-row .inline-detail-action:hover {
+  background: var(--d4-sheet-field-hover);
+}
+
 .detail-playlists summary,
 .detail-good-to-know-more,
 .detail-good-to-know-edit {
@@ -4074,9 +4259,16 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
   max-width: min(28rem, 100% - 32px);
   border-radius: 14px;
   padding: 12px 16px;
-  background: var(--d4-sheet-cta-bg);
-  color: var(--d4-sheet-cta-ink);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  background: #202321;
+  color: #f8f5f0;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 24%);
+}
+
+html.dark-theme .toast {
+  background: #2d3130;
+  color: #f8f5f0;
+  border-color: #404644;
 }
 
 .toast:has(.toast-undo) {
@@ -4084,14 +4276,19 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
 }
 
 .toast-undo {
-  background: var(--d4-sheet-card);
-  color: var(--d4-seg-active-ink);
+  background: rgb(255 255 255 / 0.16);
+  color: #8fd0dc;
   border: 0;
   border-radius: 10px;
 }
 
 .toast-undo:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+html.dark-theme .toast-undo {
   background: var(--d4-seg-active);
+  color: var(--d4-seg-active-ink);
 }
 
 /* The accessible name and target stay in place while reading down a menu. */
@@ -4168,6 +4365,10 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
 .top-search:focus-within {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+body.is-search-kb-dismissed .top-search:focus-within {
+  outline-color: transparent;
 }
 
 /* A broad dish search still leaves room to see the restaurant. */
@@ -4263,7 +4464,58 @@ html.dark-theme .detail-hero:not(.detail-hero--placeholder)::after {
   color: var(--d4-seg-active-ink);
 }
 
+.quick-add-action .quick-add-label {
+  color: var(--d4-seg-active-ink);
+}
+
+.list-header .visit-filter .visit-chip .visit-chip-count {
+  color: var(--ink);
+  opacity: 0.78;
+}
+
+.dish-matches-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dish-matches-place {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dish-match-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dish-match-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 0.8125rem/1.2 var(--font-display);
+  color: var(--rating-amber-ink, #9a4e04);
+}
+
+html.dark-theme .dish-match-score {
+  color: var(--d4-score);
+}
+
 .dish-match-list mark {
-  background: transparent;
-  color: var(--accent-text);
+  background: rgb(217 119 6 / 0.18);
+  color: var(--rating-amber-ink);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+html.dark-theme .dish-match-list mark {
+  background: rgb(245 185 89 / 0.22);
+  color: var(--d4-score);
 }
