@@ -2,7 +2,6 @@ import { activeDishLikes, applyDishLike, importedDishLikeNames, likeInitials } f
 import { createGoogleSignInController } from './lib/google-auth.js';
 import { buildLookupCatalog, canonicalLookupValue, exactLookupEntry, lookupKey, normalizeImportedLookups, sameLookupValue, searchLookupCatalog } from './lib/lookup-catalog.js';
 import { bindOwnReviewPress, updateOwnReviewTrash } from './lib/review-actions.js';
-import { bindPageZoomLock } from './lib/page-zoom.js';
 import { afterOverlayExit, applyMenuTransformOrigin, bindOverlayMotion, prepareOverlayOpen } from './lib/overlay-motion.js';
 import {
   bindFabSheetLifecycle,
@@ -130,7 +129,6 @@ import { createIndexedDbPhotoStore, createMemoryPhotoStore, createPhotoWriteCoor
 import { mergeRefreshOptions } from "./lib/remote-refresh.js";
 import { anchorPosition, createFilterBar } from "./lib/filter-bar.js";
 
-bindPageZoomLock();
 bindOverlayMotion();
 
 const STORAGE_KEY = "plate-log-data-v1";

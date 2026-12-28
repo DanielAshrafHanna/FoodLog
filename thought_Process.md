@@ -42,7 +42,7 @@ FoodLog is Dany and friends' food journal. Anyone can browse; approved people ed
 - **NAV-04 Reuse nodes.** Keyed reconciliation keeps images, focus and gestures alive through background updates. New containers that hold images must be listed in `lib/detail-view.js`.
 - **NAV-05 No background shuffling.** Remote changes keep surviving order; Update order accepts the new one. Never hide fresh data.
 - **NAV-07 WebKit scrolling.** Phone restaurant rows keep `content-visibility: visible` because hidden content caused blank rows. Only later photo dishes defer rendering, with minimum height reserved and deep scrolling tested.
-- **NAV-08 Page zoom lock.** Dany confirmed this on 2026-10-03. It fails WCAG, so raise it when accessibility is discussed; do not remove it silently.
+- **NAV-08 Accessible zoom.** Dany approved replacing the old pinch-zoom lock on 2026-12-28. Keep `index.html` viewport pinch-zoomable (no `user-scalable=no` or `maximum-scale=1`, no global non-passive `touchstart`/`touchmove`/`wheel` lock) and rely on `touch-action: manipulation` on interactive controls so accidental double-tap zoom stays prevented while satisfying WCAG 1.4.4.
 - **NAV-09 Taps are never swallowed.** Suppress only the click that follows a hold or swipe, and expire that suppression quickly.
 - **NAV-10 Stable startup.** Loading states share the final geometry. Editor controls stay disabled until approval resolves.
 
@@ -92,7 +92,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **RISK-07 Shared devices.** Per-editor separation does not encrypt browser storage.
 - **RISK-08 Photo quality.** Large photos make weak covers obvious. On 2026-12-22 the first live card was a portrait, and Hailong's cover had a brown bar that appears to be part of the file. Choosing covers is Dany's call.
 - **RISK-09 Map coverage.** Only 3 of 42 live places had coordinates in their link; 19 had short links. Filling them in changes production data and needs approval.
-- **RISK-10 Legacy CSS.** `styles.css` still has about 20,900 lines, many now overridden. Remove them in separate, tested steps.
+- **RISK-10 Legacy CSS.** `styles.css` is down to ~20,020 lines after Pass 1 dead-token pruning (removing 158 unused rules and 45 dead selector branches for deleted features/badges), with more shadowed legacy rules remaining for future tested passes.
 
 ## Recent history
 

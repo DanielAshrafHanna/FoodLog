@@ -68,6 +68,11 @@ body {
   background: var(--bg);
 }
 
+/* Prevent accidental double-tap zoom on controls without blocking pinch-zoom (WCAG 1.4.4). */
+:is(button, a, input, select, summary, [role="button"], [role="tab"]) {
+  touch-action: manipulation;
+}
+
 /* Calm selections: one flat tint, no bevel. */
 .seg-pill-thumb {
   --seg-pill-rim: 0 0 transparent;
