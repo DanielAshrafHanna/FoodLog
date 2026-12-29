@@ -260,6 +260,10 @@ describe("PWA and authentication regression contracts", () => {
     expect(html).toContain('name="apple-mobile-web-app-title" content="FoodLog"');
     expect(manifest.name).toBe("FoodLog - Shared restaurant journal");
     expect(manifest.short_name).toBe("FoodLog");
+    expect(manifest.background_color).toBe("#141513");
+    expect(manifest.theme_color).toBe("#141513");
+    expect(html).toContain('<meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)" />');
+    expect(html).toContain('<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />');
     expect(html).toContain('rel="apple-touch-icon" href="/icons/foodlog-portrait-apple.png"');
     expect(html).toContain('rel="shortcut icon" href="/icons/foodlog-portrait.ico"');
     expect(serviceWorker).toContain('"assets/foodlog-portrait-logo.png"');

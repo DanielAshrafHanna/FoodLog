@@ -15,7 +15,8 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
     <meta name="foodlog-built-at" content="__BUILT_AT__" />
     <title>FoodLog - Shared restaurant journal</title>
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F8F7F4" />
+    <meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
     <script>
       (() => {
         let savedTheme;
@@ -34,8 +35,12 @@ FORM: Porcelain & Bronze, confirmed by Dany for warmth, clarity, and a clean pre
         } else if (mobileLayout === "list") {
           document.documentElement.classList.add("mobile-list-view");
         }
-        const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141513" : "#F8F7F4");
+        const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+        if (themeMetas.length) {
+          themeMetas[0].removeAttribute("media");
+          themeMetas[0].setAttribute("content", isDark ? "#141513" : "#F8F7F4");
+          for (let i = 1; i < themeMetas.length; i += 1) themeMetas[i].remove();
+        }
       })();
     </script>
 
