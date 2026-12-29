@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `b9f4474`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `a148ef2`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -96,6 +96,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **Design default · 2026-12-29 Dark Android PWA chrome & adaptive pre-paint theme-color live (`a148ef2`).** Set `manifest.json` `background_color` and `theme_color` to `#141513` to fix the `#F8F7F4` light Android WebAPK gesture bar in Dark mode, and added `(prefers-color-scheme: dark/light)` initial `theme-color` tags in `index.html` collapsed at boot for runtime overrides. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default + perf · 2026-12-29 Native GPU motion, fast paths & CSS Pass 2 live (`b9f4474`, incl. `e014386`).** Compiled WAAPI `linear()` springs, GPU Scroll-Driven hero parallax, directional peer-feed transitions, `detailOnly` render fast path, collapsed accordion `content-visibility: hidden`, and 690 lines pruned from `styles.css`. Verified on Pixel 5. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Dock hierarchy, scrims, covers, quotes & Split targets live (`a8dfd0e`).** Plain muted `Saved` counter (`"Saved, N places"`), stronger tonal teal dock selection with filled active icons, smoother scrims with dark cover rims, `2px` amber quote bars, 6-tone cover depth/balance, `44px` Split hit targets, and transform-only section underline. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Floating rounded-pill mobile navigation bar live (`2372a32`).** Replaced the edge-to-edge phone dock with a `52px` floating opaque rounded pill (`Feed | Saved`) beside a matching `52px` primary `+ Add` pill over a gentle bottom fade, with `14px` toast clearance and `88px` scroll clearance. See the [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -105,4 +106,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **Design default · 2026-12-28 Navigation improvements live.** Lighter dock and tab transitions, deferred offscreen menu photos and restored reading position after a short tab. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **2026-12-27 Detail FAB scroll & morph fix live (`cb885f1`).** Synced `#detailFab` scroll origin across tab switches/restores, added smooth `200ms` CSS Grid compact/expand transitions with morph cancellation, and skipped compacting on short tabs whose content clears the button.
-- **2026-12-25 Design 4.1 live (`2706b51`).** Compact restaurant details, adaptive dish cards, scrolling actions, graphite surfaces and shared empty states.
