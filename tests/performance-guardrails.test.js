@@ -52,14 +52,17 @@ describe("performance guardrails (Waves 1–4)", () => {
     expect(swSrc).toMatch(/url\.searchParams\.has\(["']code["']\)/);
   });
 
-  it("Wave 2: styles.css forbids root html/body :has() invalidation storms and keeps card containment", () => {
-    const css = stripCssComments(readProjectFile("styles.css"));
-    const rootHasMatches = css.match(/(?:^|[\s,}])(?:html|body)[.#[\w="'-]*:has\(/gm) ?? [];
-    expect(
-      rootHasMatches,
-      "Avoid root html:has()/body:has() selectors (they trigger full-document style invalidation). Use event-driven classes like body.has-floating-chrome-blocker instead."
-    ).toEqual([]);
+  it("Wave 2: styles.css and design4.css forbid root html/body :has() invalidation storms and keep card containment", () => {
+    for (const file of ["styles.css", "design4.css"]) {
+      const css = stripCssComments(readProjectFile(file));
+      const rootHasMatches = css.match(/(?:^|[\s,}])(?:html|body)[.#[\w="'-]*:has\(/gm) ?? [];
+      expect(
+        rootHasMatches,
+        `${file}: Avoid root html:has()/body:has() selectors (they trigger full-document style invalidation). Use event-driven classes like body.has-floating-chrome-blocker instead.`
+      ).toEqual([]);
+    }
 
+    const css = stripCssComments(readProjectFile("styles.css"));
     expect(css).toMatch(/\.restaurant-row,\s*\n?\s*\.dish-card\s*\{\s*contain:\s*layout\s+style;/);
     // Preserve NAV-07 WebKit mobile list visibility safeguard.
     expect(css).toMatch(/\.restaurant-row\s*\{[\s\S]*?content-visibility:\s*visible;/);
@@ -111,14 +114,16 @@ describe("performance guardrails (Waves 1–4)", () => {
     expect(appSrc).toMatch(/Promise\.resolve\(\s*abortableQuery\(client\.rpc\("get_want_to_go_totals"\),\s*prefetchController\.signal\)\s*\)/);
   });
 
-  it("2026 standards: styles.css never puts allow-discrete inside transition shorthand", () => {
-    const css = stripCssComments(readProjectFile("styles.css"));
-    const shorthandMatches = [...css.matchAll(/transition\s*:[^;{}]*\ballow-discrete\b[^;{}]*;/g)];
-    expect(
-      shorthandMatches.map((m) => m[0]),
-      "Use a separate `transition-behavior: allow-discrete;` declaration instead of putting `allow-discrete` inside `transition:` shorthand."
-    ).toEqual([]);
-    expect(css).toContain("transition-behavior: allow-discrete;");
+  it("2026 standards: styles.css and design4.css never put allow-discrete inside transition shorthand", () => {
+    for (const file of ["styles.css", "design4.css"]) {
+      const css = stripCssComments(readProjectFile(file));
+      const shorthandMatches = [...css.matchAll(/transition\s*:[^;{}]*\ballow-discrete\b[^;{}]*;/g)];
+      expect(
+        shorthandMatches.map((m) => m[0]),
+        `${file}: Use a separate \`transition-behavior: allow-discrete;\` declaration instead of putting \`allow-discrete\` inside \`transition:\` shorthand.`
+      ).toEqual([]);
+    }
+    expect(stripCssComments(readProjectFile("styles.css"))).toContain("transition-behavior: allow-discrete;");
   });
 
   it("2026 standards: app.js prioritizes LCP images and avoids blocking window.prompt()", () => {
@@ -179,18 +184,30 @@ describe("performance guardrails (Waves 1–4)", () => {
   });
 
   it("motion guardrails: section indicator, pill nudge, toast drag, and desktop drawer stay compositor-only and overshoot-free", () => {
-    const css = stripCssComments(readProjectFile("styles.css"));
-    const indicatorBlock = css.match(/\.journal-section-indicator\s*\{[^}]*\}/)?.[0] ?? "";
-    expect(indicatorBlock).toContain("transform-origin: 0 50%");
-    expect(indicatorBlock).not.toMatch(/\bwidth\s+\d+ms/);
-    expect(css).not.toContain("--seg-track-nudge");
-    expect(css).not.toContain("--toast-drag-y");
+    const legacyCss = stripCssComments(readProjectFile("styles.css"));
+    const design4Css = stripCssComments(readProjectFile("design4.css"));
+    for (const [file, css] of [["styles.css", legacyCss], ["design4.css", design4Css]]) {
+      const indicatorBlocks = [...css.matchAll(/\.journal-section-indicator\s*\{[^}]*\}/g)].map((m) => m[0]);
+      expect(indicatorBlocks.length, `${file} should define .journal-section-indicator`).toBeGreaterThan(0);
+      for (const block of indicatorBlocks) {
+        expect(block, `${file} .journal-section-indicator must not animate width`).not.toMatch(/\bwidth\s+\d+ms/);
+      }
+      expect(indicatorBlocks.some((block) => block.includes("transform-origin: 0 50%")), `${file} should keep left transform-origin`).toBe(true);
+    }
 
-    const desktopDrawerBlock = css.match(/html\.desktop-grid-view\s+\.detail-panel\s*\{[^}]*\}/)?.[0] ?? "";
+    const appSrc = readProjectFile("app.js");
+    const syncIndicatorFn = appSrc.match(/function syncJournalSectionIndicator[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(syncIndicatorFn).toContain("scaleX(");
+    expect(syncIndicatorFn).not.toContain("indicator.style.width");
+
+    expect(legacyCss).not.toContain("--seg-track-nudge");
+    expect(legacyCss).not.toContain("--toast-drag-y");
+
+    const desktopDrawerBlock = legacyCss.match(/html\.desktop-grid-view\s+\.detail-panel\s*\{[^}]*\}/)?.[0] ?? "";
     expect(desktopDrawerBlock).toContain("var(--ease-drawer)");
     expect(desktopDrawerBlock).not.toContain("var(--ease-spring)");
 
-    const desktopScrimBlock = css.match(/html\.desktop-grid-view\s+\.desktop-detail-scrim\s*\{[^}]*\}/)?.[0] ?? "";
+    const desktopScrimBlock = legacyCss.match(/html\.desktop-grid-view\s+\.desktop-detail-scrim\s*\{[^}]*\}/)?.[0] ?? "";
     expect(desktopScrimBlock).toContain("transition-behavior: allow-discrete;");
     expect(desktopScrimBlock).not.toContain("backdrop-filter:");
   });

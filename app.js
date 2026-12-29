@@ -6086,6 +6086,12 @@ function renderWantToGoFilter() {
     if (els.mobileDockSavedButton.getAttribute("aria-pressed") !== pressed) {
       els.mobileDockSavedButton.setAttribute("aria-pressed", pressed);
     }
+    const accessibleLabel = !pending && count > 0
+      ? `Saved, ${count} ${count === 1 ? "place" : "places"}`
+      : "Saved";
+    if (els.mobileDockSavedButton.getAttribute("aria-label") !== accessibleLabel) {
+      els.mobileDockSavedButton.setAttribute("aria-label", accessibleLabel);
+    }
   }
   if (els.mobileDockSavedCount) {
     const countLabel = String(count);
@@ -7286,6 +7292,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout, matches, med
     ? (isOrderIn ? "Ordered" : "Visited")
     : (isOrderIn ? "Not ordered" : "Not visited");
   const visitStatusHtml = `<span class="card-footer-visit visit-status ${isVisited ? "is-visited visit-status--been" : "visit-status--want"}">${isVisited ? `<span class="card-visit-check" aria-hidden="true">✓</span> ${visitLabel}` : visitLabel}</span>`;
+  const hasVisibleMetaCopy = primaryMetaSegments.length > 0 || Boolean(priceMarkup);
   return `
           <button type="button" class="restaurant-card-open" aria-label="${escapeHtml(restaurantRowLabel(restaurant))}"${matches.length ? ` aria-description="Matching dish: ${escapeHtml(matches[0].name)}"` : ""}></button>
           ${restaurantTicketMedia(restaurant, { isPrimaryLcp, layout, media })}
@@ -7304,7 +7311,7 @@ function restaurantRowInnerHtml(restaurant, { isPrimaryLcp, layout, matches, med
                   : `<div class="rating-badge" aria-label="Average rating ${formatRating(avg)} out of 5 from ${count} ${count === 1 ? "person" : "people"}"><span class="rating-badge-star" aria-hidden="true">★</span><span class="rating-badge-value">${formatRating(avg)}</span><span class="rating-badge-scale" aria-hidden="true">/ 5</span><span class="rating-badge-sub" aria-hidden="true">(${count})</span></div>`}
               </div>
             </div>
-            <div class="restaurant-card-meta-line">
+            <div class="restaurant-card-meta-line${hasVisibleMetaCopy ? "" : " restaurant-card-meta-line--empty-copy"}">
               <span class="restaurant-card-meta-copy">${primaryMetaSegments.length ? `<span class="meta-row meta-row--inline">${primaryMetaSegments.map(segment => `<span>${segment}</span>`).join(' <span aria-hidden="true">·</span> ')}</span>` : ""}${primaryMetaSegments.length && priceMarkup ? ' <span aria-hidden="true">·</span> ' : ""}${priceMarkup}</span>
               ${visitStatusHtml}
             </div>
@@ -8562,8 +8569,8 @@ function syncJournalSectionIndicator({ immediate = false } = {}) {
   const skipMotion = immediate || !journalSectionIndicatorInitialized || prefersReducedMotion() || document.documentElement.dataset.overlayInput === "keyboard";
   if (skipMotion) indicator.classList.add("is-immediate");
   const label = active.querySelector("span").getBoundingClientRect();
-  indicator.style.width = label.width + "px";
-  indicator.style.transform = `translate3d(${label.left - switchEl.getBoundingClientRect().left}px, 0, 0)`;
+  const offset = label.left - switchEl.getBoundingClientRect().left;
+  indicator.style.transform = `translate3d(${offset}px, 0, 0) scaleX(${label.width / 100})`;
   if (skipMotion) {
     void indicator.offsetWidth;
     indicator.classList.remove("is-immediate");

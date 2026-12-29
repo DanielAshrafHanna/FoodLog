@@ -264,3 +264,76 @@ test('dock activation keeps focus when Saved removes the focused restaurant', as
   await expect(saved).toBeFocused();
   await expect(saved).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('dock exposes accessible Saved counts, plain counter styling, icon/weight hierarchy, and fits up to 1000', async ({ page }) => {
+  const saved = page.locator('#mobileDockSavedButton');
+  const feed = page.locator('#mobileDockFeedButton');
+  const countEl = page.locator('#mobileDockSavedCount');
+
+  for (const targetCount of [0, 1, 9, 10, 99, 100, 1000]) {
+    await page.evaluate(({ base, n }) => {
+      const generated = Array.from({ length: Math.max(1, n) }, (_, i) => ({
+        ...base,
+        id: `stress-${i}`,
+        name: `Place ${i}`,
+        wantToGo: i < n
+      }));
+      localStorage.setItem('plate-log-data-v1', JSON.stringify(generated));
+    }, { base: places[0], n: targetCount });
+    await page.reload();
+    await page.setViewportSize({ width: 360, height: 640 });
+
+    const expectedLabel = targetCount === 0
+      ? 'Saved'
+      : `Saved, ${targetCount} ${targetCount === 1 ? 'place' : 'places'}`;
+    await expect(saved).toHaveAttribute('aria-label', expectedLabel);
+    await expect(countEl).toHaveAttribute('aria-hidden', 'true');
+    if (targetCount === 0) {
+      await expect(countEl).toBeHidden();
+    } else {
+      await expect(countEl).toHaveText(String(targetCount));
+      await expect(countEl).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+
+    // Verify weight separation, resting filled active icon, and synced 18px mirror icons
+    const metrics = await page.evaluate(() => {
+      const f = document.querySelector('#mobileDockFeedButton');
+      const s = document.querySelector('#mobileDockSavedButton');
+      const mirrorSvgs = [...document.querySelectorAll('#mobileDockNav .seg-pill-mirror svg')];
+      const dockButtons = [...document.querySelectorAll('#mobileFloatingDock button:not([hidden])')];
+      return {
+        feedWeight: Number(getComputedStyle(f).fontWeight),
+        savedWeight: Number(getComputedStyle(s).fontWeight),
+        feedFill: getComputedStyle(f.querySelector('svg')).fill,
+        savedFill: getComputedStyle(s.querySelector('svg')).fill,
+        mirrorSizesOk: mirrorSvgs.every(svg => {
+          const cs = getComputedStyle(svg);
+          return Math.abs(parseFloat(cs.width) - 18) < 0.5 && Math.abs(parseFloat(cs.height) - 18) < 0.5;
+        }),
+        allButtonsFit: dockButtons.every(btn => {
+          const r = btn.getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth
+            && btn.scrollWidth <= btn.clientWidth + 1;
+        })
+      };
+    });
+    expect(metrics.feedWeight).toBeGreaterThan(metrics.savedWeight);
+    expect(metrics.feedFill).not.toBe('none');
+    expect(metrics.savedFill).toBe('none');
+    expect(metrics.mirrorSizesOk).toBe(true);
+    expect(metrics.allButtonsFit).toBe(true);
+  }
+
+  // Enlarged text stress check at 390px with 1000 saved places in both active states
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.addStyleTag({ content: 'html { font-size: 125%; }' });
+  for (const tab of [saved, feed]) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => [...document.querySelectorAll('#mobileFloatingDock button:not([hidden])')].every(btn => {
+      const r = btn.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth
+        && btn.scrollWidth <= btn.clientWidth + 1;
+    }))).toBe(true);
+  }
+});

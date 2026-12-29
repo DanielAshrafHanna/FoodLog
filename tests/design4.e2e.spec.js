@@ -718,3 +718,84 @@ test('Normal view keeps a long match legible beside a missing photo at 320px', a
   await more.click();
   await expect(page.getByRole('dialog', { name: 'Matching dishes' })).toBeVisible();
 });
+
+test('floating chrome keeps computed backdrop-filter disabled in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  for (const theme of ['light', 'dark']) {
+    await boot(page, theme, places);
+    await page.evaluate(() => {
+      document.querySelector('.top-rail')?.classList.add('is-scrolled');
+    });
+    const blurs = await page.evaluate(() => {
+      const selectors = ['#mobileDockNav', '.top-rail.is-scrolled', '#accountMenu', '#filterChoiceMenu'];
+      return selectors.map(sel => {
+        const el = document.querySelector(sel);
+        if (!el) return { sel, missing: true };
+        const cs = getComputedStyle(el);
+        return { sel, bf: cs.backdropFilter, wbf: cs.webkitBackdropFilter };
+      });
+    });
+    for (const item of blurs) {
+      expect(item.missing, `${theme} missing ${item.sel}`).toBeFalsy();
+      expect(item.bf, `${theme} ${item.sel} backdropFilter`).toBe('none');
+      expect(item.wbf || 'none', `${theme} ${item.sel} webkitBackdropFilter`).toBe('none');
+    }
+  }
+});
+
+test('cover cards balance pair tiles, quotes show upright amber bars, and desktop Split hit targets meet 44px', async ({ page }, info) => {
+  const bareCover = place('bare-cover', 'Atyab Farooj', {
+    location: '', cuisine: '', price: '', photos: [], ratings: [], visited: [], updatedAt: 10
+  });
+  const metaCover = place('meta-cover', 'Al Baik', {
+    location: 'Nasr City', cuisine: '', price: '', photos: [], ratings: [], visited: [], updatedAt: 9
+  });
+  if (info.project.name.includes('mobile')) {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await boot(page, 'dark', [places[0], bareCover, metaCover]);
+    // Upright quote with 2px warm amber bar on lead card and Place page
+    const leadQuote = row(page, 'lead').locator('.card-quote');
+    await expect(leadQuote).toHaveCSS('font-style', 'normal');
+    expect(await leadQuote.evaluate(el => parseFloat(getComputedStyle(el, '::before').width))).toBe(2);
+
+    // Pair cover without metadata shows Not visited fallback; cover with location keeps it hidden
+    const bareRow = row(page, 'bare-cover');
+    const metaRow = row(page, 'meta-cover');
+    await expect(bareRow.locator('.card-footer-visit.visit-status--want')).toBeVisible();
+    await expect(metaRow.locator('.card-footer-visit.visit-status--want')).toBeHidden();
+    expect(await bareRow.evaluate(el => {
+      const svg = el.querySelector('.place-illustration svg');
+      const after = getComputedStyle(el, '::after');
+      return {
+        svgWidth: svg.getBoundingClientRect().width,
+        hasInnerRim: after.content !== 'none' && after.boxShadow.includes('inset')
+      };
+    })).toEqual(expect.objectContaining({ hasInnerRim: true }));
+    expect(await bareRow.locator('.place-illustration svg').evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(130);
+
+    // Place page featured quote keeps upright text and 2px amber bar
+    await row(page, 'lead').click();
+    const detailQuote = page.locator('.detail-quote');
+    await expect(detailQuote).toBeVisible();
+    await expect(detailQuote).toHaveCSS('font-style', 'normal');
+    expect(await detailQuote.evaluate(el => parseFloat(getComputedStyle(el, '::before').width))).toBe(2);
+  } else {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await boot(page, 'dark', [places[0], bareCover]);
+    await page.locator('[data-nav="split"]').click();
+    await expect(page.locator('html')).toHaveClass(/desktop-split-view/);
+    const coverRow = row(page, 'bare-cover');
+    const hitCheck = await coverRow.evaluate(el => {
+      const cam = el.querySelector('.card-quick-add-photo');
+      const bm = el.querySelector('.card-media-bookmark');
+      const cr = cam.getBoundingClientRect();
+      const br = bm.getBoundingClientRect();
+      return {
+        camOk: cr.width >= 44 && cr.height >= 44 && cam.contains(document.elementFromPoint(cr.x + cr.width / 2, cr.y + cr.height / 2)),
+        bmOk: br.width >= 44 && br.height >= 44 && bm.contains(document.elementFromPoint(br.x + br.width / 2, br.y + br.height / 2)),
+        nonOverlapping: cr.right <= br.left || br.right <= cr.left || cr.bottom <= br.top || br.bottom <= cr.top
+      };
+    });
+    expect(hitCheck).toEqual({ camOk: true, bmOk: true, nonOverlapping: true });
+  }
+});
