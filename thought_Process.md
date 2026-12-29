@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `a8dfd0e`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `b9f4474`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -96,7 +96,8 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
-- **Design default · 2026-12-29 Dock hierarchy, card scrims, cover balance, quotes & Split hit targets live (`a8dfd0e`).** Removed the `Saved` dock capsule (plain muted tabular text + accessible `"Saved, N places"` label), lifted tonal teal dock selection with `700`/`500` weight and CSS-filled active icons (`18px` synced mirror), smoothed card scrims with dark `[data-cover]` `1px` rims, added `2px` warm amber upright quote bars on feed cards and Place pages, balanced 6-tone cover cards (`--cover-bg` + responsive pair cloche + empty-meta fallback), raised desktop Split cover/bookmark hit targets to `44px`, converted `.journal-section-indicator` to transform-only `scaleX`, and expanded `design4.css` guardrails. See the [release record](docs/CLOUDFLARE_RELEASES.md).
+- **Design default + perf · 2026-12-29 Native GPU motion, fast paths & CSS Pass 2 live (`b9f4474`, incl. `e014386`).** Compiled WAAPI `linear()` springs, GPU Scroll-Driven hero parallax, directional peer-feed transitions, `detailOnly` render fast path, collapsed accordion `content-visibility: hidden`, and 690 lines pruned from `styles.css`. Verified on Pixel 5. See [release record](docs/CLOUDFLARE_RELEASES.md).
+- **Design default · 2026-12-29 Dock hierarchy, scrims, covers, quotes & Split targets live (`a8dfd0e`).** Plain muted `Saved` counter (`"Saved, N places"`), stronger tonal teal dock selection with filled active icons, smoother scrims with dark cover rims, `2px` amber quote bars, 6-tone cover depth/balance, `44px` Split hit targets, and transform-only section underline. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Floating rounded-pill mobile navigation bar live (`2372a32`).** Replaced the edge-to-edge phone dock with a `52px` floating opaque rounded pill (`Feed | Saved`) beside a matching `52px` primary `+ Add` pill over a gentle bottom fade, with `14px` toast clearance and `88px` scroll clearance. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Guarantee + cleanup · 2026-12-28 Accessible zoom & dead CSS Pass 1 live (`0a56d2c`).** Replaced `NAV-08` pinch-zoom lock (`user-scalable=no` + `lib/page-zoom.js`) with `touch-action: manipulation` for WCAG 1.4.4, and pruned 158 dead legacy rules (`850` lines) from `styles.css`. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Pixel 5 critique P0–P2 polish live (`f94a31e`).** Promoted photo lead cards, removed browse-card `Needs details` badges, synced dark/viewer `theme-color`, stopped popover click-through, moved review moderation into `•••`, calmed Dark dock/avatar/toasts with Saved Undo, cut mobile pair-tile image weight with eager LCP lead, and polished Filters, Add Restaurant, Dish Detail, and fullscreen Place headers. See the [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -105,4 +106,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **2026-12-27 Detail FAB scroll & morph fix live (`cb885f1`).** Synced `#detailFab` scroll origin across tab switches/restores, added smooth `200ms` CSS Grid compact/expand transitions with morph cancellation, and skipped compacting on short tabs whose content clears the button.
 - **2026-12-25 Design 4.1 live (`2706b51`).** Compact restaurant details, adaptive dish cards, scrolling actions, graphite surfaces and shared empty states.
-- **2026-12-25 Floating restaurant actions live (`95d4201`).** Shared soft teal controls, lighter filters and a fix for empty views when switching from long menus.
