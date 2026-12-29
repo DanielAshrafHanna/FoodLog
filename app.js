@@ -8031,7 +8031,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
   const sectionView = detailSectionState();
   const hasMustOrderDishes = activeDishes.some((dish) => normalizeDishVerdict(dish.verdict) === "must_order");
   const topRatedDishesCount = activeDishes.filter((dish) => (averageDishRating(dish) ?? 0) >= 4).length;
-  const hasTopRatedDishes = activeDishes.length >= 2 && topRatedDishesCount > 0 && topRatedDishesCount < activeDishes.length;
+  const hasTopRatedDishes = activeDishes.length >= 2 && topRatedDishesCount > 0 && (hasMustOrderDishes || topRatedDishesCount < activeDishes.length);
   const showDishToolbar = hasMustOrderDishes || hasTopRatedDishes;
   const requestedDishFilter = sectionView?.dishFilter ?? "all";
   const currentDishFilter =

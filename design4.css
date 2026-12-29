@@ -1350,45 +1350,88 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 /* ---------- Dock ---------- */
 
 @media (max-width: 980px) {
-  /* A solid edge keeps passing text out of the controls and their gaps. */
+  /* Floating rounded-pill navigation bar grounded above a soft bottom edge fade. */
   .mobile-floating-dock {
-    inset-inline: 0;
-    bottom: 0;
+    left: calc(16px + env(safe-area-inset-left));
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     justify-content: center;
-    pointer-events: auto;
-    background: var(--panel);
-    border-top: 1px solid var(--line);
-    padding: 8px calc(16px + env(safe-area-inset-right))
-      calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+    pointer-events: none;
   }
 
-  .mobile-floating-dock::before { content: none; }
+  .mobile-floating-dock::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(74px + env(safe-area-inset-bottom));
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--bg) 88%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 44%, transparent) 56%,
+      transparent 100%
+    );
+  }
 
-  .mobile-dock-pill {
-    flex: 1;
+  .mobile-dock-pill:not([hidden]) {
+    pointer-events: auto;
+    flex: 1 1 auto;
     min-width: 0;
-    max-width: 340px;
-    border: 0;
-    padding: 0;
-    box-shadow: none;
+    max-width: 280px;
+    padding: 3px;
+    gap: 4px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgb(16 63 71 / 0.12);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 6px 20px rgb(16 24 22 / 0.12), 0 1px 3px rgb(16 24 22 / 0.08);
+  }
+
+  html.dark-theme .mobile-dock-pill:not([hidden]) {
+    background: #222524;
+    border-color: rgb(255 255 255 / 0.11);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.28);
   }
 
   .mobile-dock-tab {
     flex: 1 1 auto;
     min-width: 44px;
     min-height: 44px;
-    padding: 0 8px;
+    padding: 0 12px;
+    border-radius: 999px;
     font-size: 0.9375rem;
   }
 
   .mobile-dock-tab svg { width: 18px; height: 18px; }
   .mobile-dock-count { font-size: 0.75rem; }
-  .mobile-create-action { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+
+  .mobile-floating-dock .mobile-create-action:not([hidden]) {
+    pointer-events: auto;
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgb(16 63 71 / 0.24), 0 1px 3px rgb(16 24 22 / 0.12);
+  }
+
+  html.dark-theme .mobile-floating-dock .mobile-create-action:not([hidden]) {
+    box-shadow: 0 8px 22px rgb(0 0 0 / 0.42), 0 1px 3px rgb(0 0 0 / 0.24);
+  }
 
   @media (min-width: 360px) {
-    .mobile-create-action:not([hidden]) {
+    .mobile-floating-dock .mobile-create-action:not([hidden]) {
       width: auto;
-      padding-inline: 16px 20px;
+      padding-inline: 18px 22px;
       gap: 6px;
     }
 
@@ -1403,9 +1446,13 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
     }
   }
 
-  body.has-mobile-create .content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  body.has-mobile-create .content { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  body.has-mobile-create:not(.mobile-detail-view) .toast {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
 
   .mobile-dock-pill .seg-pill-thumb {
+    border-radius: 999px;
     box-shadow: none;
   }
 }

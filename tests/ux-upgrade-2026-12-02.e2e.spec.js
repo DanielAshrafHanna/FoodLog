@@ -159,7 +159,7 @@ test("non-fullscreen Add restaurant bottom sheet, floating dock, context detail 
   const fabBox = await page.locator("#dockAddButton").boundingBox();
   expect(fabBox.width).toBeGreaterThanOrEqual(48);
   await expect(page.locator("#dockAddButton .mobile-create-label")).toBeVisible();
-  expect(fabBox.height).toBeCloseTo(48, 0);
+  expect(fabBox.height).toBeCloseTo(52, 0);
 
   // No duplicate top Bookmarks/filter bar on phones; Saved lives in dock, Filters live in Search bar
   await expect(page.locator("#filterBar")).toBeHidden();
