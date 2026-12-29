@@ -5,6 +5,21 @@
   here. Leave legacy state rules (hover, hidden, busy) alone unless you replace them.
 */
 
+/* Non-inherited animation custom properties prevent Blink from invalidating
+   descendant subtrees when an element's own origin or scroll progress updates. */
+@property --menu-origin-x {
+  syntax: "*";
+  inherits: false;
+}
+@property --menu-origin-y {
+  syntax: "*";
+  inherits: false;
+}
+@property --d4-hero-scroll {
+  syntax: "*";
+  inherits: false;
+}
+
 :root {
   --d4-scrim: linear-gradient(180deg, transparent 18%, rgb(12 10 8 / 0.14) 36%, rgb(12 10 8 / 0.44) 58%, rgb(12 10 8 / 0.74) 80%, rgb(12 10 8 / 0.90) 100%);
   --d4-on-photo: #fff;
@@ -900,6 +915,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   .list-header .filter-summary {
     grid-area: summary;
+  }
+
+  .list-panel {
+    overflow-x: clip;
   }
 
   .restaurant-list {
@@ -2049,6 +2068,21 @@ html.dark-theme .leaflet-tile-pane {
 
 /* ---------- Editor & filter sheets (Design 4.0 · C + A/B hybrid) ---------- */
 
+/* Non-inherited animation custom properties prevent Blink from invalidating
+   descendant subtrees when an element's own origin or scroll progress updates. */
+@property --menu-origin-x {
+  syntax: "*";
+  inherits: false;
+}
+@property --menu-origin-y {
+  syntax: "*";
+  inherits: false;
+}
+@property --d4-hero-scroll {
+  syntax: "*";
+  inherits: false;
+}
+
 :root {
   --d4-sheet-bg: #f4f2ec;
   --d4-sheet-card: #ffffff;
@@ -2084,6 +2118,20 @@ html.dark-theme {
 .capture-choice-sheet {
   background: var(--d4-sheet-bg);
   border-color: var(--d4-sheet-line);
+}
+
+dialog.t-modal,
+dialog.sheet,
+.mobile-floating-dock {
+  contain: layout style;
+}
+
+/* Skip style and layout work for collapsed accordion bodies (e.g., More details, Sync)
+   until expanded, while allowing smooth collapse via discrete transition. */
+.t-acc[data-open="false"] > .t-acc-panel > .t-acc-panel-inner {
+  content-visibility: hidden;
+  transition: opacity var(--acc-collapse) var(--acc-ease), content-visibility var(--acc-collapse);
+  transition-behavior: allow-discrete;
 }
 
 :is(.modal, .sheet):not(.place-action-sheet) :is(.modal-header, .sheet-header, .capture-header, .capture-choice-heading) {
@@ -3407,11 +3455,35 @@ html.dark-theme .detail-panel.is-detail-scrolled .detail-bookmark-action[aria-pr
   }
 }
 
-/* Keep the name and facts anchored to the darkest part of the scrim. */
+/* Keep the name and facts anchored to the darkest part of the scrim.
+   Use GPU compositor Scroll-Driven Animations where supported, with the
+   --d4-hero-scroll JS fallback confined to engines without scroll(). */
 @media (prefers-reduced-motion: no-preference) {
   .detail-hero:not(.detail-hero--placeholder) > img {
     transform-origin: center top;
-    transform: translate3d(0, calc(var(--d4-hero-scroll, 0) * 36px), 0) scale(calc(1 + var(--d4-hero-scroll, 0) * 0.06));
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @keyframes d4-hero-parallax {
+      from {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      to {
+        transform: translate3d(0, 36px, 0) scale(1.06);
+      }
+    }
+
+    .detail-hero:not(.detail-hero--placeholder) > img {
+      animation: d4-hero-parallax linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: 0px 320px;
+    }
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    .detail-hero:not(.detail-hero--placeholder) > img {
+      transform: translate3d(0, calc(var(--d4-hero-scroll, 0) * 36px), 0) scale(calc(1 + var(--d4-hero-scroll, 0) * 0.06));
+    }
   }
 }
 
@@ -4569,14 +4641,46 @@ html.dark-theme .toast-undo {
 }
 
 @media (max-width: 980px) {
+  .is-detail-preparing .detail-panel,
+  .detail-panel.is-swipe-dragging,
+  .detail-panel.is-swipe-settling {
+    will-change: transform;
+  }
+
   .is-detail-preparing .detail-panel {
     transition: none;
-    will-change: transform;
   }
 
   .is-detail-preparing .detail-floating-fab {
     opacity: 0;
     pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-dock-tab:not(:disabled),
+  .mobile-create-action:not(:disabled),
+  .detail-hero-circle,
+  .dish-card:not(.dish-card--row) {
+    transition-property: transform, background-color, color, border-color, box-shadow;
+    transition-duration: 130ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  .mobile-dock-tab:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  .mobile-create-action:not(:disabled):active {
+    transform: scale(0.95);
+  }
+
+  .detail-hero-circle:active {
+    transform: scale(0.93);
+  }
+
+  .dish-card:not(.dish-card--row):active {
+    transform: scale(0.985);
   }
 }
 

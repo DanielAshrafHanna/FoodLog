@@ -17,6 +17,8 @@ import {
   animateBookmarkPop,
   animateChipPop,
   animateCountBump,
+  animateDetailSheetEntrance,
+  animateFeedTransition,
   animateHeartPop,
   animateMorphPill,
   animateStarTick,
@@ -4316,8 +4318,10 @@ function playDetailOpenAnimation({ onStart } = {}) {
 
   const intent = detailNavigation.current();
   const settleMs = detailSwipeSettleDuration(initialX, 0, { maxMs: DETAIL_SWIPE_SETTLE_MS });
-  applyDetailSwipeProgress(initialX);
-  setDetailSwipeDragging(true, { gesture: false });
+  if (!document.documentElement.classList.contains("is-detail-preparing")) {
+    applyDetailSwipeProgress(initialX);
+    setDetailSwipeDragging(true, { gesture: false });
+  }
   void els.detailPanel.offsetWidth;
   if (!detailNavigation.isCurrent(intent) || !state.mobileDetailOpen || detailSwipeGesture) return;
   setDetailSwipeDragging(false);
@@ -7715,9 +7719,10 @@ function restaurantLocationChooser(locations, { compact = false } = {}) {
   </details>`;
 }
 
+const supportsCssScrollTimeline = typeof CSS !== "undefined" && Boolean(CSS.supports?.("animation-timeline", "scroll()"));
 let detailTitleObserver = null;
 function syncDetailHeroParallax() {
-  if (!els.detailPanel) return;
+  if (supportsCssScrollTimeline || !els.detailPanel) return;
   const photo = els.detailPanel.querySelector(".detail-hero > img");
   if (!photo) return;
   if (prefersReducedMotion()) {
@@ -7729,13 +7734,15 @@ function syncDetailHeroParallax() {
   if (photo.style.getPropertyValue("--d4-hero-scroll") !== value) photo.style.setProperty("--d4-hero-scroll", value);
 }
 
-function syncDetailScrolledState() {
+function syncDetailScrolledState({ fromScroll = false } = {}) {
   if (!els.detailPanel) return;
-  syncDetailHeroParallax();
+  if (!supportsCssScrollTimeline) syncDetailHeroParallax();
   if (els.detailPanel.scrollTop <= 10) {
     els.detailPanel.classList.remove("is-detail-scrolled");
     return;
   }
+  // When IntersectionObserver tracks the heading, avoid forcing layout reads on every scroll frame.
+  if (fromScroll && detailTitleObserver) return;
   const heading = els.detailPanel.querySelector(".detail-name-row");
   if (!heading) {
     els.detailPanel.classList.remove("is-detail-scrolled");
@@ -8162,7 +8169,8 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
   els.restaurantReviewsSheet.hidden = false;
   photoLibrary.dialog.hidden = false;
   mountDishCarousels(els.detailPanel);
-  applyDetailSection();
+  const freshMobileOpen = narrowLayout && previousRestaurantId !== restaurant.id && !preserveScroll;
+  applyDetailSection({ immediateIndicator: freshMobileOpen, deferSizing: freshMobileOpen });
   syncSegmentedSlot("dishesFilter", els.detailPanel.querySelector(".dishes-filter-pills"), {
     itemSelector: ".dishes-filter-pill",
     variant: "strong"
@@ -8729,6 +8737,7 @@ function setJournalSection(section) {
   if (state.section === "dine_in") {
     state.dineInSurface = state.activeSurface === "map" ? "map" : "places";
   }
+  const direction = next === "order_in" ? 1 : -1;
   state.section = next;
   if (next === "order_in") {
     state.activeSurface = "places";
@@ -8743,7 +8752,8 @@ function setJournalSection(section) {
   saveFilterPrefs();
   showFirstBrowseResult();
   void paintWithTransition(() => {
-    render();
+    render({ skipFlip: true });
+    if (window.innerWidth <= 980) animateFeedTransition(els.restaurantList, direction);
   }, { transition: false });
 }
 
@@ -8797,11 +8807,85 @@ function settleBrowsePositions(positions) {
   }
 }
 
-function render() {
+function render({ detailOnly = false, skipFlip = false } = {}) {
   // Reuse the viewport width so the detail check cannot force layout after the list changes.
   const viewportWidth = window.innerWidth;
   const narrowLayout = viewportWidth <= 980;
   const previousSelection = state.selectedId;
+  const canFastDetail = detailOnly
+    && !state.loading
+    && Boolean(lastPaintFingerprint.list)
+    && lastPaintFingerprint.surface === paintFingerprint([state.section, state.activeSurface, state.panelView, state.desktopLayout, viewportWidth])
+    && cachedFilterFingerprint.data === state.data
+    && cachedFilterFingerprint.dataVersion === state.dataVersion
+    && cachedFilterFingerprint.localRev === localDataRevision;
+
+  if (canFastDetail) {
+    const selected = currentRestaurant();
+    const showPlaces = narrowLayout || state.section === "order_in" || state.activeSurface === "places";
+    const focusedMobileDetail = showPlaces && state.mobileDetailOpen && narrowLayout;
+    const desktopGridMode = !narrowLayout && showPlaces && state.desktopLayout === "grid";
+    const desktopSplitMode = !narrowLayout && showPlaces && state.desktopLayout === "split";
+    const desktopGridDetailOpen = desktopGridMode && state.desktopDetailOpen && Boolean(selected);
+    const openingDesktopDetail = desktopGridDetailOpen && !document.documentElement.classList.contains("desktop-grid-detail-open");
+    const detailVisible = showPlaces && (narrowLayout ? focusedMobileDetail : (desktopSplitMode || desktopGridDetailOpen));
+    const detailFingerprint = detailVisible
+      ? paintFingerprint([
+          restaurantDetailFingerprint(selected),
+          narrowLayout,
+          isWantToGo(selected),
+          state.submitting.size,
+          (selected?.dishes ?? []).map(dish => `${dish.id}\u001e${dishLikeErrors.get(dish.id) ?? ''}`).join("\u001d"),
+          state.canEdit,
+          state.session?.user?.id ?? "",
+          state.loading,
+          false
+        ])
+      : lastPaintFingerprint.detail;
+
+    document.documentElement.classList.toggle("mobile-detail-view", focusedMobileDetail);
+    document.body.classList.toggle("mobile-detail-view", focusedMobileDetail);
+    document.documentElement.classList.toggle("desktop-grid-detail-open", desktopGridDetailOpen);
+    if (els.desktopDetailScrim) els.desktopDetailScrim.hidden = !desktopGridDetailOpen;
+    const mobileCreateAvailable = narrowLayout && (state.canEdit || !canUseSupabase || isAccessPending());
+    const mobileDockAvailable = narrowLayout && (mobileCreateAvailable || isWantToGoVisible() || isAccessPending());
+    if (els.dockAddButton) els.dockAddButton.hidden = focusedMobileDetail || !mobileCreateAvailable;
+    if (els.mobileFloatingDock) els.mobileFloatingDock.hidden = focusedMobileDetail || !mobileDockAvailable;
+    syncFloatingChromeBlocker();
+    updateDetailFab(narrowLayout);
+    setMobileDetailUnderlay(focusedMobileDetail, desktopGridDetailOpen);
+    els.detailPanel.toggleAttribute("inert", desktopGridMode && !desktopGridDetailOpen);
+    if (els.detailPanel.hasAttribute("aria-modal") !== desktopGridDetailOpen) {
+      if (desktopGridDetailOpen) {
+        els.detailPanel.setAttribute("role", "dialog");
+        els.detailPanel.setAttribute("aria-modal", "true");
+        els.detailPanel.setAttribute("aria-label", "Place details");
+        els.detailPanel.setAttribute("aria-owns", "detailFab");
+      } else {
+        ["role", "aria-modal", "aria-label", "aria-owns"].forEach(name => els.detailPanel.removeAttribute(name));
+      }
+    }
+    if (!focusedMobileDetail) resetDetailSwipeStyles({ invalidate: false });
+    if (els.listLayout) els.listLayout.classList.toggle("mobile-detail-open", state.mobileDetailOpen);
+    if (state.selectedId !== lastPaintFingerprint.selection) updateListSelection();
+    let detailPainted = false;
+    if (detailVisible && detailFingerprint !== lastPaintFingerprint.detail) {
+      const interacting = detailSwipeGesture || detailCarouselTouchActive || isDetailSwipeSettling();
+      if (interacting && els.detailPanel.dataset.restaurantId === selected?.id) pendingDetailRender = true;
+      else { renderDetail({ narrowLayout }); detailPainted = true; pendingDetailRender = false; }
+    }
+    lastPaintFingerprint = {
+      ...lastPaintFingerprint,
+      selection: state.selectedId,
+      detail: detailPainted ? detailFingerprint : lastPaintFingerprint.detail
+    };
+    browseSelectionChanged = false;
+    if (openingDesktopDetail) {
+      requestAnimationFrame(detailNavigation.guard(detailNavigation.current(), () => els.detailPanel.focus({ preventScroll: true })));
+    }
+    return;
+  }
+
   // Canonicalize aliases before filtering, without rebuilding controls on every paint.
   for (const [select, key] of [[els.locationFilter, 'location'], [els.cuisineFilter, 'cuisine']]) {
     const value = canonicalLookupValue(select.value, lookupCatalog(key)) || 'all';
@@ -8979,7 +9063,7 @@ function render() {
   let detailPainted = false;
   if (showPlaces) {
     if (fingerprints.list !== lastPaintFingerprint.list || fingerprints.surface !== lastPaintFingerprint.surface) {
-      const positions = lastPaintFingerprint.browseQuery && browseQuery !== lastPaintFingerprint.browseQuery
+      const positions = !skipFlip && lastPaintFingerprint.browseQuery && browseQuery !== lastPaintFingerprint.browseQuery
         && !focusedMobileDetail && !prefersReducedMotion() && els.restaurantList.animate
         ? captureBrowsePositions() : null;
       renderList(restaurants, rowFingerprints, narrowLayout);
@@ -9883,10 +9967,11 @@ function openRestaurantModal(id = null, options = {}) {
   syncRestaurantFormSectionUI();
   renderRestaurantDuplicateWarning();
   els.restaurantModal.showModal();
+  els.restaurantEditorBody.scrollTop = 0;
+  // Sync segmented thumbs before starting the FAB entry animation to avoid extra style recalcs.
+  syncSegmentedPills(["captureSection", "captureIntent"], { immediate: true });
   // Measure the settled layout once. The entry transform never moves the form's hit targets.
   startFabSheetOpen(els.restaurantModal, addButtonBounds, options.addButton);
-  els.restaurantEditorBody.scrollTop = 0;
-  syncSegmentedPills(["captureSection", "captureIntent"], { immediate: true });
   if (!restaurant && initialSection === "dine_in" && els.mapsInput.value) scheduleMapsResolution();
   if (options.focusOrderChannels) {
     requestAnimationFrame(() => {
@@ -13876,17 +13961,21 @@ function switchMobileDockTab(targetSaved) {
   mobileTabScrollOffsets.set(mobileTabScrollKey(), {
     query: currentBrowseFilterKey(), layout: state.mobileLayout, y: window.scrollY
   });
+  const direction = targetSaved ? 1 : -1;
   state.wantToGoFilter = Boolean(targetSaved);
   browseOrder.accept();
   saveFilterPrefs();
-  render();
+  render({ skipFlip: true });
+  animateFeedTransition(els.restaurantList, direction);
   hideReturningBrowseHeader({ immediate: true });
   // A new search, sort or layout has a different first screen.
   const previous = mobileTabScrollOffsets.get(mobileTabScrollKey());
   const savedY = previous?.query === currentBrowseFilterKey() && previous.layout === state.mobileLayout
     ? previous.y : 0;
-  markProgrammaticBrowseScroll(180);
-  window.scrollTo({ top: savedY, behavior: "auto" });
+  if (Math.abs(window.scrollY - savedY) > 1) {
+    markProgrammaticBrowseScroll(180);
+    window.scrollTo({ top: savedY, behavior: "auto" });
+  }
 }
 
 els.mobileDockFeedButton?.addEventListener("click", () => switchMobileDockTab(false));
@@ -14637,7 +14726,7 @@ function openRestaurantFromList(id, { preserveScrollY = false, matchId = null } 
   if (opensMobileDetail) queueDetailOpenAnimation();
   const intent = detailNavigation.current();
   void paintWithTransition(detailNavigation.guard(intent, () => {
-    render();
+    render({ detailOnly: true });
     if (match && !opensMobileDetail) requestAnimationFrame(detailNavigation.guard(intent, revealMatch));
     if (opensDesktopDrawer && from && from.top >= -40 && from.bottom <= window.innerHeight + 40) {
       requestAnimationFrame(detailNavigation.guard(intent, () => {
@@ -14657,7 +14746,10 @@ function openRestaurantFromList(id, { preserveScrollY = false, matchId = null } 
         if (match) revealMatch();
         const coverEligible = Boolean(from && from.top >= 0 && from.bottom <= window.innerHeight);
         playDetailOpenAnimation({
-          onStart: coverEligible ? (dur) => carryCoverIntoDetail(cover, from, dur, { sourceRadius: coverSourceRadius }) : undefined
+          onStart: (dur) => {
+            if (coverEligible) carryCoverIntoDetail(cover, from, dur, { sourceRadius: coverSourceRadius });
+            animateDetailSheetEntrance(els.detailPanel.querySelector(".detail-sheet"));
+          }
         });
         if (!matchId) els.detailPanel.focus({ preventScroll: true });
       }));
@@ -14705,26 +14797,59 @@ function chooseDetailSection(view, section) {
   view.selected = section;
 }
 function currentDetailSection() { return detailSectionState()?.selected ?? 'dishes'; }
-function detailSectionAnchor() {
-  const panel = els.detailPanel, anchor = panel.querySelector('.detail-tab-anchor'), nav = panel.querySelector('.detail-section-nav');
-  return anchor && nav ? Math.max(0, panel.scrollTop + anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop - (parseFloat(getComputedStyle(nav).top) || 0)) : 0;
+let cachedDetailAnchor = null;
+let cachedDetailAnchorForId = "";
+let cachedDetailAnchorHeight = 0;
+function invalidateDetailAnchorCache() {
+  cachedDetailAnchor = null;
+}
+function detailSectionAnchor({ fresh = false } = {}) {
+  const panel = els.detailPanel;
+  const id = panel?.dataset.restaurantId ?? "";
+  const clientHeight = panel?.clientHeight ?? 0;
+  if (!fresh && cachedDetailAnchor !== null && cachedDetailAnchorForId === id && cachedDetailAnchorHeight === clientHeight) {
+    return cachedDetailAnchor;
+  }
+  const anchor = panel.querySelector('.detail-tab-anchor'), nav = panel.querySelector('.detail-section-nav');
+  const computed = anchor && nav ? Math.max(0, panel.scrollTop + anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop - (parseFloat(getComputedStyle(nav).top) || 0)) : 0;
+  cachedDetailAnchor = computed;
+  cachedDetailAnchorForId = id;
+  cachedDetailAnchorHeight = clientHeight;
+  return computed;
 }
 let lastDetailClientHeight = 0;
-function rememberDetailSectionPosition() {
-  const view = detailSectionState();
+function rememberDetailSectionPosition({ fromScroll = false } = {}) {
+  const id = els.detailPanel.dataset.restaurantId;
+  const view = id ? detailSections.get(id) : null;
+  if (!view || id !== state.selectedId) return;
+  if (fromScroll) {
+    view.position = els.detailPanel.scrollTop;
+    if (cachedDetailAnchor !== null) {
+      view.extents[view.selected] = Math.max(0, view.position - cachedDetailAnchor);
+    }
+    syncDetailScrolledState({ fromScroll: true });
+    return;
+  }
   const clientHeight = els.detailPanel.clientHeight;
-  if (!view || els.detailPanel.dataset.restaurantId !== currentRestaurant()?.id || !clientHeight) return;
+  if (!clientHeight) return;
   if (lastDetailClientHeight && clientHeight !== lastDetailClientHeight) return;
   lastDetailClientHeight = clientHeight;
   view.position = els.detailPanel.scrollTop;
   view.extents[view.selected] = Math.max(0, view.position - detailSectionAnchor());
-  syncDetailScrolledState();
+  syncDetailScrolledState({ fromScroll: false });
 }
-function applyDetailSection({ immediateIndicator = false } = {}) {
+function applyDetailSection({ immediateIndicator = false, deferSizing = false } = {}) {
+  invalidateDetailAnchorCache();
   const selected = currentDetailSection();
   const nav = els.detailPanel.querySelector('.detail-section-nav');
-  lastDetailClientHeight = els.detailPanel.clientHeight;
-  const minimum = nav ? Math.max(0, lastDetailClientHeight - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0) - (parseFloat(getComputedStyle(els.detailPanel).paddingBottom) || 0)) : 0;
+  let minimum = 0;
+  if (!deferSizing) {
+    lastDetailClientHeight = els.detailPanel.clientHeight;
+    minimum = nav ? Math.max(0, lastDetailClientHeight - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0) - (parseFloat(getComputedStyle(els.detailPanel).paddingBottom) || 0)) : 0;
+  } else {
+    lastDetailClientHeight = window.innerHeight;
+    minimum = Math.max(0, window.innerHeight - 132);
+  }
   const tabs = [...els.detailPanel.querySelectorAll('[role="tab"]')];
   let activeIndex = 0;
   tabs.forEach((tab, index) => {
@@ -14762,13 +14887,18 @@ function syncDetailFabOnScroll() {
   const panel = els.detailPanel;
   const y = Math.max(0, panel.scrollTop);
   const compact = fab.classList.contains("is-compact");
-  const sectionPanel = panel.querySelector(`#detail-${currentDetailSection()}-panel`);
-  const contentBottom = sectionPanel?.lastElementChild?.getBoundingClientRect().bottom ?? Infinity;
-  const fabTop = fab.getBoundingClientRect().top;
-  const atEnd = panel.scrollHeight - panel.clientHeight - y <= 8 || contentBottom <= fabTop - 8;
-  const hasContentBelowFab = compact ? !atEnd : (!atEnd && contentBottom > fabTop + 44);
+  const atEnd = panel.scrollHeight - panel.clientHeight - y <= 8;
   const delta = y - detailFabScrollOrigin;
-  const shouldCompact = hasContentBelowFab && y > 96 && (compact ? delta > -20 : delta >= 48);
+  let shouldCompact = !atEnd && y > 96 && (compact ? delta > -20 : delta >= 48);
+  // Only read layout geometry when the FAB would compact or stay compact, so steady
+  // scrolling avoids per-frame bounding-box reads while short tabs never compact.
+  if (shouldCompact) {
+    const sectionPanel = panel.querySelector(`#detail-${currentDetailSection()}-panel`);
+    const contentBottom = sectionPanel?.lastElementChild?.getBoundingClientRect().bottom ?? Infinity;
+    const fabTop = fab.getBoundingClientRect().top;
+    const contentClear = contentBottom <= fabTop - 8;
+    shouldCompact = compact ? !contentClear : (!contentClear && contentBottom > fabTop + 44);
+  }
   if (shouldCompact !== compact) {
     cancelMorphPill(fab);
     fab.classList.toggle("is-compact", shouldCompact);
@@ -14783,7 +14913,7 @@ els.detailPanel.addEventListener('scroll', () => {
   if (detailPanelScrollFrame) return;
   detailPanelScrollFrame = requestAnimationFrame(() => {
     detailPanelScrollFrame = 0;
-    rememberDetailSectionPosition();
+    rememberDetailSectionPosition({ fromScroll: true });
     syncDetailFabOnScroll();
   });
 }, { passive: true });

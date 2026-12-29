@@ -4,13 +4,15 @@ import {
   animateBookmarkPop,
   animateChipPop,
   animateCountBump,
+  animateFeedTransition,
   animateHeartPop,
   animateMorphPill,
   animateStarTick,
   bindToastSwipe,
   cancelMorphPill,
   mapSwipeContentOffset,
-  mapToastDragY
+  mapToastDragY,
+  springLinearEasing
 } from "../lib/micro-motion.js";
 
 function makeAnimatable(tag = "div") {
@@ -98,6 +100,25 @@ describe("micro-motion WAAPI helpers", () => {
     animateMorphPill(pill.el, icon.el, 120);
     expect(icon.calls).toHaveLength(1);
     expect(pill.calls).toHaveLength(1);
+  });
+
+  it("compiles cached CSS linear() spring curves and runs directional feed transitions", () => {
+    const springA = springLinearEasing({ stiffness: 420, damping: 28 });
+    const springB = springLinearEasing({ stiffness: 420, damping: 28 });
+    expect(springA).toBe(springB);
+    expect(springA.easing).toMatch(/^linear\(0, .*1\)$/);
+    expect(springA.duration).toBeGreaterThanOrEqual(180);
+    expect(springA.duration).toBeLessThanOrEqual(700);
+
+    document.body.innerHTML = "";
+    delete document.documentElement.dataset.overlayInput;
+    const feed = makeAnimatable("div");
+    animateFeedTransition(feed.el, 1);
+    animateFeedTransition(feed.el, -1);
+    expect(feed.calls).toHaveLength(2);
+    expect(feed.calls[0].anim.cancel).toHaveBeenCalledTimes(1);
+    expect(feed.calls[0].keyframes[0].transform).toContain("12px");
+    expect(feed.calls[1].keyframes[0].transform).toContain("-12px");
   });
 });
 
