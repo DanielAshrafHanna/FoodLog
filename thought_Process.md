@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-28. Design 4.1 is live from branch `design3.0` at `0a56d2c`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `2372a32`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -96,6 +96,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **Design default · 2026-12-29 Floating rounded-pill mobile navigation bar live (`2372a32`).** Replaced the edge-to-edge phone dock with a `52px` floating opaque rounded pill (`Feed | Saved`) beside a matching `52px` primary `+ Add` pill over a gentle bottom fade, with `14px` toast clearance and `88px` scroll clearance. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Guarantee + cleanup · 2026-12-28 Accessible zoom & dead CSS Pass 1 live (`0a56d2c`).** Replaced `NAV-08` pinch-zoom lock (`user-scalable=no` + `lib/page-zoom.js`) with `touch-action: manipulation` for WCAG 1.4.4, and pruned 158 dead legacy rules (`850` lines) from `styles.css`. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Pixel 5 critique P0–P2 polish live (`f94a31e`).** Promoted photo lead cards, removed browse-card `Needs details` badges, synced dark/viewer `theme-color`, stopped popover click-through, moved review moderation into `•••`, calmed Dark dock/avatar/toasts with Saved Undo, cut mobile pair-tile image weight with eager LCP lead, and polished Filters, Add Restaurant, Dish Detail, and fullscreen Place headers. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Search picker, captions & map retry live (`d6f3513`).** Compact dish search picker, wrapping photo captions, 320px Normal contrast/wrapping, Saved search recovery and stalled map asset retry. See the [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -105,4 +106,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **2026-12-25 Design 4.1 live (`2706b51`).** Compact restaurant details, adaptive dish cards, scrolling actions, graphite surfaces and shared empty states.
 - **2026-12-25 Floating restaurant actions live (`95d4201`).** Shared soft teal controls, lighter filters and a fix for empty views when switching from long menus.
 - **2026-12-25 Mobile restaurant action bar live (`00753ab`).** Dishes, Reviews and Photos now leave 14px more room for content.
-- **2026-12-23 Mobile menu & modal compositor fix live (`c8fbfbf`).** Removed stacked `backdrop-filter` blurs across dialog backdrops, popup menus, sticky footers, and photo pills to fix Android Skia tile tearing and slow menu rendering; kept FAB-to-sheet spring solid and fast with a 380ms lifecycle fallback; aligned `#accountMenu` Trash icon (`32×32`).
