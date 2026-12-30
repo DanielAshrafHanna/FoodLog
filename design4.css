@@ -842,7 +842,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     padding-inline: 10px 16px;
     height: 44px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
 
@@ -886,6 +889,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     box-shadow: none;
     background: none;
     overflow: visible;
+    touch-action: pan-x pan-y;
   }
 
   .browse-rail :is(.seg-pill-thumb, .seg-pill-overlay) {
@@ -921,6 +925,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   .browse-rail .playlist-bar .playlist-chip {
     padding-inline: 5px;
+  }
+
+  .browse-rail .playlist-bar .playlist-chip::after {
+    content: none;
   }
 
   /* "All" already covers this until a playlist is chosen. */

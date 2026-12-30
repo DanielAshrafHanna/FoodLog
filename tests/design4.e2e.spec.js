@@ -337,6 +337,24 @@ test('rail fades track overflow and leave editor actions and keyboard selection 
   await edges(false, false);
   await page.setViewportSize({ width: 390, height: 800 });
   await edges(false, true);
+  expect(await rail.evaluate(el => {
+    const cs = getComputedStyle(el);
+    const vf = getComputedStyle(el.querySelector('#visitFilter'));
+    const ps = getComputedStyle(el.querySelector('#playlistSwitcher'));
+    return {
+      overflowY: cs.overflowY,
+      verticalOverflow: el.scrollHeight - el.clientHeight,
+      railTouch: cs.touchAction,
+      visitTouch: vf.touchAction,
+      playlistTouch: ps.touchAction
+    };
+  })).toEqual({
+    overflowY: 'hidden',
+    verticalOverflow: 0,
+    railTouch: 'pan-x pan-y',
+    visitTouch: 'pan-x pan-y',
+    playlistTouch: 'pan-x pan-y'
+  });
   await rail.evaluate(el => { el.scrollLeft = 100; });
   await edges(true, true);
   // Preview a pending reorder synchronously before a background render resets it.
