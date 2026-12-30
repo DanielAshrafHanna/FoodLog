@@ -239,41 +239,39 @@ describe("PWA and authentication regression contracts", () => {
     });
   });
 
-  it("ships theme-specific website wordmarks and portrait-only app icons", async () => {
+  it("ships Savour Kintsugi wordmark and app icons", async () => {
     const [html, serviceWorker, manifest, headerLogo, icon192, icon512, maskable192, maskable512, appleIcon] = await Promise.all([
       read("../index.html"),
       read("../sw.js"),
       read("../manifest.json").then(JSON.parse),
-      readBinary("../assets/foodlog-portrait-logo.png"),
-      readBinary("../icons/foodlog-portrait-192.png"),
-      readBinary("../icons/foodlog-portrait-512.png"),
-      readBinary("../icons/foodlog-portrait-maskable-192.png"),
-      readBinary("../icons/foodlog-portrait-maskable-512.png"),
-      readBinary("../icons/foodlog-portrait-apple.png")
+      readBinary("../assets/savour-kintsugi-logo.png"),
+      readBinary("../icons/savour-kintsugi-192.png"),
+      readBinary("../icons/savour-kintsugi-512.png"),
+      readBinary("../icons/savour-kintsugi-maskable-192.png"),
+      readBinary("../icons/savour-kintsugi-maskable-512.png"),
+      readBinary("../icons/savour-kintsugi-apple.png")
     ]);
 
-    expect(html).toContain('class="brand-wordmark-light" src="/assets/danys-palate-wordmark-light.webp"');
-    expect(html).toContain('class="brand-wordmark-dark" src="/assets/danys-palate-wordmark-dark-transparent.webp"');
-    expect(serviceWorker).toContain('"assets/danys-palate-wordmark-light.webp"');
-    expect(serviceWorker).toContain('"assets/danys-palate-wordmark-dark-transparent.webp"');
-    expect(html).toContain('rel="icon" type="image/png" href="/icons/foodlog-portrait-32.png"');
-    expect(html).toContain('name="apple-mobile-web-app-title" content="FoodLog"');
-    expect(manifest.name).toBe("FoodLog - Shared restaurant journal");
-    expect(manifest.short_name).toBe("FoodLog");
+    expect(html).toContain('class="brand-emblem" src="/assets/savour-kintsugi-plate.webp"');
+    expect(html).toContain('<span class="brand-name">Savour</span>');
+    expect(serviceWorker).toContain('"assets/savour-kintsugi-plate.webp"');
+    expect(html).toContain('rel="icon" type="image/png" href="/icons/savour-kintsugi-32.png"');
+    expect(html).toContain('name="apple-mobile-web-app-title" content="Savour"');
+    expect(manifest.name).toBe("Savour — Shared restaurant journal");
+    expect(manifest.short_name).toBe("Savour");
     expect(manifest.background_color).toBe("#141513");
     expect(manifest.theme_color).toBe("#141513");
     expect(html).toContain('<meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)" />');
     expect(html).toContain('<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />');
-    expect(html).toContain('rel="apple-touch-icon" href="/icons/foodlog-portrait-apple.png"');
-    expect(html).toContain('rel="shortcut icon" href="/icons/foodlog-portrait.ico"');
-    expect(serviceWorker).toContain('"assets/foodlog-portrait-logo.png"');
+    expect(html).toContain('rel="apple-touch-icon" href="/icons/savour-kintsugi-apple.png"');
+    expect(html).toContain('rel="shortcut icon" href="/icons/savour-kintsugi.ico"');
     expect(html).not.toContain("/assets/foodlog-mark.svg");
 
     expect(manifest.icons).toEqual(expect.arrayContaining([
-      expect.objectContaining({ src: "icons/foodlog-portrait-192.png", sizes: "192x192", purpose: "any" }),
-      expect.objectContaining({ src: "icons/foodlog-portrait-512.png", sizes: "512x512", purpose: "any" }),
-      expect.objectContaining({ src: "icons/foodlog-portrait-maskable-192.png", sizes: "192x192", purpose: "maskable" }),
-      expect.objectContaining({ src: "icons/foodlog-portrait-maskable-512.png", sizes: "512x512", purpose: "maskable" })
+      expect.objectContaining({ src: "icons/savour-kintsugi-192.png", sizes: "192x192", purpose: "any" }),
+      expect.objectContaining({ src: "icons/savour-kintsugi-512.png", sizes: "512x512", purpose: "any" }),
+      expect.objectContaining({ src: "icons/savour-kintsugi-maskable-192.png", sizes: "192x192", purpose: "maskable" }),
+      expect.objectContaining({ src: "icons/savour-kintsugi-maskable-512.png", sizes: "512x512", purpose: "maskable" })
     ]));
 
     expect(pngMetadata(headerLogo)).toEqual({ width: 256, height: 256, colorType: 6 });

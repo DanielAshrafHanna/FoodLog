@@ -219,7 +219,7 @@ test("warns about similar restaurants and requires an explicit separate-place co
 
   const warning = page.locator("#restaurantDuplicateWarning");
   await expect(warning).toBeVisible();
-  await expect(warning.getByText("This place may already be in FoodLog")).toBeVisible();
+  await expect(warning.getByText("This place may already be in Savour")).toBeVisible();
   await expect(warning.getByText("Silkroad", { exact: true })).toBeVisible();
   await expect(warning.getByRole("button", { name: "Open existing" })).toBeVisible();
 

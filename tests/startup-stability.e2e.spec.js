@@ -30,7 +30,7 @@ async function startup(page,{approved=true,guest=false,empty=false,photos=false,
      return {data,error:null};
     })().then(resolve,reject);}}
    const channel={on(){return this;},subscribe(){return this;}};
-   window.supabase={createClient:()=>({auth:{getSession:async()=>{await sessionReady;return {data:{session},error:null};},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:t=>new Query(t),rpc:async()=>({data:[],error:null}),channel:()=>channel,storage:{from:()=>({getPublicUrl:path=>({data:{publicUrl:${photos?"path ? '/icons/foodlog-portrait-192.png?photo='+encodeURIComponent(path) : ''":"''"}}})})}})};
+   window.supabase={createClient:()=>({auth:{getSession:async()=>{await sessionReady;return {data:{session},error:null};},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:t=>new Query(t),rpc:async()=>({data:[],error:null}),channel:()=>channel,storage:{from:()=>({getPublicUrl:path=>({data:{publicUrl:${photos?"path ? '/icons/savour-kintsugi-192.png?photo='+encodeURIComponent(path) : ''":"''"}}})})}})};
   `});return route.continue();
  });
  await page.goto('/');

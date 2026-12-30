@@ -14,18 +14,16 @@ const APP_SHELL = [
   "assets/fonts/atkinson-hyperlegible-next-latin-variable-italic.woff2",
   "manifest.json",
   "offline.html",
-  "assets/foodlog-portrait-logo.png",
-  "assets/danys-palate-wordmark-light.webp",
-  "assets/danys-palate-wordmark-dark-transparent.webp",
+  "assets/savour-kintsugi-plate.webp",
   "assets/ceramic-speckle-light.svg",
-  "icons/foodlog-portrait-16.png",
-  "icons/foodlog-portrait-32.png",
-  "icons/foodlog-portrait.ico",
-  "icons/foodlog-portrait-apple.png",
-  "icons/foodlog-portrait-192.png",
-  "icons/foodlog-portrait-512.png",
-  "icons/foodlog-portrait-maskable-192.png",
-  "icons/foodlog-portrait-maskable-512.png"
+  "icons/savour-kintsugi-16.png",
+  "icons/savour-kintsugi-32.png",
+  "icons/savour-kintsugi.ico",
+  "icons/savour-kintsugi-apple.png",
+  "icons/savour-kintsugi-192.png",
+  "icons/savour-kintsugi-512.png",
+  "icons/savour-kintsugi-maskable-192.png",
+  "icons/savour-kintsugi-maskable-512.png"
 ];
 
 self.addEventListener("message", (event) => {

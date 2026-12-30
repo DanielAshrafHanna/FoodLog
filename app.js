@@ -3024,8 +3024,8 @@ function sharePlace(restaurantId) {
   const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   if (isCoarsePointer && typeof navigator.share === "function") {
     navigator.share({
-      title: restaurant.name || "FoodLog",
-      text: restaurant.name ? `${restaurant.name} on FoodLog` : "FoodLog place",
+      title: restaurant.name || "Savour",
+      text: restaurant.name ? `${restaurant.name} on Savour` : "Savour place",
       url
     }).catch((error) => {
       if (error?.name === "AbortError") return;
@@ -6928,7 +6928,7 @@ function renderAuth() {
   }
   const canAddPlace = !canUseSupabase || state.canEdit;
   const accessPending = isAccessPending();
-  const accountName = state.session ? (editorDisplayName() || "FoodLog editor") : canUseSupabase ? "Public view" : "Local journal";
+  const accountName = state.session ? (editorDisplayName() || "Savour editor") : canUseSupabase ? "Public view" : "Local journal";
   const accountInitial = Array.from(accountName.trim())[0]?.toLocaleUpperCase() || "F";
   const guestAvatarSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>';
   if (els.accountAvatar) {
@@ -7908,7 +7908,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
   const pendingSyncNotice = restaurant.pendingSync
     ? `<div class="pending-sync-notice" role="status">
         <strong>Saved only on this device</strong>
-        <span>Open Edit and Save to send it to the shared log. FoodLog will check for similar places first.</span>
+        <span>Open Edit and Save to send it to the shared log. Savour will check for similar places first.</span>
       </div>`
     : "";
 
@@ -11587,7 +11587,7 @@ async function createMissingPhotoThumbs() {
 
 function exportData() {
   if (!isSuperuser()) {
-    showToast("Only the owner account can export FoodLog data.");
+    showToast("Only the owner account can export Savour data.");
     return;
   }
 
@@ -11866,7 +11866,7 @@ function renderApprovedUsers() {
     .join("");
 }
 
-async function grantEditorAccess(email, note = "Approved from FoodLog") {
+async function grantEditorAccess(email, note = "Approved from Savour") {
   const normalized = email.trim().toLowerCase();
 
   if (client) {
@@ -11994,7 +11994,7 @@ async function revokeUser(email) {
 
 function importData(file) {
   if (!isSuperuser()) {
-    showToast("Only the owner account can import FoodLog data.");
+    showToast("Only the owner account can import Savour data.");
     return;
   }
 
@@ -12028,7 +12028,7 @@ function importData(file) {
       els.importPreviewModal.showModal();
     } catch (error) {
       state.pendingImport = null;
-      showToast(error?.message || "That file does not look like a FoodLog export.");
+      showToast(error?.message || "That file does not look like a Savour export.");
     }
   };
   reader.readAsText(file);
@@ -12095,7 +12095,7 @@ function setAuthMode(mode) {
   if (authBusy) return;
   authMode = mode;
   const signup = mode === 'signup';
-  document.querySelector('#authTitle').textContent = signup ? 'Create your account' : 'Sign in to FoodLog';
+  document.querySelector('#authTitle').textContent = signup ? 'Create your account' : 'Sign in to Savour';
   document.querySelector('#authSignInMode').setAttribute('aria-pressed', String(!signup));
   document.querySelector('#authSignUpMode').setAttribute('aria-pressed', String(signup));
   document.querySelector('#authSubmitButton').textContent = signup ? 'Create account' : 'Sign in';
@@ -15413,12 +15413,12 @@ async function refreshPhotoRecoveryStatus({ announce = false } = {}) {
     if (!total) return;
     els.photoRecoveryTitle.textContent = `${total} photo${total === 1 ? "" : "s"} waiting on this device`;
     els.photoRecoveryDetail.textContent = volatile.length
-      ? "This device could not keep a recovery copy. Keep FoodLog open, free some storage, and tap Retry photos."
+      ? "This device could not keep a recovery copy. Keep Savour open, free some storage, and tap Retry photos."
       : older.length
       ? "Older selections need the matching account and place. You can discard unmatched selections here."
       : visible.some((item) => item.stage === 'failed')
         ? "Some photos need attention. Tap Retry photos when connected."
-        : "Photos continue uploading while FoodLog is open and connected.";
+        : "Photos continue uploading while Savour is open and connected.";
     const retry = document.querySelector('#retryQueuedPhotosButton');
     if (retry) retry.hidden = !owned.some((item) => item.ready && item.stage === 'failed') && !volatile.length;
     if (announce && owned.length && !photoQueueAnnouncementShown) {

@@ -131,7 +131,7 @@ test("dish tags (Must order / Solid / Skip) render, filter, quick-toggle, and pa
     // Measure the visible panel once the sheet exit and drawer dimming settle.
     await expect(sheet).toBeHidden();
     await page.evaluate(() => Promise.all(document.getAnimations()
-      .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+      .filter(animation => animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity)
       .map(animation => animation.finished.catch(() => {}))));
     // Axe contrast check on badges
     await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });

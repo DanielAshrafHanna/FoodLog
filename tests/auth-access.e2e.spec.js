@@ -259,5 +259,5 @@ test('native Google Identity Services signs in via signInWithIdToken without OAu
   const privacyRes = await page.goto('/privacy.html');
   expect(privacyRes.status()).toBe(200);
   await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Back to Dany’s Palate/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Back to Savour/ })).toBeVisible();
 });
