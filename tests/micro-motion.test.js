@@ -44,8 +44,11 @@ describe("micro-motion WAAPI helpers", () => {
     expect(bookmark.calls[0].keyframes.length).toBeGreaterThanOrEqual(4);
 
     const badge = makeAnimatable("span");
-    animateCountBump(badge.el);
-    expect(badge.calls).toHaveLength(1);
+    animateCountBump(badge.el, { direction: 1 });
+    animateCountBump(badge.el, { direction: -1 });
+    expect(badge.calls).toHaveLength(2);
+    expect(badge.calls[0].keyframes[0].transform).toContain("7px");
+    expect(badge.calls[1].keyframes[0].transform).toContain("-7px");
 
     const chip = makeAnimatable("button");
     animateChipPop(chip.el);

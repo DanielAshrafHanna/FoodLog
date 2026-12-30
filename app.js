@@ -2750,7 +2750,9 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
     render();
     if (want) {
       controls.forEach(button => animateBookmarkPop(button.querySelector("svg"), { animate }));
-      animateCountBump(els.mobileDockSavedCount, { animate });
+      animateCountBump(els.mobileDockSavedCount, { animate, direction: 1 });
+    } else if (els.mobileDockSavedCount && !els.mobileDockSavedCount.hidden) {
+      animateCountBump(els.mobileDockSavedCount, { animate, direction: -1 });
     }
     showToast(
       want ? "Added to Saved" : "Removed from Saved",
@@ -7937,8 +7939,14 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
       </div>`;
 
   const photoPillText = photoEntries.length === 1 ? "1 photo" : `${photoEntries.length} photos`;
+  const stackThumbs = photoEntries.length >= 2
+    ? photoEntries.slice(0, 2).map((entry) => displayPhotoSrc(entry, "thumb")).filter(Boolean)
+    : [];
+  const heroPhotosIcon = stackThumbs.length >= 2
+    ? `<span class="hero-photo-stack" aria-hidden="true">${stackThumbs.map((src) => `<img src="${escapeHtml(src)}" alt="" width="24" height="24" decoding="async" />`).join("")}</span>`
+    : libraryGridIcon;
   const heroPhotosPill = photoEntries.length > 0
-    ? `<button class="hero-photos-button" type="button" data-action="open-photo-library" aria-label="See all ${photoEntries.length} photos">${libraryGridIcon}<span>${photoPillText}</span></button>`
+    ? `<button class="hero-photos-button${stackThumbs.length >= 2 ? " has-photo-stack" : ""}" type="button" data-action="open-photo-library" aria-label="See all ${photoEntries.length} photos">${heroPhotosIcon}<span>${photoPillText}</span></button>`
     : "";
 
   const cuisineTags = String(restaurant.cuisine ?? "")
@@ -15633,6 +15641,7 @@ function updatePhotoUploadProgress(target, { completed = 0, total = 0, label = "
   }
   const percentage = Math.round((completed / total) * 100);
   target.hidden = false;
+  target.style.setProperty("--upload-progress", String(Math.max(0, Math.min(1, completed / total))));
   target.querySelector('[data-upload-label]').textContent = label;
   target.querySelector('[data-upload-count]').textContent = `${percentage}% · ${completed} of ${total}`;
   const meter = target.querySelector('[data-upload-meter]');
