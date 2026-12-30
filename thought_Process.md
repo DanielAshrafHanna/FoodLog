@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-29. Design 4.1 is live from branch `design3.0` at `a148ef2`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-30. Savour (Design 4.1) is live from branch `design3.0` at `32f23a9`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -97,8 +97,9 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
-- **Design default · 2026-12-29 Dark Android PWA chrome & adaptive pre-paint theme-color live (`a148ef2`).** Set `manifest.json` `background_color` and `theme_color` to `#141513` to fix the `#F8F7F4` light Android WebAPK gesture bar in Dark mode, and added `(prefers-color-scheme: dark/light)` initial `theme-color` tags in `index.html` collapsed at boot for runtime overrides. See [release record](docs/CLOUDFLARE_RELEASES.md).
-- **Design default + perf · 2026-12-29 Native GPU motion, fast paths & CSS Pass 2 live (`b9f4474`, incl. `e014386`).** Compiled WAAPI `linear()` springs, GPU Scroll-Driven hero parallax, directional peer-feed transitions, `detailOnly` render fast path, collapsed accordion `content-visibility: hidden`, and 690 lines pruned from `styles.css`. Verified on Pixel 5. See [release record](docs/CLOUDFLARE_RELEASES.md).
+- **Design default · 2026-12-30 Savour rebrand, Kintsugi covers & Gold Dark CTAs live (`32f23a9`, incl. `1421a0d` & `ec4f2a3`).** Rebranded to **Savour** with tactile Kintsugi stoneware icons/header, quiet stoneware + hairline kintsugi no-photo covers, and `#E5B259` Dark CTAs with ceramic teal nav. See [release record](docs/CLOUDFLARE_RELEASES.md).
+- **Design default · 2026-12-29 Dark Android PWA chrome & adaptive pre-paint theme-color live (`a148ef2`).** Set `manifest.json` `background_color`/`theme_color` to `#141513` and added `(prefers-color-scheme: dark/light)` initial `theme-color` tags in `index.html`. See [release record](docs/CLOUDFLARE_RELEASES.md).
+- **Design default + perf · 2026-12-29 Native GPU motion, fast paths & CSS Pass 2 live (`b9f4474`, incl. `e014386`).** WAAPI `linear()` springs, GPU Scroll-Driven hero parallax, directional feed transitions, `detailOnly` render path, collapsed accordion `content-visibility: hidden`, and 690 lines pruned from `styles.css`. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Dock hierarchy, scrims, covers, quotes & Split targets live (`a8dfd0e`).** Plain muted `Saved` counter (`"Saved, N places"`), stronger dock selection with filled active icons, smoother scrims, `2px` amber quote bars, `44px` Split hit targets, and transform-only section underline. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Floating rounded-pill mobile navigation bar live (`2372a32`).** Replaced the edge-to-edge phone dock with a `52px` floating opaque pill (`Feed | Saved`) beside a matching `52px` primary `+ Add` pill over a subtle bottom fade. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Guarantee + cleanup · 2026-12-28 Accessible zoom & dead CSS Pass 1 live (`0a56d2c`).** Replaced `NAV-08` pinch-zoom lock (`user-scalable=no` + `lib/page-zoom.js`) with `touch-action: manipulation` for WCAG 1.4.4, and pruned 158 dead legacy rules (`850` lines) from `styles.css`. See the [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -106,4 +107,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **Design default · 2026-12-28 Search picker, captions & map retry live (`d6f3513`).** Compact dish search picker, wrapping photo captions, 320px Normal contrast/wrapping, Saved search recovery and stalled map asset retry. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Navigation improvements live.** Lighter dock and tab transitions, deferred offscreen menu photos and restored reading position after a short tab. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
-- **2026-12-27 Detail FAB scroll & morph fix live (`cb885f1`).** Synced `#detailFab` scroll origin across tabs, smooth `200ms` compact/expand transitions with morph cancellation, and no compacting on short tabs.
