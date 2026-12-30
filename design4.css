@@ -2414,6 +2414,7 @@ dialog.sheet,
   #filterSheet .sheet-grid,
   #filterSheet .filter-refinements,
   #filterSheet .switch-row,
+  #settingsModal .switch-row,
   #settingsModal .sync-panel,
   #settingsModal .settings-data,
   #settingsModal .lookup-management,
@@ -3245,10 +3246,15 @@ html.dark-theme #filterSheet .sheet-body {
 
 /* ---------- Settings, auth, and compact sheets ---------- */
 
+#settingsModal .switch-row,
 #settingsModal .sync-panel,
 #settingsModal .settings-data,
 #settingsModal .lookup-management {
   padding: 14px 16px;
+}
+
+#settingsModal .switch-row > span {
+  min-width: 0;
 }
 
 #authModal .auth-mode {

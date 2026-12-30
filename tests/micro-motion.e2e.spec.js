@@ -403,4 +403,96 @@ test.describe("App-wide tactile micro-motion", () => {
     await swipeSheetDown("#playlistCreateModal");
     await expect(page.locator("#playlistCreateModal")).toBeHidden();
   });
+
+  test("haptic feedback fires on touch saves/switches, stays silent for mouse, and respects the Settings toggle at 320px", async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: 320, height: 668 });
+    await page.addInitScript(() => {
+      window.__vibrateLog = [];
+      navigator.vibrate = (pattern) => {
+        window.__vibrateLog.push(pattern);
+        return true;
+      };
+    });
+    await seed(page);
+
+    if (isMobile) {
+      // 1. Touch tap on bookmark fires a light tick (10ms)
+      await page.locator('[data-action="card-toggle-want"]').first().tap();
+      await expect.poll(() => page.evaluate(() => window.__vibrateLog.length)).toBeGreaterThanOrEqual(1);
+      expect(await page.evaluate(() => window.__vibrateLog.at(-1))).toBe(10);
+
+      // 2. Touch tap on Order in section fires a crisp selection tick (6ms)
+      await page.waitForTimeout(35);
+      await page.locator('.journal-section-tab[data-section="order_in"]').tap();
+      expect(await page.evaluate(() => window.__vibrateLog.at(-1))).toBe(6);
+
+      // 3. Mouse click stays silent even on a touch-capable browser
+      const countAfterTouch = await page.evaluate(() => window.__vibrateLog.length);
+      await page.waitForTimeout(35);
+      await page.locator('.journal-section-tab[data-section="dine_in"]').click();
+      expect(await page.evaluate(() => window.__vibrateLog.length)).toBe(countAfterTouch);
+    } else {
+      // Desktop mouse clicks must never vibrate
+      await page.locator('[data-action="card-toggle-want"]').first().click();
+      await page.locator('.journal-section-tab[data-section="order_in"]').click();
+      expect(await page.evaluate(() => window.__vibrateLog.length)).toBe(0);
+    }
+
+    // 4. Open Settings & sync -> check Haptic feedback row geometry at 320px (light + dark)
+    const activate = (locator) => (isMobile ? locator.tap() : locator.click());
+    await activate(page.locator("#accountMenuButton"));
+    await activate(page.locator("#settingsButton"));
+    const hapticsRow = page.locator("#settingsHapticsRow");
+    const hapticsToggle = page.locator("#hapticsToggle");
+    await expect(hapticsRow).toBeVisible();
+    await expect(hapticsToggle).toBeChecked();
+
+    const lightMetrics = await page.evaluate(() => {
+      const row = document.querySelector("#settingsHapticsRow").getBoundingClientRect();
+      const modal = document.querySelector("#settingsModal .modal-card");
+      return {
+        height: row.height,
+        modalScrollOverflow: modal.scrollWidth - modal.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth
+      };
+    });
+    expect(lightMetrics.height).toBeGreaterThanOrEqual(44);
+    expect(lightMetrics.modalScrollOverflow).toBeLessThanOrEqual(1);
+    expect(lightMetrics.pageOverflow).toBeLessThanOrEqual(1);
+
+    // Toggle haptics OFF -> stays silent and persists "off"
+    const countBeforeOff = await page.evaluate(() => window.__vibrateLog.length);
+    await page.waitForTimeout(35);
+    await activate(hapticsRow);
+    await expect(hapticsToggle).not.toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("plate-log-haptics-v1"))).toBe("off");
+    expect(await page.evaluate(() => window.__vibrateLog.length)).toBe(countBeforeOff);
+
+    // Close settings and verify interactions stay silent while OFF
+    await activate(page.locator("#closeSettingsModal"));
+    await page.waitForTimeout(35);
+    await activate(page.locator('.journal-section-tab[data-section="order_in"]'));
+    expect(await page.evaluate(() => window.__vibrateLog.length)).toBe(countBeforeOff);
+
+    // Re-open in dark mode and toggle back ON -> persists "on" and confirms with success pattern on touch
+    await page.evaluate(() => document.documentElement.classList.add("dark-theme"));
+    await activate(page.locator("#accountMenuButton"));
+    await activate(page.locator("#settingsButton"));
+    await expect(hapticsRow).toBeVisible();
+    const darkOverflow = await page.evaluate(() => {
+      const modal = document.querySelector("#settingsModal .modal-card");
+      return modal.scrollWidth - modal.clientWidth;
+    });
+    expect(darkOverflow).toBeLessThanOrEqual(1);
+
+    await page.waitForTimeout(35);
+    await activate(hapticsRow);
+    await expect(hapticsToggle).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("plate-log-haptics-v1"))).toBe("on");
+    if (isMobile) {
+      expect(await page.evaluate(() => window.__vibrateLog.at(-1))).toEqual([10, 42, 14]);
+    } else {
+      expect(await page.evaluate(() => window.__vibrateLog.length)).toBe(0);
+    }
+  });
 });

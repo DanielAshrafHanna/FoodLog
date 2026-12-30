@@ -26,6 +26,7 @@ import {
   cancelMorphPill,
   mapSwipeContentOffset
 } from './lib/micro-motion.js';
+import { isHapticsEnabled, setHapticsEnabled, triggerHaptic } from './lib/haptics.js';
 import { galleryPhotos, mountGallery, mountDishCarousels, syncDishCarouselPosition, commitQueuedPhoto, photoAttribution } from './lib/photo-gallery.js';
 import { buildPhotoLibrary, filterPhotoLibrary, groupLibraryByDish, photoLibraryCounts } from './lib/photo-library.js';
 import {
@@ -931,6 +932,7 @@ const els = {
   settingsButton: document.querySelector("#settingsButton"),
   settingsModal: document.querySelector("#settingsModal"),
   closeSettingsModal: document.querySelector("#closeSettingsModal"),
+  hapticsToggle: document.querySelector("#hapticsToggle"),
   photoRecoveryPanel: document.querySelector("#photoRecoveryPanel"),
   photoRecoveryTitle: document.querySelector("#photoRecoveryTitle"),
   photoRecoveryDetail: document.querySelector("#photoRecoveryDetail"),
@@ -1190,7 +1192,13 @@ function expandSyncPanel() {
   setSyncPanelExpanded(true);
 }
 
+function syncHapticsToggleUI() {
+  if (!els.hapticsToggle) return;
+  els.hapticsToggle.checked = isHapticsEnabled();
+}
+
 function openSettings({ expandSync = false, focusEmail = false } = {}) {
+  syncHapticsToggleUI();
   if (expandSync) expandSyncPanel();
   if (els.settingsModal && !els.settingsModal.open) {
     els.settingsModal.showModal();
@@ -1658,6 +1666,7 @@ function previewPickerFromPointer(picker, event) {
   if (picker.dragging && picker.lastTickValue !== value) {
     picker.lastTickValue = value;
     animateStarTick(picker.fillEl, picker.readout, value);
+    triggerHaptic(value >= 5 ? "light" : "selection", { event });
   }
 }
 
@@ -2720,7 +2729,7 @@ function applyWantToGoLocal(restaurant, want) {
   restaurant.wantToGoCount = Math.max(0, currentCount + (want && !wasSaved ? 1 : !want && wasSaved ? -1 : 0));
 }
 
-async function setWantToGo(restaurantId, want, { animate = true } = {}) {
+async function setWantToGo(restaurantId, want, { animate = true, event = null } = {}) {
   const restaurant = restaurantById(restaurantId);
   if (!restaurant || !isWantToGoVisible()) return;
   const owner = state.session?.user?.id;
@@ -2732,12 +2741,16 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
   try {
     if (canUseSupabase) {
       if (!state.remoteReady || restaurant.pendingSync || !navigator.onLine) {
+        triggerHaptic("warning", { event });
         showToast("Bookmark unchanged. Reconnect and refresh the log to try again.");
         return;
       }
+      if (animate) triggerHaptic("light", { event });
       controls.forEach(button => button.setAttribute("aria-busy", "true"));
       await saveWantToGoRemote(restaurant.id, want);
       if (state.session?.user?.id !== owner) return;
+    } else if (animate) {
+      triggerHaptic("light", { event });
     }
     const current = restaurantById(restaurantId);
     if (!current) return;
@@ -2760,7 +2773,10 @@ async function setWantToGo(restaurantId, want, { animate = true } = {}) {
     );
     if (canUseSupabase) void loadRemoteData();
   } catch (error) {
-    if (state.session?.user?.id === owner) showToast(`Bookmark was not updated: ${error.message}`);
+    if (state.session?.user?.id === owner) {
+      triggerHaptic("warning");
+      showToast(`Bookmark was not updated: ${error.message}`);
+    }
   } finally {
     controls.forEach(button => button.removeAttribute("aria-busy"));
     state.submitting.delete(key);
@@ -8360,7 +8376,7 @@ function renderDishLikes(dish) {
   </div>`;
 }
 
-async function toggleDishLike(dishId, opener, { animate = true } = {}) {
+async function toggleDishLike(dishId, opener, { animate = true, event = null } = {}) {
   if (!requireEditor()) return;
   const dish = dishById(dishId);
   const key = `dish-like:${dishId}`;
@@ -8369,6 +8385,9 @@ async function toggleDishLike(dishId, opener, { animate = true } = {}) {
   const liked = !activeDishLikes(dish).some(like => like.userId === userId);
   const sessionId = state.session?.user?.id;
   dishLikeErrors.delete(dishId);
+  if (animate && (!canUseSupabase || (navigator.onLine && dish.pendingSyncMode !== 'create'))) {
+    triggerHaptic("light", { event });
+  }
   state.submitting.add(key);
   render();
   try {
@@ -8388,6 +8407,7 @@ async function toggleDishLike(dishId, opener, { animate = true } = {}) {
     if (canUseSupabase) void loadRemoteData({ reason: 'dish-like' });
   } catch (error) {
     if (canUseSupabase && state.session?.user?.id !== sessionId) return;
+    triggerHaptic("warning");
     dishLikeErrors.set(dishId, `${error.message} Tap the heart to retry.`);
   } finally {
     const activeBeforeRender = document.activeElement;
@@ -8637,9 +8657,10 @@ function syncMobileLayoutUI(narrow = window.innerWidth <= 980) {
   segmentedPills?.mobileLayoutMenu?.sync?.();
 }
 
-function setMobileLayout(layout, { animate = true } = {}) {
+function setMobileLayout(layout, { animate = true, event = null } = {}) {
   const next = layout === "list" ? "list" : "grid";
   if (state.mobileLayout === next) return;
+  if (animate) triggerHaptic("selection", { event });
   const rows = [...(els.restaurantList?.querySelectorAll(".restaurant-row[data-id]") ?? [])];
   const beforeRects = new Map();
   let anchor = null;
@@ -8737,9 +8758,10 @@ function closeDesktopDetail({ focus = focusDesktopBrowse } = {}) {
   requestAnimationFrame(detailNavigation.guard(intent, focus));
 }
 
-function setJournalSection(section) {
+function setJournalSection(section, { event = null } = {}) {
   const next = normalizeJournalSection(section);
   if (state.section === next) return;
+  triggerHaptic("selection", { event });
   detailNavigation.begin();
   closePlaceViewOverlays();
   state.desktopDetailOpen = false;
@@ -10438,6 +10460,7 @@ function bindVerdictPicker(picker, input, onChange = null) {
     const current = normalizeDishVerdict(input?.value);
     const next = current === choice ? "" : choice;
     setVerdictPickerValue(picker, input, next);
+    if (event.detail !== 0) triggerHaptic("light", { event });
     if (!current && next && event.detail !== 0) animateChipPop(button);
     onChange?.(next);
   });
@@ -12602,9 +12625,12 @@ document.querySelector("#deleteRestaurantButton").addEventListener("click", dele
 // Theme choices stay open so the change is visible, like a segmented control.
 els.accountMenu?.addEventListener("click", (event) => {
   const choice = event.target.closest("[data-theme-choice]");
-  if (choice) setThemePreference(choice.dataset.themeChoice);
+  if (choice) {
+    if (themePreference() !== choice.dataset.themeChoice) triggerHaptic("selection", { event });
+    setThemePreference(choice.dataset.themeChoice);
+  }
   const layout = event.target.closest("[data-mobile-layout]");
-  if (layout) setMobileLayout(layout.dataset.mobileLayout, { animate: event.detail !== 0 });
+  if (layout) setMobileLayout(layout.dataset.mobileLayout, { animate: event.detail !== 0, event });
 });
 els.accountSignOutButton?.addEventListener("click", () => {
   closeAccountMenu();
@@ -13070,12 +13096,14 @@ els.playlistSwitcher?.addEventListener("click", (event) => {
     revealBrowseChip(chip, event.detail !== 0);
     return;
   }
+  triggerHaptic("selection", { event });
   setPlaylistFilter(chip.dataset.playlist);
 });
 els.visitFilter?.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-visit]");
   if (!chip) return;
   if (chip.dataset.visit === state.visitFilter) revealBrowseChip(chip, event.detail !== 0);
+  else triggerHaptic("selection", { event });
   setVisitFilter(chip.dataset.visit);
 });
 els.wantToGoFilterButton?.addEventListener("click", () => {
@@ -13904,7 +13932,7 @@ bindVerdictPicker(els.dishDetailsVerdictPicker, els.dishDetailsVerdictInput);
 els.journalSectionSwitch?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-section]");
   if (!button) return;
-  setJournalSection(button.dataset.section);
+  setJournalSection(button.dataset.section, { event });
 });
 window.addEventListener("resize", () => syncJournalSectionIndicator({ immediate: true }), { passive: true });
 document.fonts?.ready?.then(() => syncJournalSectionIndicator({ immediate: true }));
@@ -13953,7 +13981,7 @@ const mobileTabScrollOffsets = new Map();
 function mobileTabScrollKey() {
   return `${state.section}:${state.wantToGoFilter ? "saved" : "feed"}`;
 }
-function switchMobileDockTab(targetSaved) {
+function switchMobileDockTab(targetSaved, event = null) {
   if (targetSaved && !isWantToGoVisible()) return;
   const alreadyActive = Boolean(state.wantToGoFilter) === Boolean(targetSaved);
   if (alreadyActive) {
@@ -13962,6 +13990,7 @@ function switchMobileDockTab(targetSaved) {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     return;
   }
+  triggerHaptic("selection", { event });
   // Back focuses a feed row. Move focus before filtering it out so the
   // browser doesn't have to resolve focus partway through removing rows.
   if (els.restaurantList.contains(document.activeElement)) {
@@ -13987,8 +14016,8 @@ function switchMobileDockTab(targetSaved) {
   }
 }
 
-els.mobileDockFeedButton?.addEventListener("click", () => switchMobileDockTab(false));
-els.mobileDockSavedButton?.addEventListener("click", () => switchMobileDockTab(true));
+els.mobileDockFeedButton?.addEventListener("click", (event) => switchMobileDockTab(false, event));
+els.mobileDockSavedButton?.addEventListener("click", (event) => switchMobileDockTab(true, event));
 
 const trackedDialogs = [...document.querySelectorAll("dialog")];
 let floatingChromeBlocked = false;
@@ -14311,7 +14340,7 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
   if (action === "remove-dish-rating") removeDishRating(target.dataset.dishId, target.dataset.email);
   if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "contribute-dish-photos") openDishPhotoContribution(target.dataset.dishId || dishReviewsDishId, target);
-  if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId || dishReviewsDishId, target, { animate: pointerActivated });
+  if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId || dishReviewsDishId, target, { animate: pointerActivated, event });
   if (action === "show-dish-likes") openDishLikes(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "write-dish-review") openDishReviewModal(target.dataset.dishId || dishReviewsDishId, target);
   if (action === "set-review-filter") {
@@ -14330,6 +14359,7 @@ els.dishReviewsSheet?.addEventListener("click", (event) => {
   if (action === "quick-dish-verdict") {
     const bar = target.closest(".dish-sheet-verdict-bar");
     const hadSelection = Boolean(bar?.querySelector('.verdict-choice[aria-pressed="true"]'));
+    if (event.detail !== 0) triggerHaptic("light", { event });
     if (!hadSelection && event.detail !== 0) animateChipPop(target);
     void quickUpdateDishVerdict(target.dataset.dishId || dishReviewsDishId, target.dataset.verdict);
   }
@@ -14366,13 +14396,13 @@ els.detailPanel.addEventListener("click", (event) => {
   event.stopPropagation();
 }, true);
 
-els.placeActionWantToGo?.addEventListener("click", async () => {
+els.placeActionWantToGo?.addEventListener("click", async (event) => {
   const id = placeActionRestaurantId;
   if (!id) return;
   const restaurant = restaurantById(id);
   if (!restaurant) return;
   closePlaceActionSheet();
-  await setWantToGo(id, !isWantToGo(restaurant));
+  await setWantToGo(id, !isWantToGo(restaurant), { event });
 });
 els.placeActionMarkBeen?.addEventListener("click", async () => {
   const id = placeActionRestaurantId;
@@ -14603,7 +14633,7 @@ els.restaurantList.addEventListener("click", (event) => {
     const restaurantId = cardBookmarkBtn.dataset.restaurantId;
     if (!restaurantId) return;
     const pointerActivated = event.detail !== 0 && document.documentElement.dataset.overlayInput !== "keyboard";
-    void toggleWantToGo(restaurantId, { animate: pointerActivated });
+    void toggleWantToGo(restaurantId, { animate: pointerActivated, event });
     return;
   }
   const row = event.target.closest(".restaurant-row");
@@ -14950,7 +14980,7 @@ function animateDetailSection(panel, fromTransform, fromOpacity = 1, { duration,
       : { duration: duration ?? 210, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
   );
 }
-function selectDetailSection(section, { opener = null, animate = true, preserveScroll = false, swipeDirection = 0, velocity = 0 } = {}) {
+function selectDetailSection(section, { opener = null, animate = true, preserveScroll = false, swipeDirection = 0, velocity = 0, event = null } = {}) {
   const view = detailSectionState();
   if (!view || !DETAIL_SECTIONS.includes(section)) return;
   if (detailSwipeGesture?.sectionSwipe) clearDetailSwipeGesture();
@@ -14960,6 +14990,9 @@ function selectDetailSection(section, { opener = null, animate = true, preserveS
   }
   const scrollTop = els.detailPanel.scrollTop;
   const previous = view.selected, changed = previous !== section;
+  if (changed && animate && (opener || swipeDirection)) {
+    triggerHaptic("selection", { event });
+  }
   const anchor = detailSectionAnchor();
   const offset = Math.max(0, scrollTop - anchor);
   if (changed) view.scrolls[previous] = offset;
@@ -15038,10 +15071,10 @@ els.detailPanel.addEventListener("click", (event) => {
   }
   const action = target?.dataset.action;
   if (action === 'open-restaurant-reviews') openRestaurantReviewsSheet(target, event.detail !== 0);
-  if (action === 'select-detail-section') selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true});
+  if (action === 'select-detail-section') selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true,event});
   if (action === 'review-actions') openOwnReviewActions(target);
   if (action === 'jump-section') {
-    if (DETAIL_SECTIONS.includes(target.dataset.section)) { selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true}); return; }
+    if (DETAIL_SECTIONS.includes(target.dataset.section)) { selectDetailSection(target.dataset.section,{opener:target,animate:event.detail !== 0,preserveScroll:true,event}); return; }
     const selector = { dishes: '.detail-dishes-heading h3', reviews: '.ratings-breakdown h3', photos: '.detail-photos-heading h3' }[target.dataset.section];
     const section = selector && els.detailPanel.querySelector(selector);
     if (section) { section.tabIndex = -1; section.scrollIntoView({ block: 'start', behavior: 'auto' }); section.focus({ preventScroll: true }); updateActiveDetailSection(); }
@@ -15073,7 +15106,7 @@ els.detailPanel.addEventListener("click", (event) => {
     closeDesktopDetail();
   }
   const pointerActivated = event.detail !== 0 && document.documentElement.dataset.overlayInput !== "keyboard";
-  if (action === "toggle-want") void toggleWantToGo(target.dataset.restaurantId, { animate: pointerActivated });
+  if (action === "toggle-want") void toggleWantToGo(target.dataset.restaurantId, { animate: pointerActivated, event });
   if (action === "mark-been") void markRestaurantBeen(target.dataset.restaurantId);
   if (action === "sign-in-google") void signInWithGoogle();
   if (action === "add-dish") openDishModal();
@@ -15086,6 +15119,7 @@ els.detailPanel.addEventListener("click", (event) => {
     const filter = target.dataset.dishFilter;
     const grid = target.closest("#detail-dishes-panel")?.querySelector(".dish-grid");
     if (view && grid && ["all", "must_order", "top"].includes(filter) && view.dishFilter !== filter) {
+      triggerHaptic("selection", { event });
       view.dishFilter = filter;
       const dishes = filterDetailDishes(activeRecords(currentRestaurant().dishes ?? []), filter);
       updateDetailResults(() => updateDishGrid(grid, renderDishes(dishes), filter));
@@ -15098,7 +15132,7 @@ els.detailPanel.addEventListener("click", (event) => {
   if (action === "open-dish-actions") openDishActionMenu(target.dataset.dishId, target);
   if (action === "open-dish-reviews") openDishReviewsSheet(target.dataset.dishId, target);
   if (action === "write-dish-review") openDishReviewModal(target.dataset.dishId, target);
-  if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId, target, { animate: pointerActivated });
+  if (action === "toggle-dish-like") void toggleDishLike(target.dataset.dishId, target, { animate: pointerActivated, event });
   if (action === "show-dish-likes") openDishLikes(target.dataset.dishId, target);
   if (action === "open-photo") openPhotoLightbox(target.dataset.photoSrc);
   if (action === "remove-rating") removeRating(target.dataset.email);
@@ -16300,10 +16334,16 @@ for (const [form, guide] of [[els.restaurantForm,restaurantGuide],[els.dishForm,
 document.querySelector("#settingsLayoutSwitch")?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-mobile-layout]");
   if (!button) return;
-  setMobileLayout(button.dataset.mobileLayout, { animate: event.detail !== 0 });
+  setMobileLayout(button.dataset.mobileLayout, { animate: event.detail !== 0, event });
+});
+
+els.hapticsToggle?.addEventListener("change", (event) => {
+  const enabled = setHapticsEnabled(els.hapticsToggle.checked);
+  if (enabled) triggerHaptic("success", { event });
 });
 
 syncMobileLayoutUI();
+syncHapticsToggleUI();
 configureRestaurantPriceBands();
 initSyncPanel();
 boot();
