@@ -710,7 +710,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "sections" "rail" "summary";
-    row-gap: 4px;
+    row-gap: 6px;
     padding: 2px 16px 0;
     margin: 0 -16px;
   }
@@ -749,6 +749,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   .journal-section-tab span {
     font-size: inherit;
+  }
+
+  .journal-section-indicator {
+    bottom: 5px;
   }
 
   .mobile-browse-meta {
@@ -895,10 +899,12 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     min-width: 44px;
     height: 44px;
     min-height: 44px;
-    padding: 0 9px;
-    border: 0;
-    border-radius: 12px;
-    background: none;
+    padding: 0 11px;
+    border-block: 4px solid transparent;
+    border-inline: 0;
+    border-radius: 14px;
+    background-color: transparent;
+    background-clip: padding-box;
     box-shadow: none;
     color: var(--muted);
     font-size: 0.9375rem;
@@ -909,7 +915,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail .playlist-bar .playlist-chip.active,
   .browse-rail .visit-filter .visit-chip.active {
     font-weight: 700;
-    background: var(--d4-seg-active);
+    background-color: var(--d4-seg-active);
     color: var(--d4-seg-active-ink);
   }
 
