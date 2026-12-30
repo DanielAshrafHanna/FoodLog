@@ -569,21 +569,21 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
 
 /* ---------- Covers for places without a photo ---------- */
 
-/* Deep food tones that carry white text and the amber score at 4.5:1. */
-[data-cover="0"] { --cover: #1d5458; }
-[data-cover="1"] { --cover: #5a3348; }
-[data-cover="2"] { --cover: #4a5428; }
-[data-cover="3"] { --cover: #823a2b; }
-[data-cover="4"] { --cover: #6b4719; }
-[data-cover="5"] { --cover: #2f4d3a; }
+/* Quiet architectural stoneware neutrals that keep food photos dominant while carrying white text (>12:1) and amber scores (>8.5:1). */
+[data-cover="0"] { --cover: #1e2324; }
+[data-cover="1"] { --cover: #23201e; }
+[data-cover="2"] { --cover: #1f2220; }
+[data-cover="3"] { --cover: #25211f; }
+[data-cover="4"] { --cover: #222320; }
+[data-cover="5"] { --cover: #1d2221; }
 
-/* Keep the original cover tone brightest and gently shade the lower perimeter. */
+/* Subtle studio sheen on the upper right fading into matte obsidian stoneware. */
 [data-cover] {
   --cover-bg: radial-gradient(
-    circle at 80% 18%,
-    var(--cover) 0%,
-    color-mix(in srgb, var(--cover) 86%, #0b0d0c) 68%,
-    color-mix(in srgb, var(--cover) 74%, #090b0a) 100%
+    circle at 78% 18%,
+    color-mix(in srgb, var(--cover) 92%, #ffffff 8%) 0%,
+    var(--cover) 52%,
+    color-mix(in srgb, var(--cover) 76%, #0b0c0b) 100%
   );
 }
 
@@ -599,11 +599,14 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
 }
 
 .restaurant-row[data-cover] .place-illustration {
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
   background: none;
   box-shadow: none;
-  color: var(--d4-on-photo);
+  color: var(--d4-score, #f5b959);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
 }
 
 .restaurant-row[data-cover] .card-quick-add-photo > svg {
@@ -620,7 +623,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     content: none;
   }
 
-  /* The drawing is the picture: large, quiet and cropped by the edge. */
+  /* Hairline kintsugi seam echoes the Savour stoneware mark without competing with food photos. */
   & .restaurant-ticket-placeholder {
     position: absolute;
     inset: 0;
@@ -631,13 +634,14 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
 
   & .place-illustration {
     position: absolute;
-    inset: -4px -20px auto auto;
-    opacity: 0.26;
+    inset: 0;
+    opacity: 0.34;
   }
 
   & .place-illustration svg {
-    width: 158px;
-    height: 142px;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   & .card-quick-add-photo {
@@ -687,13 +691,13 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .card-media-bookmark { width: 44px; height: 44px; }
 
   html:not(.desktop-split-view) .restaurant-row[data-layout="tile"][data-cover]:not([data-loading]) .place-illustration {
-    inset: 14px -14px auto auto;
-    opacity: 0.22;
+    inset: 0;
+    opacity: 0.34;
   }
 
   html:not(.desktop-split-view) .restaurant-row[data-layout="tile"][data-cover]:not([data-loading]) .place-illustration svg {
-    width: clamp(92px, 28vw, 124px);
-    height: auto;
+    width: 100%;
+    height: 100%;
   }
 
   /* The feed sits slightly wider than the header text. */
@@ -1293,13 +1297,13 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
   }
 
   html.mobile-list-view .restaurant-row[data-cover]:not([data-loading]) .place-illustration {
-    inset: -6px -12px auto auto;
-    opacity: 0.3;
+    inset: 0;
+    opacity: 0.38;
   }
 
   html.mobile-list-view .restaurant-row[data-cover]:not([data-loading]) .place-illustration svg {
-    width: 78px;
-    height: 70px;
+    width: 100%;
+    height: 100%;
   }
 
   /* Center the 44x44 camera button cleanly inside the 88x88 cover tile (12px card padding + 22px). */
@@ -1820,7 +1824,10 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .detail-hero--placeholder {
   min-height: 232px;
-  background: var(--cover);
+  background-color: var(--cover);
+  background-image: var(--cover-bg);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
 
 .detail-hero--placeholder .detail-hero-placeholder {
@@ -1835,18 +1842,21 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 
 .detail-hero--placeholder .detail-hero-fallback-badge {
   position: absolute;
-  inset: 18px -14px auto auto;
-  width: auto;
-  height: auto;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   background: none;
   box-shadow: none;
-  color: var(--d4-on-photo);
-  opacity: 0.26;
+  color: var(--d4-score, #f5b959);
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
 }
 
 .detail-hero--placeholder .detail-hero-fallback-badge svg {
-  width: 212px;
-  height: 190px;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .detail-hero--placeholder .detail-hero-add-photo {
@@ -2329,7 +2339,11 @@ dialog.sheet,
   padding: 12px 16px 14px;
   border-radius: 18px;
   overflow: hidden;
-  background: var(--cover, #1d5458);
+  background-color: var(--cover, #1e2324);
+  background-image: var(--cover-bg);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   color: var(--d4-on-photo);
   isolation: isolate;
   transition: background-color 220ms var(--ease-out);
@@ -2364,11 +2378,13 @@ dialog.sheet,
 
 .capture-cover-glyph {
   position: absolute;
-  inset: 6px -14px auto auto;
-  width: 142px;
-  height: 128px;
-  color: #fff;
-  opacity: 0.22;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--d4-score, #f5b959);
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.14) 0%, #000 46%, rgb(0 0 0 / 0.08) 100%);
 }
 
 .capture-cover-card.has-photo .capture-cover-glyph {
@@ -4143,13 +4159,13 @@ html.dark-theme #dishReviewsSheet .dish-sheet-score-pill strong {
 
   html.desktop-split-view .restaurant-row[data-cover] .place-illustration {
     position: absolute;
-    inset: -8px -16px auto auto;
-    opacity: 0.28;
+    inset: 0;
+    opacity: 0.34;
   }
 
   html.desktop-split-view .restaurant-row[data-cover] .place-illustration svg {
-    width: 112px;
-    height: 100px;
+    width: 100%;
+    height: 100%;
   }
 
   html.desktop-split-view .restaurant-row[data-cover] .card-quick-add-photo {

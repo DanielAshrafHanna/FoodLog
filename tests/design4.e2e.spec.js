@@ -764,14 +764,14 @@ test('cover cards balance pair tiles, quotes show upright amber bars, and deskto
     await expect(bareRow.locator('.card-footer-visit.visit-status--want')).toBeVisible();
     await expect(metaRow.locator('.card-footer-visit.visit-status--want')).toBeHidden();
     expect(await bareRow.evaluate(el => {
-      const svg = el.querySelector('.place-illustration svg');
+      const card = el.getBoundingClientRect();
+      const svg = el.querySelector('.place-illustration svg').getBoundingClientRect();
       const after = getComputedStyle(el, '::after');
       return {
-        svgWidth: svg.getBoundingClientRect().width,
+        fitsCard: svg.width <= card.width + 1 && svg.height <= card.height + 1,
         hasInnerRim: after.content !== 'none' && after.boxShadow.includes('inset')
       };
-    })).toEqual(expect.objectContaining({ hasInnerRim: true }));
-    expect(await bareRow.locator('.place-illustration svg').evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(130);
+    })).toEqual({ fitsCard: true, hasInnerRim: true });
 
     // Place page featured quote keeps upright text and 2px amber bar
     await row(page, 'lead').click();

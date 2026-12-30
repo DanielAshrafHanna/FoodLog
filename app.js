@@ -7399,14 +7399,15 @@ function updateListSelection() {
   });
 }
 
-// A small family of original, decorative line drawings for unphotographed places.
-function placeIllustration(cuisine) {
-  const path = /coffee|caf[eé]|bakery|dessert|pastry/i.test(cuisine)
-    ? "M19 31h35v8c0 13-7 18-17 18S19 50 19 39z M54 34h4a7 7 0 0 1 0 14h-6 M13 59q25 7 51 0 M33 23c-7-8 6-9 0-16 M43 23c-6-6 5-8 1-13"
-    : /asian|japanese|thai|korean|chinese|ramen|vietnam/i.test(cuisine)
-    ? "M12 36h56Q63 57 40 57T12 36Z M32 57v4h16v-4 M19 36q6-16 16 0m-8 0q8-21 18 0m-7 0q8-17 17 0 M43 29L67 9M49 30l22-15"
-    : "M12 47h56l-6 6H18z M17 47a23 23 0 0 1 46 0 M36 24a4 4 0 1 1 8 0 M25 39q2-6 9-8 M23 59h34";
-  return `<svg viewBox="0 0 80 72" width="80" height="72" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+// Subtle organic hairline kintsugi S-curves echoing the Savour ceramic mark.
+function placeIllustration(seed = "") {
+  const paths = [
+    "M116 -4 C112 36 86 54 88 86 C90 116 128 134 134 184",
+    "M124 -4 C118 32 94 56 96 90 C98 120 132 140 138 184",
+    "M108 -4 C106 38 82 60 88 92 C94 122 126 138 130 184"
+  ];
+  const idx = coverTone(String(seed || "")) % paths.length;
+  return `<svg viewBox="0 0 160 180" preserveAspectRatio="xMaxYMid slice" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="${paths[idx]}"/></svg>`;
 }
 
 function restaurantTicketMedia(restaurant, { isPrimaryLcp, layout, media }) {
@@ -7428,7 +7429,7 @@ function restaurantTicketMedia(restaurant, { isPrimaryLcp, layout, media }) {
   }
   return `<div class="restaurant-ticket-media restaurant-ticket-media--empty">
     <div class="restaurant-ticket-placeholder" aria-hidden="true">
-      <span class="place-illustration">${placeIllustration(restaurant.cuisine)}</span>
+      <span class="place-illustration">${placeIllustration(restaurant.id)}</span>
     </div>
     ${bookmarkOverlay ? `<div class="card-media-top">${bookmarkOverlay}</div>` : ""}
     ${canQuickPhoto ? `<button type="button" class="card-quick-add-photo" data-action="quick-add-photo" data-restaurant-id="${restaurant.id}" aria-label="Add photo for ${escapeHtml(restaurant.name)}">${cameraFallbackIcon}<span class="card-quick-add-label">+ Add photo</span></button>` : ""}
@@ -7930,7 +7931,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
   const detailHeroMedia = primaryMedia
     ? `<img src="${escapeHtml(displayPhotoSrc(primaryMedia, "thumb"))}"${photoSrcSet(primaryMedia) ? ` srcset="${escapeHtml(photoSrcSet(primaryMedia))}" sizes="(max-width: 980px) 100vw, 760px"` : ""} alt="${escapeHtml(restaurant.name)} main restaurant photo" width="960" height="720" fetchpriority="high" decoding="async" />`
     : `<div class="detail-hero-placeholder">
-        <div class="detail-hero-fallback-badge" aria-hidden="true">${placeIllustration(restaurant.cuisine)}</div>
+        <div class="detail-hero-fallback-badge" aria-hidden="true">${placeIllustration(restaurant.id)}</div>
         <p class="detail-hero-fallback-label">${canContribute ? "No cover photo yet" : escapeHtml(restaurant.name)}</p>
         ${canContribute ? `<button class="detail-hero-add-photo" type="button" data-action="add-cover-photo">+ Add cover photo</button>` : ""}
       </div>`;
