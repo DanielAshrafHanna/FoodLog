@@ -93,7 +93,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **RISK-07 Shared devices.** Per-editor separation does not encrypt browser storage.
 - **RISK-08 Photo quality.** Large photos make weak covers obvious. On 2026-12-22 the first live card was a portrait, and Hailong's cover had a brown bar that appears to be part of the file. Choosing covers is Dany's call.
 - **RISK-09 Map coverage.** Only 3 of 42 live places had coordinates in their link; 19 had short links. Filling them in changes production data and needs approval.
-- **RISK-10 Legacy CSS.** `styles.css` is down to ~19,333 lines after Pass 1 (158 unused rules / 45 dead branches) and Pass 2 (109 unused rules / 15 dead branches / 89 shadowed duplicates / 5 empty `@media` blocks — 690 lines / 19.4 KB), with more shadowed legacy rules remaining for future tested passes.
+- **RISK-10 Legacy CSS.** `styles.css` is down to ~14,946 lines after Pass 1 (`850` lines), Pass 2 (`690` lines), and Pass 3 (`4,387` lines / `66.7 KB` source, `-34.2 KB` minified `dist/styles.css`: `38` dead rules, `44` dead branches, `1,035` shadowed declarations, `108` shadowed rules, `45` unused CSS vars), with further legacy-vs-Design-4 consolidation still available in future tested passes.
 
 ## Recent history
 
