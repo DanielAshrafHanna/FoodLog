@@ -1,6 +1,6 @@
 # FoodLog project memory
 
-Updated 2026-12-30. Savour (Design 4.1) is live from branch `design3.0` at `32f23a9`. The branch name and the "Design 3.0" health label are only deployment settings.
+Updated 2026-12-30. Savour (Design 4.1) is live from branch `design3.0` at `b5accef`. The branch name and the "Design 3.0" health label are only deployment settings.
 
 ## How to read this file
 
@@ -97,6 +97,7 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 
 ## Recent history
 
+- **Design default + fix · 2026-12-30 Mobile rail spacing/swipe fix & GPU micro-interactions live (`b5accef`, incl. `f239715` & `618af67`).** Balanced `Dine in` underline-to-rail spacing (`4px → 15px`), restored horizontal touch swipe on `#browseRail`/`#visitFilter` (`touch-action: pan-x pan-y`, `overflow-y: hidden`, removed `.playlist-chip::after` overhang), and added directional rolling `Saved` counter, fanned hero photo stack (`>=2` photos), and GPU `scaleX` upload progress bar. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-30 Savour rebrand, Kintsugi covers & Gold Dark CTAs live (`32f23a9`, incl. `1421a0d` & `ec4f2a3`).** Rebranded to **Savour** with tactile Kintsugi stoneware icons/header, quiet stoneware + hairline kintsugi no-photo covers, and `#E5B259` Dark CTAs with ceramic teal nav. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-29 Dark Android PWA chrome & adaptive pre-paint theme-color live (`a148ef2`).** Set `manifest.json` `background_color`/`theme_color` to `#141513` and added `(prefers-color-scheme: dark/light)` initial `theme-color` tags in `index.html`. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default + perf · 2026-12-29 Native GPU motion, fast paths & CSS Pass 2 live (`b9f4474`, incl. `e014386`).** WAAPI `linear()` springs, GPU Scroll-Driven hero parallax, directional feed transitions, `detailOnly` render path, collapsed accordion `content-visibility: hidden`, and 690 lines pruned from `styles.css`. See [release record](docs/CLOUDFLARE_RELEASES.md).
@@ -106,4 +107,3 @@ Ask before bringing these back, because Dany removed them as product choices: Pi
 - **Design default · 2026-12-28 Pixel 5 critique P0–P2 polish live (`f94a31e`).** Photo lead promotion, dynamic `theme-color`, popover click-through guard, review `•••` moderation, inverted toasts with Saved Undo, 480px pair thumbnails + eager LCP lead, and Filters/editor/Place header polish. See [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Search picker, captions & map retry live (`d6f3513`).** Compact dish search picker, wrapping photo captions, 320px Normal contrast/wrapping, Saved search recovery and stalled map asset retry. See the [release record](docs/CLOUDFLARE_RELEASES.md).
 - **Design default · 2026-12-28 Navigation improvements live.** Lighter dock and tab transitions, deferred offscreen menu photos and restored reading position after a short tab. See the [release record](docs/CLOUDFLARE_RELEASES.md).
-- **Design default · 2026-12-28 Browse and dock refresh live.** Inset cards, a solid phone dock, filter and search recovery, live result counts and Android keyboard dismissal. See the [release record](docs/CLOUDFLARE_RELEASES.md).
