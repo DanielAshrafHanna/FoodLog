@@ -2160,13 +2160,13 @@ html.dark-theme {
   --d4-sheet-field: var(--panel-soft);
   --d4-sheet-field-hover: var(--surface-pressed);
   --d4-sheet-line: rgb(255 255 255 / 0.08);
-  --d4-sheet-cta-bg: #7cc4d2;
-  --d4-sheet-cta-ink: #0d1d20;
-  --d4-seg-active: #203b41;
-  --d4-seg-active-ink: #d7f3f8;
-  --d4-seg-active-line: rgb(124 196 210 / 0.34);
-  --d4-chip-set-bg: #1f393f;
-  --d4-chip-set-ink: #d7f3f8;
+  --d4-sheet-cta-bg: #e5b259;
+  --d4-sheet-cta-ink: #17140f;
+  --d4-seg-active: #1b363c;
+  --d4-seg-active-ink: #d4edf1;
+  --d4-seg-active-line: rgb(114 184 196 / 0.3);
+  --d4-chip-set-bg: #1b363c;
+  --d4-chip-set-ink: #d4edf1;
 }
 
 /* Shared sheet shell across all editor, filter, settings, auth, and picker sheets */
@@ -3349,9 +3349,9 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   }
 
   html.dark-theme #mobileDockNav.mobile-dock-pill {
-    --seg-pill-bg: #274f58;
-    --seg-pill-ink: #eaf9fc;
-    --seg-pill-border: 1px solid rgb(124 196 210 / 0.38);
+    --seg-pill-bg: #214750;
+    --seg-pill-ink: #e8f6f8;
+    --seg-pill-border: 1px solid rgb(114 184 196 / 0.36);
   }
 
   #mobileDockNav .mobile-dock-tab,
