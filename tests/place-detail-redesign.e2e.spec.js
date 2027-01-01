@@ -351,7 +351,7 @@ for (const theme of ['light', 'dark']) {
     await page.addScriptTag({ content: await readFile('node_modules/axe-core/axe.min.js', 'utf8') });
     const checkAxe = async () => {
       await page.locator('#detailPanel').evaluate(el => Promise.all(
-        el.getAnimations({ subtree: true }).filter(a => Number.isFinite(a.effect?.getTiming().iterations)).map(a => a.finished.catch(() => {}))
+        el.getAnimations({ subtree: true }).filter(a => Number.isFinite(a.effect?.getTiming().iterations) && !(typeof ScrollTimeline === 'function' && a.timeline instanceof ScrollTimeline)).map(a => a.finished.catch(() => {}))
       ));
       const violations = await page.evaluate(async () => (
         await axe.run(document.querySelector('#detailPanel'), {
@@ -372,6 +372,9 @@ for (const theme of ['light', 'dark']) {
     await expect(detail.locator('.detail-people-facepile')).toContainText('Visited by Daniel Hanna & Jano');
     await expect(detail.locator('.detail-good-to-know')).toContainText('Credit cards accepted');
     // The name sits on the photo, and the facts start where the photo ends.
+    await detail.evaluate(el => Promise.all(
+      el.getAnimations({ subtree: true }).filter(a => Number.isFinite(a.effect?.getTiming().iterations) && !(typeof ScrollTimeline === 'function' && a.timeline instanceof ScrollTimeline)).map(a => a.finished.catch(() => {}))
+    ));
     const heroLayout = await detail.evaluate(el => {
       const img = el.querySelector('.detail-hero > img').getBoundingClientRect();
       const name = el.querySelector('.detail-name-row h2').getBoundingClientRect();

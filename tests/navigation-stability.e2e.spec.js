@@ -331,7 +331,7 @@ test('Update order keeps the count and filter chips usable at narrow and desktop
   for(const width of [320,1440]) for(const theme of ['light','dark']) {
     await page.setViewportSize({width,height:900});
     await page.evaluate(theme=>document.documentElement.classList.toggle('dark-theme',theme==='dark'),theme);
-    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity && !(typeof ScrollTimeline==='function' && a.timeline instanceof ScrollTimeline)).map(a=>a.finished.catch(()=>{}))));
     await expect(page.locator(width <= 980 ? '#mobileBrowseCount' : '.list-count')).toBeVisible();
     await expect(page.getByRole('button',{name:'Remove cuisine filter Egyptian'})).toBeVisible();
     if (width === 320) {

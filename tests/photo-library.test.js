@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { displayPhotoSrc } from '../lib/photo-delivery.js';
 import { buildPhotoLibrary, filterPhotoLibrary, groupLibraryByDish, libraryKey, photoLibraryCounts } from '../lib/photo-library.js';
 
 const dishPhotos = dish => dish.photos;
@@ -40,5 +41,15 @@ describe('photo library', () => {
   it('builds kind-specific keys', () => {
     expect(libraryKey('place', 'a')).toBe('place:a');
     expect(libraryKey('dish', 'legacy', 'd1')).toBe('dish:d1:legacy');
+  });
+
+  it('never stringifies a library entry wrapper object into a photo src', () => {
+    const entries = buildPhotoLibrary({
+      placePhotos: [{ id: 'room', photo: 'room.jpg', thumb: 'room-thumb.jpg', createdAt: 10 }],
+      dishes: [],
+      dishPhotos
+    });
+    expect(displayPhotoSrc(entries[0], 'thumb')).toBe('');
+    expect(displayPhotoSrc(entries[0].photo, 'thumb')).toBe('room-thumb.jpg');
   });
 });

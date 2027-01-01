@@ -25,10 +25,15 @@
   --d4-on-photo: #fff;
   --d4-on-photo-quiet: #f1ece4;
   --d4-score: #ffc766;
+  --rating-amber: #d97706;
+  --rating-amber-ink: #9a4e04;
   --d4-photo-control: rgb(16 16 14 / 0.72);
   --d4-photo-control-hover: rgb(16 16 14 / 0.86);
   --d4-photo-control-rim: rgb(255 255 255 / 0.16);
   --d4-gap: 8px;
+  --d4-seg-thumb-bg: #ffffff;
+  --d4-seg-thumb-ink: var(--ink);
+  --d4-seg-thumb-shadow: 0 1px 3px rgb(16 24 22 / 0.12), 0 1px 1px rgb(16 24 22 / 0.06);
 }
 
 /* Shared graphite surfaces keep the warmth in the typography and ratings. */
@@ -40,6 +45,9 @@
   --menu-glass-solid: var(--panel-soft);
   --menu-glass: rgb(45 49 48 / 96%);
   --line: #404644;
+  --d4-seg-thumb-bg: var(--d4-seg-active, #1b363c);
+  --d4-seg-thumb-ink: var(--d4-seg-active-ink, #e5f3f5);
+  --d4-seg-thumb-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
 }
 
 ::selection {
@@ -96,12 +104,14 @@ body {
 /* ---------- Header ---------- */
 
 .top-rail {
-  background: var(--panel);
+  background: var(--bg);
+  border-bottom-color: transparent;
   backdrop-filter: none;
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
 html:not(.dark-theme) .top-rail {
-  background: #fff;
+  background: var(--bg);
 }
 
 .brand .brand-wordmark {
@@ -384,6 +394,10 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
     overflow: visible;
   }
 
+  & .rating-badge {
+    align-items: center;
+  }
+
   & .rating-badge,
   & .rating-badge-value {
     color: var(--d4-score);
@@ -392,7 +406,8 @@ html:not(.desktop-split-view) .restaurant-row:not([data-loading]) {
   }
 
   & .rating-badge-star {
-    font-size: 0.62em;
+    font-size: 0.78em;
+    transform: translateY(-0.04em);
   }
 
   & .rating-badge-sub {
@@ -490,7 +505,7 @@ html:not(.desktop-split-view) .restaurant-row[data-layout="lead"] {
 
 /* Small sizes for pairs: name leads cleanly, followed by score and place. */
 @media (max-width: 980px) {
-  html:not(.desktop-split-view) .restaurant-row[data-layout="tile"] {
+  html:not(.desktop-split-view, .mobile-list-view) .restaurant-row[data-layout="tile"] {
     & .restaurant-main {
       padding: 12px;
     }
@@ -647,7 +662,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   & .card-quick-add-photo {
     position: absolute;
     z-index: 2;
-    inset: 12px auto auto 12px;
+    inset: 10px auto auto 10px;
     display: grid;
     place-items: center;
     width: 44px;
@@ -816,21 +831,21 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .list-header::after {
     grid-area: rail;
     pointer-events: none;
-    z-index: 1;
-    width: 42px;
+    z-index: 3;
+    width: 56px;
   }
 
   .list-header:has(.browse-rail[data-overflow-start])::before {
     content: "";
-    margin-left: calc(var(--rail-start, 0px) - 16px);
-    background: linear-gradient(to right, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 46%, transparent 100%);
+    margin-left: calc(var(--rail-start, 0px) - 18px);
+    background: linear-gradient(to right, var(--bg) 0%, var(--bg) 20%, color-mix(in srgb, var(--bg) 72%, transparent) 54%, transparent 100%);
   }
 
   .list-header:has(.browse-rail[data-overflow-end])::after {
     content: "";
     justify-self: end;
-    margin-right: calc(var(--rail-end, 0px) - 16px);
-    background: linear-gradient(to left, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 46%, transparent 100%);
+    margin-right: calc(var(--rail-end, 0px) - 18px);
+    background: linear-gradient(to left, var(--bg) 0%, var(--bg) 20%, color-mix(in srgb, var(--bg) 72%, transparent) 54%, transparent 100%);
   }
 
   .browse-rail {
@@ -953,7 +968,7 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   .browse-rail .playlist-create-button {
     position: sticky;
     right: -12px;
-    z-index: 2;
+    z-index: 4;
     margin-inline-start: auto;
     border-radius: 0;
     flex: none;
@@ -962,14 +977,23 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     margin-block: 0;
     border: 0;
     background: var(--bg);
-    box-shadow: 14px 0 0 var(--bg);
+    box-shadow: none;
     color: var(--muted);
+  }
+
+  .browse-rail .playlist-create-button::after {
+    content: "";
+    position: absolute;
+    inset: 0 -16px 0 100%;
+    width: 16px;
+    background: var(--bg);
+    pointer-events: none;
   }
 
   .browse-rail .browse-update-action {
     position: sticky;
     left: -16px;
-    z-index: 2;
+    z-index: 4;
     order: -1;
     flex: none;
     min-height: 44px;
@@ -1031,9 +1055,10 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
   /* Guest line */
   .guest-access:not([hidden]) {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     min-height: 44px;
     margin: 0;
     padding: 6px 0 0;
@@ -1041,6 +1066,34 @@ html:not(.desktop-split-view) .restaurant-row[data-cover]:not([data-loading]) {
     border-radius: 0;
     background: none;
     box-shadow: none;
+  }
+
+  .guest-access > .guest-access-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  @media (max-width: 360px) {
+    .guest-access:not([hidden]) {
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .guest-access > .guest-access-copy strong {
+      font-size: 0.875rem;
+    }
+
+    .guest-access > .guest-access-copy p {
+      font-size: 0.78125rem;
+      line-height: 1.3;
+    }
+
+    #guestEmailSignInButton,
+    #guestRefreshAccessButton {
+      padding: 0 14px;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
   }
 
   .guest-access-actions {
@@ -1164,8 +1217,9 @@ html.dark-theme .theme-choice-group[data-segmented-enhanced="true"] .theme-choic
   left: 4px;
   width: calc(50% - 4px);
   border-radius: 10px;
-  background: var(--d4-seg-active);
-  border: 1px solid var(--d4-seg-active-line);
+  background: var(--d4-seg-thumb-bg);
+  border: 0;
+  box-shadow: var(--d4-seg-thumb-shadow);
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   transition: transform 220ms var(--ease-out);
@@ -1206,7 +1260,8 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 }
 
 .settings-layout-switch .mobile-layout-btn.active {
-  color: var(--d4-seg-active-ink);
+  color: var(--d4-seg-thumb-ink);
+  font-weight: 700;
 }
 
 .settings-layout-switch .mobile-layout-btn:focus-visible {
@@ -1524,12 +1579,22 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(74px + env(safe-area-inset-bottom));
+    height: calc(50px + env(safe-area-inset-bottom));
     z-index: -1;
     pointer-events: none;
     background: linear-gradient(
       to top,
-      color-mix(in srgb, var(--bg) 88%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 68%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 22%, transparent) 55%,
+      transparent 100%
+    );
+  }
+
+  html.dark-theme .mobile-floating-dock::before {
+    height: calc(70px + env(safe-area-inset-bottom));
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--bg) 90%, transparent) 0%,
       color-mix(in srgb, var(--bg) 44%, transparent) 56%,
       transparent 100%
     );
@@ -1544,10 +1609,10 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
     gap: 4px;
     border-radius: 999px;
     background: #ffffff;
-    border: 1px solid rgb(16 63 71 / 0.12);
+    border: 1px solid rgb(16 63 71 / 0.10);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    box-shadow: 0 6px 20px rgb(16 24 22 / 0.12), 0 1px 3px rgb(16 24 22 / 0.08);
+    box-shadow: 0 8px 24px rgb(16 24 22 / 0.16), 0 2px 5px rgb(16 24 22 / 0.08);
   }
 
   html.dark-theme .mobile-dock-pill:not([hidden]) {
@@ -1960,14 +2025,18 @@ html[data-overlay-input="keyboard"] .settings-layout-switch .mobile-layout-thumb
 .detail-hero--placeholder .detail-hero-add-photo {
   position: absolute;
   z-index: 3;
-  inset: calc(76px + env(safe-area-inset-top)) 20px auto auto;
+  inset: calc(68px + env(safe-area-inset-top)) auto auto 50%;
+  transform: translateX(-50%);
   min-height: 44px;
+  padding-inline: 18px;
   border: 0;
+  border-radius: 999px;
   background: var(--d4-photo-control);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   color: #fff;
   box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
+  white-space: nowrap;
 }
 
 .detail-sheet {
@@ -2856,25 +2925,26 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 #restaurantModal .section-choice-options,
 #restaurantModal #restaurantIntentFieldset .intent-options {
-  background: var(--d4-sheet-card);
+  background: var(--d4-sheet-field);
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   padding: 4px;
   box-shadow: none;
 }
 
 #restaurantModal .section-choice-options[data-segmented-enhanced="true"],
 #restaurantModal #restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] {
-  --seg-pill-bg: var(--d4-seg-active);
-  --seg-pill-ink: var(--d4-seg-active-ink);
-  --seg-pill-shadow: none;
-  --seg-pill-border: 1px solid var(--d4-seg-active-line);
+  --seg-pill-bg: var(--d4-seg-thumb-bg);
+  --seg-pill-ink: var(--d4-seg-thumb-ink);
+  --seg-pill-shadow: var(--d4-seg-thumb-shadow);
+  --seg-pill-border: 0;
+  --seg-pill-radius: 10px;
 }
 
 #restaurantModal .section-choice-card,
 #restaurantModal .intent-card {
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: var(--muted);
   min-height: 44px;
@@ -2882,16 +2952,16 @@ html.dark-theme .capture-cover-tray .capture-tray-status {
 
 #restaurantModal .section-choice-card:has(input:checked),
 #restaurantModal .intent-card:has(input:checked) {
-  background: var(--d4-seg-active);
-  color: var(--d4-seg-active-ink);
-  box-shadow: inset 0 0 0 1px var(--d4-seg-active-line);
+  background: var(--d4-seg-thumb-bg);
+  color: var(--d4-seg-thumb-ink);
+  box-shadow: var(--d4-seg-thumb-shadow);
 }
 
 #restaurantModal .section-choice-options[data-segmented-enhanced="true"] .section-choice-card:has(input:checked),
 #restaurantModal #restaurantIntentFieldset .intent-options[data-segmented-enhanced="true"] .intent-card:has(input:checked) {
   background: transparent;
   box-shadow: none;
-  color: var(--d4-seg-active-ink);
+  color: var(--d4-seg-thumb-ink);
 }
 
 #restaurantModal .visit-status-card {
@@ -3082,6 +3152,11 @@ html.dark-theme #restaurantModal .capture-actions {
   border: 0;
   border-radius: 14px;
   padding: 4px;
+  --seg-pill-bg: var(--d4-seg-thumb-bg);
+  --seg-pill-ink: var(--d4-seg-thumb-ink);
+  --seg-pill-border: 0;
+  --seg-pill-shadow: var(--d4-seg-thumb-shadow);
+  --seg-pill-radius: 10px;
 }
 
 #dishModal .verdict-choice {
@@ -3089,6 +3164,22 @@ html.dark-theme #restaurantModal .capture-actions {
   min-height: 44px;
   border: 0;
   border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+#dishModal .verdict-choice[aria-pressed="true"] {
+  background: var(--d4-seg-thumb-bg);
+  color: var(--d4-seg-thumb-ink);
+  box-shadow: var(--d4-seg-thumb-shadow);
+  font-weight: 700;
+}
+
+#dishModal .verdict-picker[data-segmented-enhanced="true"] .verdict-choice[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--d4-seg-thumb-ink);
 }
 
 #dishModal .rating-field,
@@ -3258,14 +3349,51 @@ html.dark-theme #filterSheet .sheet-body {
 }
 
 #authModal .auth-mode {
-  background: var(--d4-sheet-card);
+  background: var(--d4-sheet-field);
   padding: 4px;
+  border: 0;
   border-radius: 14px;
+  gap: 4px;
 }
 
-#authModal .auth-mode button[aria-pressed="true"] {
-  background: var(--d4-seg-active);
-  color: var(--d4-seg-active-ink);
+#authModal .auth-mode[data-segmented-enhanced="true"] {
+  background: var(--d4-sheet-field);
+  border: 0;
+  border-radius: 14px;
+  padding: 4px;
+  --seg-pill-bg: var(--d4-seg-thumb-bg);
+  --seg-pill-ink: var(--d4-seg-thumb-ink);
+  --seg-pill-shadow: var(--d4-seg-thumb-shadow);
+  --seg-pill-border: 0;
+  --seg-pill-radius: 10px;
+}
+
+#authModal .auth-mode button {
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+#authModal .auth-mode button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+
+#authModal .auth-mode button[aria-pressed="true"],
+#authModal .auth-mode button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--d4-seg-thumb-bg);
+  color: var(--d4-seg-thumb-ink);
+  box-shadow: var(--d4-seg-thumb-shadow);
+  font-weight: 700;
+}
+
+#authModal .auth-mode[data-segmented-enhanced="true"] button[aria-pressed="true"],
+#authModal .auth-mode[data-segmented-enhanced="true"] button[aria-pressed="true"]:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--d4-seg-thumb-ink);
 }
 
 @media (max-width: 360px) {
@@ -3386,15 +3514,15 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   .desktop-split-view .detail-floating-fab { --action-gutter: 28px; }
 }
 
-.detail-floating-fab,
 .quick-add-action {
   background: var(--d4-seg-active);
   color: var(--d4-seg-active-ink);
   border: 1px solid var(--d4-seg-active-line);
 }
 
-/* Fill belongs to the primary creation action; navigation tabs stay tonal. */
-.mobile-create-action {
+/* Fill belongs to the primary creation actions; navigation tabs stay tonal. */
+.mobile-create-action,
+.detail-floating-fab {
   background: var(--d4-sheet-cta-bg);
   color: var(--d4-sheet-cta-ink);
   border: 0;
@@ -3402,7 +3530,11 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
 }
 
 .detail-floating-fab {
-  box-shadow: 0 2px 4px rgb(10 25 24 / 14%), 0 6px 18px rgb(10 25 24 / 18%);
+  box-shadow: 0 6px 18px rgb(16 63 71 / 0.24), 0 2px 5px rgb(16 24 22 / 0.14);
+}
+
+html.dark-theme .detail-floating-fab {
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.44), 0 2px 6px rgb(0 0 0 / 0.26);
 }
 
 /* In-form primary actions retain the stronger fill. */
@@ -3430,14 +3562,22 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
 }
 
 #accountSignOutButton {
-  border-top: 1px solid var(--d4-sheet-line);
-  margin-top: 4px;
-  padding-top: 12px;
+  position: relative;
+  border-top: 0;
+  margin-top: 8px;
+  padding-top: 10px;
   color: var(--danger);
 }
 
-#accountSignOutButton svg {
-  color: var(--danger);
+#accountSignOutButton::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -5px;
+  height: 1px;
+  background: var(--d4-sheet-line);
+  pointer-events: none;
 }
 
 @media (max-width: 980px) {
@@ -3446,16 +3586,16 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   }
 
   #mobileDockNav.mobile-dock-pill {
-    --seg-pill-bg: #cfeae5;
+    --seg-pill-bg: #d4ece7;
     --seg-pill-ink: #0b353c;
-    --seg-pill-border: 1px solid rgb(16 63 71 / 0.24);
+    --seg-pill-border: 0;
     --seg-mirror-weight: 700;
   }
 
   html.dark-theme #mobileDockNav.mobile-dock-pill {
     --seg-pill-bg: #214750;
     --seg-pill-ink: #e8f6f8;
-    --seg-pill-border: 1px solid rgb(114 184 196 / 0.36);
+    --seg-pill-border: 0;
   }
 
   #mobileDockNav .mobile-dock-tab,
@@ -3529,7 +3669,12 @@ body.has-detail-fab :is(.detail-dishes-view, .detail-reviews-view, .detail-photo
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom-color: var(--d4-sheet-line);
+  box-shadow: 0 3px 12px rgb(16 24 22 / 0.06);
   pointer-events: auto;
+}
+
+html.dark-theme .detail-panel.is-detail-scrolled .detail-mobile-nav {
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.32);
 }
 
 .detail-panel.is-detail-scrolled .detail-hero-circle {
@@ -3991,41 +4136,39 @@ html.dark-theme .also-rated-list > li:nth-child(3n + 2) .also-rated-avatar:not(.
   padding: 4px;
   border: 0;
   border-radius: 14px;
-  background: var(--d4-sheet-card);
+  background: var(--d4-sheet-field);
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar[data-segmented-enhanced="true"] {
-  --seg-pill-bg: var(--d4-seg-active);
-  --seg-pill-ink: var(--d4-seg-active-ink);
-  --seg-pill-border: 1px solid var(--d4-seg-active-line);
-  --seg-pill-shadow: none;
+  --seg-pill-bg: var(--d4-seg-thumb-bg);
+  --seg-pill-ink: var(--d4-seg-thumb-ink);
+  --seg-pill-border: 0;
+  --seg-pill-shadow: var(--d4-seg-thumb-shadow);
   --seg-pill-radius: 10px;
-}
-
-#dishReviewsSheet .dish-sheet-verdict-bar {
-  gap: 6px;
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar .verdict-choice {
   min-height: 44px;
-  border: 1px solid var(--d4-sheet-line);
+  border: 0;
   border-radius: 10px;
-  background: var(--d4-sheet-field);
-  color: var(--ink);
+  background: transparent;
+  color: var(--muted);
   font-weight: 600;
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar .verdict-choice[aria-pressed="true"] {
-  background: var(--d4-seg-active);
-  border-color: var(--d4-seg-active-line);
-  color: var(--d4-seg-active-ink);
+  background: var(--d4-seg-thumb-bg);
+  border-color: transparent;
+  color: var(--d4-seg-thumb-ink);
+  box-shadow: var(--d4-seg-thumb-shadow);
   font-weight: 700;
 }
 
 #dishReviewsSheet .dish-sheet-verdict-bar[data-segmented-enhanced="true"] .verdict-choice[aria-pressed="true"] {
   background: transparent;
   border-color: transparent;
-  color: var(--d4-seg-active-ink);
+  box-shadow: none;
+  color: var(--d4-seg-thumb-ink);
 }
 
 #dishReviewsSheet .dish-sheet-score-pill {
@@ -4440,6 +4583,11 @@ dialog.place-action-sheet > .sheet-card {
   flex: none;
 }
 
+#accountMenu #accountSignOutButton > svg {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 11%, transparent);
+}
+
 .detail-panel .detail-hero-circle,
 .detail-panel .detail-mobile-nav .detail-swipe-hint,
 .detail-section-nav,
@@ -4462,11 +4610,18 @@ dialog.place-action-sheet > .sheet-card {
 }
 
 .top-rail.is-scrolled {
-  background: var(--panel);
+  background: var(--bg);
+  border-bottom-color: var(--d4-sheet-line);
+  box-shadow: 0 4px 14px rgb(16 24 22 / 0.05);
 }
 
 html:not(.dark-theme) .top-rail.is-scrolled {
-  background: #fff;
+  background: var(--bg);
+}
+
+html.dark-theme .top-rail.is-scrolled {
+  background: var(--bg);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.34);
 }
 
 .detail-panel .detail-hero-circle {
@@ -4866,6 +5021,12 @@ html.dark-theme .toast-undo {
 
 body.is-search-kb-dismissed .top-search:focus-within {
   outline-color: transparent;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+body.is-search-kb-dismissed .top-search .search-pill {
+  caret-color: transparent;
 }
 
 /* A broad dish search still leaves room to see the restaurant. */
@@ -4891,6 +5052,21 @@ body.is-search-kb-dismissed .top-search:focus-within {
   color: var(--d4-seg-active-ink);
   font: 700 0.875rem/1.2 var(--font-body);
   cursor: pointer;
+}
+
+html:not(.desktop-split-view, .mobile-list-view) .restaurant-row:not([data-loading]) .matched-dish-hint [data-show-matches] {
+  min-height: 44px;
+  padding: 0 14px;
+  border-block: 4px solid transparent;
+  border-inline: 0;
+  background-color: rgb(16 16 14 / 0.78);
+  background-clip: padding-box;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+html:not(.desktop-split-view, .mobile-list-view) .restaurant-row:not([data-loading]) .matched-dish-hint [data-show-matches]:hover {
+  background-color: rgb(16 16 14 / 0.9);
 }
 
 :is(.mobile-list-view, .desktop-split-view) .matched-dish-hint {
@@ -5015,4 +5191,203 @@ html.dark-theme .dish-match-score {
 html.dark-theme .dish-match-list mark {
   background: rgb(245 185 89 / 0.22);
   color: var(--d4-score);
+}
+
+/* ---------- 2027 Polish Pass: Switches, Photo Viewer, Desktop Update Order, Sheets & Touch Focus ---------- */
+
+/* Tactile filled toggle switches in both OFF and ON states (WCAG 1.4.11 >= 3:1). */
+.switch-row input[type="checkbox"] {
+  border: 0;
+  background: #8f8d85;
+  transition: background-color 180ms var(--ease-out);
+}
+
+html.dark-theme .switch-row input[type="checkbox"] {
+  background: #636a68;
+}
+
+.switch-row input[type="checkbox"]::after {
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.24);
+  transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+
+.switch-row input[type="checkbox"]:checked {
+  background: var(--d4-sheet-cta-bg);
+}
+
+.switch-row input[type="checkbox"]:checked::after {
+  background: var(--d4-sheet-cta-ink);
+  transform: translateX(20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input[type="checkbox"],
+  .switch-row input[type="checkbox"]::after {
+    transition: none;
+  }
+}
+
+/* Keep the Photo Viewer dark edge-to-edge in both Light and Dark themes. */
+.library-tile-badge {
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--d4-photo-control-rim);
+}
+
+#sharedGallery .photo-viewer-footer {
+  background: #111211;
+  border-top: 1px solid rgb(255 255 255 / 0.09);
+  color: #f8f5f0;
+}
+
+#sharedGallery .photo-viewer-thumb {
+  background: #1d201f;
+  opacity: 0.56;
+  transition: opacity 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+#sharedGallery .photo-viewer-thumb[aria-current="true"],
+#sharedGallery .photo-viewer-thumb.is-active {
+  opacity: 1;
+  border-color: #f8f5f0;
+}
+
+#sharedGallery .photo-viewer-photo-name {
+  color: #f8f5f0;
+}
+
+#sharedGallery .photo-viewer-footer [data-gallery-caption] {
+  color: #bdb7ae;
+}
+
+#sharedGallery .photo-viewer-navigation .viewer-action {
+  color: #8fd0dc;
+}
+
+#sharedGallery .gallery-reviews-trigger {
+  background: rgb(245 185 89 / 0.16);
+  color: #ffd782;
+}
+
+#sharedGallery .gallery-reviews-trigger:hover {
+  box-shadow: inset 0 0 0 1px rgb(245 185 89 / 0.36);
+}
+
+#sharedGallery .gallery-score-star {
+  color: var(--d4-score);
+}
+
+#sharedGallery .gallery-dish-score {
+  font-variant-numeric: normal;
+  letter-spacing: -0.01em;
+}
+
+/* Prevent Desktop playlist overflow from colliding into Update order. */
+@media (min-width: 981px) {
+  html .list-header .playlist-bar-scroll[data-overflow-end] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  html .list-header .playlist-bar-scroll[data-overflow-start] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px);
+    mask-image: linear-gradient(to right, transparent 0, #000 28px);
+  }
+
+  html .list-header .playlist-bar-scroll[data-overflow-start][data-overflow-end] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  html .list-header .browse-update-action:not(:disabled) {
+    min-height: 44px;
+    padding: 0 12px;
+    border-block: 5px solid transparent;
+    border-inline: 0;
+    border-radius: 999px;
+    background-color: var(--d4-chip-set-bg);
+    background-clip: padding-box;
+    color: var(--d4-chip-set-ink);
+    font-weight: 700;
+  }
+
+  html .list-header .browse-update-action:not(:disabled):hover {
+    filter: brightness(0.96);
+  }
+}
+
+/* Good to know crisp SVG icon optical alignment. */
+.detail-good-to-know-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  color: var(--accent-text, var(--accent));
+}
+
+/* Calm sentence-case Settings headings & borderless empty approval card. */
+#settingsModal .sync-label {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+#settingsModal .pending-list .empty-state,
+#settingsModal .pending-list > li:only-child {
+  border: 0;
+  border-radius: 14px;
+  background: var(--warm-surface);
+}
+
+html.dark-theme #settingsModal .pending-list .empty-state,
+html.dark-theme #settingsModal .pending-list > li:only-child {
+  background: var(--d4-sheet-field);
+}
+
+/* Suppress visual focus box when returning to a feed card via touch/mouse; keep DOM focus & keyboard ring intact. */
+html[data-overlay-input="pointer"] .restaurant-row:focus-visible {
+  outline: none;
+}
+
+/* Clean touch sheet scrolling: hide heavy Android side scrollbar & soften bottom clip above sticky footers. */
+@media (pointer: coarse) {
+  :is(#restaurantModal, #dishModal, #filterSheet, #settingsModal, #dishReviewsSheet) :is(.capture-scroll, .sheet-body, .modal-card, .dish-reviews-body, .approved-list),
+  .detail-panel {
+    scrollbar-width: none;
+  }
+
+  :is(#restaurantModal, #dishModal, #filterSheet, #settingsModal, #dishReviewsSheet) :is(.capture-scroll, .sheet-body, .modal-card, .dish-reviews-body, .approved-list)::-webkit-scrollbar,
+  .detail-panel::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+#restaurantModal .capture-actions,
+#dishModal .capture-actions,
+#filterSheet .sheet-footer {
+  position: relative;
+}
+
+#restaurantModal .capture-actions::before,
+#dishModal .capture-actions::before,
+#filterSheet .sheet-footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 18px;
+  background: linear-gradient(to top, var(--d4-sheet-bg), transparent);
+  pointer-events: none;
+}
+
+#restaurantEditorBody {
+  padding-bottom: calc(28px + var(--restaurant-keyboard-overlap, 0px));
 }

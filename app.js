@@ -1849,7 +1849,7 @@ const PILL_ICONS = {
   dishes:
     '<svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm10 0h-2V2h-2v7h-2V2h-2v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C21.34 12.84 23 11.12 23 9V2h-2v7z"/></svg>',
   playlist:
-    '<svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zm13.5-6.5 1.41 1.41L16 13.83V22h-2v-8.17l-3.91 3.91-1.41-1.41L13 11.17V2h2v7.17l3.5-3.67z"/></svg>',
+    '<svg class="pill-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3-6 3zM2 8l6 3 6-3M2 11l6 3 6-3"/></svg>',
   person:
     '<svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8V22h19.2v-2.8c0-3.2-6.4-4.8-9.6-4.8z"/></svg>'
 };
@@ -7956,7 +7956,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
 
   const photoPillText = photoEntries.length === 1 ? "1 photo" : `${photoEntries.length} photos`;
   const stackThumbs = photoEntries.length >= 2
-    ? photoEntries.slice(0, 2).map((entry) => displayPhotoSrc(entry, "thumb")).filter(Boolean)
+    ? photoEntries.slice(0, 2).map((entry) => displayPhotoSrc(entry?.photo ?? entry, "thumb")).filter(Boolean)
     : [];
   const heroPhotosIcon = stackThumbs.length >= 2
     ? `<span class="hero-photo-stack" aria-hidden="true">${stackThumbs.map((src) => `<img src="${escapeHtml(src)}" alt="" width="24" height="24" decoding="async" />`).join("")}</span>`
@@ -8030,7 +8030,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
   const goodToKnowExpanded = expandedGoodToKnow.has(restaurant.id);
   const goodToKnowMarkup = placeNotes
     ? `<div class="detail-good-to-know${goodToKnowLong && !goodToKnowExpanded ? " is-clamped" : ""}">
-        <span class="detail-good-to-know-icon" aria-hidden="true">✦</span>
+        <span class="detail-good-to-know-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5"/><circle cx="10" cy="6.25" r="0.75" fill="currentColor" stroke="none"/></svg></span>
         <div class="detail-good-to-know-body">
           <div class="detail-good-to-know-copy">
             <strong class="detail-good-to-know-label">Good to know</strong>
@@ -8149,7 +8149,7 @@ function renderDetail({ preserveScroll = false, narrowLayout = lastLayoutWidth <
     ${showDishToolbar ? `<div class="dishes-toolbar">
       <div class="dishes-filter-pills" role="group" aria-label="Filter dishes">
         <button type="button" class="dishes-filter-pill${currentDishFilter === 'all' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="all" aria-pressed="${currentDishFilter === 'all'}">All</button>
-        ${hasMustOrderDishes ? `<button type="button" class="dishes-filter-pill${currentDishFilter === 'must_order' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="must_order" aria-pressed="${currentDishFilter === 'must_order'}"><svg class="dishes-filter-icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.7 2.4c.5 2.7-.8 4.4-2.1 5.8-1.4 1.5-2.6 2.9-2.6 5.4a4 4 0 0 0 8 0c0-1.9-.9-3.6-2-4.8-.1 1.3-.8 2.2-1.7 2.6.6-2.1 1.6-4.7.4-9Z"/></svg><span>Must order</span></button>` : ""}
+        ${hasMustOrderDishes ? `<button type="button" class="dishes-filter-pill${currentDishFilter === 'must_order' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="must_order" aria-pressed="${currentDishFilter === 'must_order'}"><svg class="dishes-filter-icon" viewBox="0 0 20 20" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M10 2.2 12.1 7.9 17.8 10 12.1 12.1 10 17.8 7.9 12.1 2.2 10 7.9 7.9Z"/></svg><span>Must order</span></button>` : ""}
         ${hasTopRatedDishes ? `<button type="button" class="dishes-filter-pill${currentDishFilter === 'top' ? ' is-active' : ''}" data-action="set-dish-filter" data-dish-filter="top" aria-pressed="${currentDishFilter === 'top'}"><span class="dishes-filter-star" aria-hidden="true">★</span><span>Top rated</span></button>` : ""}
       </div>
     </div>` : ""}

@@ -64,7 +64,7 @@ for(const theme of ['light','dark']) test(`${theme} place tabs share one non-mod
  await page.addScriptTag({content:await readFile('node_modules/axe-core/axe.min.js','utf8')});
  // Measure the settled palette, after the existing 160ms tab fade has finished.
  // Inspecting partially transparent text can report an intermittent contrast failure.
- await detail.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getTiming().iterations)).map(animation=>animation.finished.catch(()=>{}))));
+ await detail.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getTiming().iterations) && !(typeof ScrollTimeline==='function' && animation.timeline instanceof ScrollTimeline)).map(animation=>animation.finished.catch(()=>{}))));
  expect(await page.evaluate(async()=>(await axe.run(document.querySelector('#detailPanel'),{runOnly:{type:'rule',values:['color-contrast','button-name','aria-valid-attr-value','aria-required-children','aria-required-parent']}})).violations.map(v=>v.id))).toEqual([]);
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:740});if(!await detail.isVisible()) await page.locator('.restaurant-row[data-id=photo-table]').click();
@@ -124,7 +124,7 @@ for (const theme of ['light', 'dark']) test(`${theme} compact restaurant header 
 });
 for(const theme of ['light','dark'])test(`${theme} photography leads without compressing reading or contribution controls`,async({page},info)=>{
  const mobile=info.project.name==='mobile-chromium';await boot(page,theme);
- const capture=async name=>{await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:info.outputPath(`${name}-${theme}-${mobile?'phone':'desktop'}.png`)});};
+ const capture=async name=>{await page.evaluate(async()=>Promise.all(document.getAnimations().filter(a=>!(typeof ScrollTimeline==='function' && a.timeline instanceof ScrollTimeline)).map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:info.outputPath(`${name}-${theme}-${mobile?'phone':'desktop'}.png`)});};
  const row=page.locator('.restaurant-row[data-id=photo-table]');await row.scrollIntoViewIfNeeded();
  const geometry=await row.evaluate(el=>{const r=el.getBoundingClientRect(),m=el.querySelector('.restaurant-ticket-media').getBoundingClientRect(),body=el.querySelector('.restaurant-main').getBoundingClientRect();return{row:r.toJSON(),media:m.toJSON(),body:body.toJSON(),fit:getComputedStyle(el.querySelector('img')).objectFit};});
  expect(geometry.fit).toBe('cover');
@@ -135,9 +135,9 @@ for(const theme of ['light','dark'])test(`${theme} photography leads without com
  const hero=detail.locator('.detail-hero'),heroBox=await hero.boundingBox();
  expect(heroBox.width).toBeGreaterThan((await detail.locator('.detail-title').boundingBox()).width*.95);
  expect(heroBox.height).toBeGreaterThanOrEqual(180);
- await expect(hero.locator('img')).toHaveAttribute('srcset',`${thumb} 480w, ${photo} 1200w`);
- await expect(hero.locator('img')).toHaveAttribute('sizes','(max-width: 980px) 100vw, 760px');
- expect(await hero.locator('img').evaluate(el=>getComputedStyle(el).objectFit)).toBe('cover');
+ await expect(hero.locator(':scope > img')).toHaveAttribute('srcset',`${thumb} 480w, ${photo} 1200w`);
+ await expect(hero.locator(':scope > img')).toHaveAttribute('sizes','(max-width: 980px) 100vw, 760px');
+ expect(await hero.locator(':scope > img').evaluate(el=>getComputedStyle(el).objectFit)).toBe('cover');
  await detail.locator('.detail-section-nav [data-section=dishes]').click();
  const thumbImg=card.locator('.dish-thumb');
  await expect(thumbImg).toHaveAttribute('sizes','(max-width: 980px) 100vw, 760px');
@@ -199,7 +199,7 @@ for(const theme of ['light','dark'])test(`${theme} missing restaurant photos bec
  if(mobile){expect(emptyBox.media.width).toBeCloseTo(emptyBox.row.width,0);expect(emptyBox.media.height).toBeCloseTo(emptyBox.row.height,0);expect(emptyBox.row.height).toBeLessThan(photoBox.row.height);expect(emptyBox.body.bottom).toBeLessThanOrEqual(emptyBox.row.bottom+1);}else{expect(emptyBox.padding).toBe(photoBox.padding);expect(emptyBox.infoPadding).toBe(photoBox.infoPadding);expect(emptyBox.media.width).toBeCloseTo(photoBox.media.width,0);expect(Math.abs(emptyBox.media.height-emptyBox.inner)).toBeLessThanOrEqual(1.5);expect(emptyBox.body.x).toBeCloseTo(photoBox.body.x,0);}
  await expect(rows.last().locator('.restaurant-ticket-placeholder')).toHaveAttribute('aria-hidden','true');
  await expect(rows.last().locator('h3')).toHaveText('The Quiet Kitchen');
- await rows.last().scrollIntoViewIfNeeded();await page.evaluate(async()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
+ await rows.last().scrollIntoViewIfNeeded();await page.evaluate(async()=>Promise.all(document.getAnimations().filter(a=>!(typeof ScrollTimeline==='function' && a.timeline instanceof ScrollTimeline)).map(a=>a.finished.catch(()=>{}))));
  if(process.env.CAPTURE_NO_PHOTO_LAYOUT==='1'){
   await mkdir('docs/no-photo-consistency-2026-10-26',{recursive:true});
   await page.screenshot({path:`docs/no-photo-consistency-2026-10-26/${theme}-${mobile?'phone':'desktop'}.png`});
